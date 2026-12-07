@@ -73,7 +73,7 @@ export function AddProduct({lang,variants,maxQuantity=10}:{lang:Lang;variants:Va
     store(lines)
     setAdded(true)
   }
-  return <div className="stack">
+  return <div className="stack product-buy-box">
     {displayPrice&&<p className="price">{money(displayPrice.price,lang)} {displayPrice.old_price&&<del>{money(displayPrice.old_price,lang)}</del>}</p>}
     <fieldset className="size-picker">
       <legend>{words.size[lang]}</legend>

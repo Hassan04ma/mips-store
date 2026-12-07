@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {labels} from '@/lib/experience'
-import {isVideo,money,words,type Lang,type Slide,type Variant,type Shipping,type Contact} from '@/lib/content'
+import {isVideo,money,words,type Lang,type Slide,type Variant,type Shipping} from '@/lib/content'
 
 type Line={sku:string;qty:number}
 const cartKey='mips-next-cart'
@@ -99,7 +99,7 @@ async function commerce(body:unknown){
   if(!r.ok)throw new Error(result.error)
   return result
 }
-export function Basket({lang,variants,products,shipping,checkout,direct,contact,maxQuantity=10,savedAddresses=[]}:{lang:Lang;variants:Variant[];products:import('@/lib/content').Product[];shipping:Shipping[];checkout:boolean;direct:boolean;contact:Contact;maxQuantity?:number;savedAddresses?:{id:string;city:string;address:string}[]}){
+export function Basket({lang,variants,products,shipping,checkout,direct,maxQuantity=10,savedAddresses=[]}:{lang:Lang;variants:Variant[];products:import('@/lib/content').Product[];shipping:Shipping[];checkout:boolean;direct:boolean;maxQuantity?:number;savedAddresses?:{id:string;city:string;address:string}[]}){
   const [lines,set]=useState<Line[]>([]),[city,setCity]=useState(''),[code,setCode]=useState(''),[quote,setQuote]=useState<{total:number;code:string}|null>(null)
   const [pending,setPending]=useState<{signature:string;id:string}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
   useEffect(()=>{

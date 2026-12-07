@@ -17,7 +17,7 @@ export const words={
   contact:tr('Contact','تواصل معنا','Contact'), size:tr('Pointure','المقاس','Size'),
   color:tr('Couleur','اللون','Colour'), add:tr('Ajouter au panier','أضف إلى السلة','Add to cart'),
   buy:tr('Commander maintenant','اطلب الآن','Order now'), remove:tr('Retirer','حذف','Remove'),
-  unavailable:tr('Indisponible','غير متوفر','Unavailable'), qty:tr('Quantité','الكمية','Quantity'),
+  unavailable:tr('Indisponible','غير متوفر','Unavailable'), qty:tr('Quantité','الكمية','Quantity'),increase:tr('Augmenter la quantité','زيادة الكمية','Increase quantity'),decrease:tr('Diminuer la quantité','نقص الكمية','Decrease quantity'),pending:tr('En attente de confirmation','في انتظار التأكيد','Awaiting confirmation'),
   empty:tr('Aucun article pour le moment.','لا توجد منتجات حالياً.','No items yet.'),
   search:tr('Rechercher','بحث','Search'), name:tr('Nom complet','الاسم الكامل','Full name'),
   phone:tr('Téléphone','الهاتف','Phone'), city:tr('Ville','المدينة','City'),
@@ -38,13 +38,13 @@ export type Category={slug:string;title:Translation;active:boolean}
 export type Shipping={code:string;city:Translation;fee:number;free_from:number|null;active:boolean;estimate?:Translation|null}
 export type Contact={whatsapp:string;email:string;instagram:string;tiktok:string}
 export type Slide={title:Translation;text:Translation;image:string;mobileImage?:string;mobilePosition?:'top'|'center'|'bottom';cta?:Translation;href?:string}
-export type Home={announcement:Translation;slides:Slide[];video:string;story:Translation;announcements?:Translation[];faq?:{question:Translation;answer:Translation}[]}
+export type Home={announcement:Translation;slides:Slide[];video:string;story:Translation;maxQuantity?:number;announcements?:Translation[];faq?:{question:Translation;answer:Translation}[]}
 export const defaultContact:Contact={whatsapp:'212663368805',email:'mipsstore.ma@gmail.com',instagram:'https://www.instagram.com/mipsstore/',tiktok:'https://www.tiktok.com/@mipsstore.ma'}
 export const defaultHome:Home={announcement:words.cod,announcements:[tr('Collection Signature · Découvrez les coloris','مجموعة سيغنتشر · اكتشف الألوان','Signature collection · Explore the colours')],slides:[
   {title:words.title,text:words.intro,image:collectionPoster,mobilePosition:'center'},
   {title:words.finish,text:words.detail,image:'/assets/real/beige-angle.webp',mobilePosition:'bottom'},
   {title:words.colorTitle,text:words.colorText,image:'/assets/real/noir-angle.webp',mobilePosition:'bottom'}
-],video:collectionVideo,story:words.detail}
+],video:collectionVideo,story:words.detail,maxQuantity:10}
 export function resolveHome(recorded?:Home):Home{
   if(!recorded)return defaultHome
   const bundledImages=[['/assets/hero.jpg','/assets/lifestyle-1.webp'],['/assets/olive-pierre.jpg','/assets/lifestyle-2.webp'],['/assets/marron-pierre.jpg','/assets/lifestyle-3.webp']]

@@ -59,11 +59,11 @@ export function Gallery({media,title,lang}:{media:string[];title:string;lang:Lan
     <div className="thumbs">{media.map((src,i)=><button key={i} aria-label={title+' '+(i+1)} aria-pressed={index===i} onClick={()=>set(i)}>{isVideo(src)?'▶':<img src={src} alt="" width="100" height="100"/>}</button>)}</div>
   </div>
 }
-export function AddProduct({lang,variants}:{lang:Lang;variants:Variant[]}){
+export function AddProduct({lang,variants,maxQuantity=10}:{lang:Lang;variants:Variant[];maxQuantity?:number}){
   const [sku,set]=useState(variants.find(v=>v.stock>0)?.sku??''),[qty,setQty]=useState(1),[added,setAdded]=useState(false)
   const variant=variants.find(v=>v.sku===sku)
   const displayPrice=variant??variants[0]
-  const max=Math.min(variant?.stock??0,10)
+  const max=Math.min(variant?.stock??0,maxQuantity,10)
   function add(direct:boolean){
     if(!variant||max===0)return
     const lines=loadCart(), old=lines.find(l=>l.sku===sku)
@@ -99,20 +99,20 @@ async function commerce(body:unknown){
   if(!r.ok)throw new Error(result.error)
   return result
 }
-export function Basket({lang,variants,shipping,checkout,direct,contact,savedAddresses=[]}:{lang:Lang;variants:Variant[];shipping:Shipping[];checkout:boolean;direct:boolean;contact:Contact;savedAddresses?:{id:string;city:string;address:string}[]}){
+export function Basket({lang,variants,products,shipping,checkout,direct,contact,maxQuantity=10,savedAddresses=[]}:{lang:Lang;variants:Variant[];products:import('@/lib/content').Product[];shipping:Shipping[];checkout:boolean;direct:boolean;contact:Contact;maxQuantity?:number;savedAddresses?:{id:string;city:string;address:string}[]}){
   const [lines,set]=useState<Line[]>([]),[city,setCity]=useState(''),[code,setCode]=useState(''),[quote,setQuote]=useState<{total:number;code:string}|null>(null)
-  const [pending,setPending]=useState<{signature:string;id:string}|null>(null),[message,setMessage]=useState(''),[receipt,setReceipt]=useState<{id:string;total:number}|null>(null),[busy,setBusy]=useState(false)
+  const [pending,setPending]=useState<{signature:string;id:string}|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
   useEffect(()=>{
     if(direct){
       try{set(JSON.parse(sessionStorage.getItem('mips-direct')??'[]'))}catch{set([])}
     }else set(loadCart())
   },[direct])
   const [address,setAddress]=useState('')
-  const rows=lines.map(line=>({line,v:variants.find(v=>v.sku===line.sku)}))
+  const rows=lines.map(line=>{const v=variants.find(v=>v.sku===line.sku);return {line,v,product:products.find(p=>p.slug===v?.product)}})
   const total=rows.reduce((sum,r)=>sum+(r.v?.price??0)*r.line.qty,0)
   const zone=shipping.find(z=>z.code===city), fee=zone&&!(zone.free_from!==null&&total>=zone.free_from)?zone.fee:0
   const invalid=rows.some(({line,v})=>!v||v.stock<line.qty)
-  const estimate=quote&&quote.code===code?quote.total:total+fee
+  const estimate=quote&&quote.code===code?quote.total:total+fee\n  function changeQuantity(sku:string,quantity:number){\n    const variant=variants.find(v=>v.sku===sku)\n    if(!variant)return\n    const next=lines.map(line=>line.sku===sku?{...line,qty:Math.max(1,Math.min(quantity,variant.stock,maxQuantity,10))}:line)\n    set(next);setQuote(null)\n    if(direct)sessionStorage.setItem('mips-direct',JSON.stringify(next));else store(next)\n  }
   async function submit(form:HTMLFormElement){
     const fields=Object.fromEntries(new FormData(form))
     setMessage('')
@@ -135,9 +135,20 @@ export function Basket({lang,variants,shipping,checkout,direct,contact,savedAddr
   if(receipt)return <section className="panel stack"><h2>{words.sent[lang]}</h2><p>{words.ref[lang]} <bdi>{receipt.id}</bdi></p><p>{money(receipt.total,lang)}</p><a className="button" href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+receipt.id)}>WhatsApp</a><Link href={'/'+lang+'/tracking'}>{words.track[lang]}</Link></section>
   return <div className="stack">
     {!lines.length&&<p>{words.empty[lang]}</p>}
-    {rows.map(({line,v})=><div className="basket-row" key={line.sku}><span>{v?.color[lang]} · {v?.size??line.sku} × {line.qty}{(!v||v.stock<line.qty)&&' · '+words.unavailable[lang]}</span>
-      {v&&<strong>{money(v.price*line.qty,lang)}</strong>}
-      {!checkout&&<button type="button" onClick={()=>{const next=lines.filter(l=>l.sku!==line.sku);set(next);store(next)}}>{words.remove[lang]}</button>}</div>)}
+    {rows.map(({line,v,product})=><div className="basket-row" key={line.sku}>
+      {product&&<img className="basket-thumb" src={product.media.find(src=>!isVideo(src))??'/assets/logo.webp'} alt={product.title[lang]} width="88" height="88"/>}
+      <div className="basket-item-detail"><span>{product?.title[lang]??v?.color[lang]} · {v?.color[lang]} · {v?.size??line.sku}</span>
+        {v&&<strong>{money(v.price*line.qty,lang)}</strong>}
+        <div className="quantity-stepper">
+          <button type="button" aria-label={words.decrease[lang]} disabled={line.qty<=1} onClick={()=>changeQuantity(line.sku,line.qty-1)}>−</button>
+          <output aria-live="polite">{line.qty}</output>
+          <button type="button" aria-label={words.increase[lang]} disabled={!v||line.qty>=Math.min(v.stock,maxQuantity,10)} onClick={()=>changeQuantity(line.sku,line.qty+1)}>+</button>
+          <span>{words.qty[lang]}</span>
+        </div>
+        {(!v||v.stock<line.qty)&&<p className="size-alert">{words.unavailable[lang]}</p>}
+        {!checkout&&<button type="button" className="remove-line" onClick={()=>{const next=lines.filter(l=>l.sku!==line.sku);set(next);store(next)}}>{words.remove[lang]}</button>}
+      </div>
+    </div>)}
     {!!lines.length&&<strong>{words.total[lang]} · {money(estimate,lang)}</strong>}
     {!checkout&&!!lines.length&&!invalid&&<Link className="button" href={'/'+lang+'/checkout'}>{words.checkout[lang]}</Link>}
     {checkout&&(!shipping.length||invalid)&&<p>{words.unavailableCheckout[lang]}</p>}
@@ -156,14 +167,14 @@ export function Basket({lang,variants,shipping,checkout,direct,contact,savedAddr
     </form>}
   </div>
 }
-export function Tracking({lang}:{lang:Lang}){
+export function Tracking({lang,initialId=''}:{lang:Lang;initialId?:string}){
   const [status,set]=useState('')
   return <form className="panel stack" onSubmit={async e=>{
     e.preventDefault()
     const id=String(new FormData(e.currentTarget).get('id')).trim()
     try{const v=await commerce({action:'track',id});const key=v.status as keyof typeof words;set(words[key]?.[lang]??words.error[lang])}catch{set(words.error[lang])}
   }}>
-    <label>{words.ref[lang]}<input name="id" maxLength={36} required/></label>
+    <label>{words.ref[lang]}<input name="id" maxLength={36} defaultValue={initialId} required/></label>
     <button className="button">{words.track[lang]}</button><p role="status">{status}</p>
   </form>
 }

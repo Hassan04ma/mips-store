@@ -75,10 +75,18 @@ export function AddProduct({lang,variants}:{lang:Lang;variants:Variant[]}){
   }
   return <div className="stack">
     {displayPrice&&<p className="price">{money(displayPrice.price,lang)} {displayPrice.old_price&&<del>{money(displayPrice.old_price,lang)}</del>}</p>}
-    <label>{words.size[lang]}<select value={sku} onChange={e=>{set(e.target.value);setQty(1);setAdded(false)}}>
-      {!sku&&<option value="">{words.unavailable[lang]}</option>}
-      {variants.toSorted((a,b)=>a.size-b.size).map(v=><option key={v.sku} value={v.sku} disabled={!v.stock}>{v.size}{!v.stock?' · '+words.unavailable[lang]:''}</option>)}
-    </select></label>
+    <fieldset className="size-picker">
+      <legend>{words.size[lang]}</legend>
+      <div className="size-options">
+        {variants.toSorted((a,b)=>a.size-b.size).map(v=><button type="button" key={v.sku}
+          className={'size-option'+(v.stock===0?' out-of-stock':'')}
+          aria-pressed={sku===v.sku}
+          aria-label={String(v.size)+(v.stock===0?' · '+words.unavailable[lang]:'')}
+          onClick={()=>{set(v.sku);setQty(1);setAdded(false)}}>{v.size}</button>)}
+      </div>
+      {variant?.stock===0&&<p className="size-alert" role="status">{words.size[lang]} {variant.size} · {words.unavailable[lang]}</p>}
+      {!variants.some(v=>v.stock>0)&&<p className="size-alert" role="status">{words.unavailable[lang]}</p>}
+    </fieldset>
     <label>{words.qty[lang]}<input type="number" min="1" max={max||1} value={qty} onChange={e=>setQty(Math.max(1,Math.min(max,Math.floor(Number(e.target.value)||1))))}/></label>
     <button className="button" disabled={!max} onClick={()=>add(false)}>{words.add[lang]}</button>
     <button className="button secondary" disabled={!max} onClick={()=>add(true)}>{words.buy[lang]}</button>

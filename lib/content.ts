@@ -23,7 +23,7 @@ export const words={
   phone:tr('Téléphone','الهاتف','Phone'), city:tr('Ville','المدينة','City'),
   address:tr('Adresse','العنوان','Address'), notes:tr('Notes (facultatif)','ملاحظات (اختياري)','Notes (optional)'),
   coupon:tr('Code promo','رمز الخصم','Coupon code'), total:tr('Total','المجموع','Total'),
-  delivery:tr('Livraison','التوصيل','Delivery'), save:tr('Enregistrer','حفظ','Save'),
+  chooseCity:tr('Choisissez votre ville','اختار المدينة','Choose your city'), delivery:tr('Livraison','التوصيل','Delivery'), save:tr('Enregistrer','حفظ','Save'),
   sent:tr('Nous avons reçu votre commande.','توصلنا بطلبك.','We received your order.'),
   ref:tr('Référence','رقم الطلب','Reference'), unavailableCheckout:tr('Commande momentanément indisponible.','الطلب غير متاح حالياً.','Checkout is currently unavailable.'),
   error:tr('Vérifiez les données ou réessayez.','راجع البيانات أو حاول مرة أخرى.','Check your details or try again.'),

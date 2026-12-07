@@ -90,7 +90,7 @@ export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?
         {saved&&<p className="admin-alert success" role="status">{labels.saved[lang]}</p>}{(error||loadError)&&<p className="admin-alert error" role="alert">{words.error[lang]}</p>}
         {section==='dashboard'&&<Dashboard lang={lang} allowed={allowed} orders={orders}/>}
         {section==='orders'&&<div className="admin-orders-grid">{orders.map(o=><article className="admin-order-card" key={o.id}>
-          <div className="admin-order-heading"><div><span className="admin-card-kicker">{tr('Commande','طلب','Order')}</span><small><bdi>#{o.id.slice(0,8)}</bdi></small></div><span className={'admin-status status-'+o.status}>{words[o.status][lang]}</span></div>
+          <div className="admin-order-heading"><div><span className="admin-card-kicker">{tr('Commande','طلب','Order')[lang]}</span><small><bdi>#{o.id.slice(0,8)}</bdi></small></div><span className={'admin-status status-'+o.status}>{words[o.status][lang]}</span></div>
           <h3>{o.customer}</h3><p className="admin-order-total">{money(o.total,lang)}</p><small>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})}</small>
           <a href={'tel:'+o.phone}><bdi>{o.phone}</bdi></a><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
           <ul>{o.order_items.map(item=><li key={item.sku}>{item.sku} × {item.quantity}</li>)}</ul>

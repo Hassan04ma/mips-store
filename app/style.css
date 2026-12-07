@@ -150,3 +150,8 @@ footer{background:#faf9f7;color:#151515;border-top:1px solid var(--line);padding
 .carrier-form{padding-top:1rem}.carrier-form textarea{min-height:65px}
 @media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.kpi-grid,.dashboard-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-card{min-height:125px;padding:1rem}.kpi-card strong{font-size:1.8rem}.dashboard-quick,.order-actions{display:grid;grid-template-columns:1fr}.order-info-grid{grid-template-columns:1fr}.recent-row{gap:.4rem}.recent-row strong{font-size:.86rem}}
+
+/* The original catalog images are portrait photos, so avoid clipping the toes or heels. */
+.product-picture img[src^="/assets/real/"]{background:#f6f4ef}
+.hero-image img[src="/assets/real/studio-olive.webp"]{object-fit:contain;background:#eadcc7}
+.feature video{aspect-ratio:16/9;object-fit:contain}

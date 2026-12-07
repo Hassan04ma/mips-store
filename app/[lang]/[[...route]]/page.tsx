@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import {collectionPoster} from '@/lib/catalog-media'
 import {notFound} from 'next/navigation'
 import type {Metadata} from 'next'
 import {isLang,locales,words,money,isVideo,type Lang,type Product,type Variant} from '@/lib/content'
@@ -24,7 +25,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
     route[0]==='pages'?pages.find(p=>p.slug===route[1])?.title[lang]??labels.policies[lang]:
     extras[route[0] as keyof typeof extras]?.[lang]??(route.length?words[key][lang]:data.seo.title[lang])
   const canonical='/'+lang+path
-  return {title,alternates:{canonical,languages:Object.fromEntries(locales.map(l=>[l,'/'+l+path]))},openGraph:{title,description:data.seo.description[lang],images:['/assets/hero.jpg']}}
+  return {title,alternates:{canonical,languages:Object.fromEntries(locales.map(l=>[l,'/'+l+path]))},openGraph:{title,description:data.seo.description[lang],images:[data.products.find(p=>route[0]==='product'&&p.slug===route[1])?.media.find(src=>!isVideo(src))??collectionPoster]}}
 }
 function List({products,variants,lang}:{products:Product[];variants:Variant[];lang:Lang}){
   if(!products.length)return <p>{words.empty[lang]}</p>
@@ -104,7 +105,7 @@ export default async function Page({params,searchParams}:Props){
         <section className="wrap block"><div className="section-head"><h2>{labels.featured[lang]}</h2><Link href={base+'/shop'}>{words.discover[lang]}</Link></div><List products={products.some(p=>p.featured)?products.filter(p=>p.featured):products} variants={data.variants} lang={lang}/></section>
         <section className="wrap feature">
           <div><p className="eyebrow">MIPS STORE</p><h2>{words.finish[lang]}</h2><p>{data.home.story[lang]}</p><Link href={base+'/categories'}>{words.categories[lang]}</Link></div>
-          {data.home.video?<video controls muted playsInline preload="none" poster="/assets/olive-pierre.jpg" src={data.home.video} aria-label={words.finish[lang]}/>:<img src="/assets/olive-pierre.jpg" width="960" height="640" loading="lazy" alt={words.finish[lang]}/>}
+          {data.home.video?<video controls muted playsInline preload="none" poster={collectionPoster} src={data.home.video} aria-label={words.finish[lang]}/>:<img src={collectionPoster} width="800" height="800" loading="lazy" alt={words.finish[lang]}/>}
         </section>
         <div className="wrap home-extras"><Benefits lang={lang}/><ReviewSection lang={lang} items={reviewRows?.data??[]}/><Faq lang={lang} items={data.home.faq??defaultFaq}/></div>
         </>:<div className="wrap block">

@@ -1,3 +1,4 @@
+import {catalogMedia} from '@/lib/catalog-media'
 import Link from 'next/link'
 import {staff,supaUrl} from '@/lib/db'
 import {defaultContact,defaultHome,resolveHome,money,tr,words,type Lang} from '@/lib/content'
@@ -177,7 +178,7 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
     <details><summary>{tr('Ajouter','إضافة','Add')[lang]}</summary><RecordEditor lang={lang} value={templates[key]} kind={key} action={edit}/></details>
     {(r.data??[]).filter(row=>key!=='staff'||row.role!=='owner').map((row,index)=><details key={String(row.slug??row.sku??row.code??row.id??index)}>
       <summary>{String(row.title?.[lang]??row.city?.[lang]??row.sku??row.code??row.id)}</summary>
-      <RecordEditor lang={lang} value={key==='shipping'?{...row,estimate:row.estimate??blank}:row} kind={key} action={edit}/>
+      <RecordEditor lang={lang} value={key==='shipping'?{...row,estimate:row.estimate??blank}:key==='products'?{...row,media:catalogMedia(row.slug,row.media)}:row} kind={key} action={edit}/>
     </details>)}
     {r.error&&<p role="alert">{words.error[lang]}</p>}
   </section>

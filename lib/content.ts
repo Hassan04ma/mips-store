@@ -1,3 +1,4 @@
+import {catalogMedia,collectionPoster,collectionVideo} from './catalog-media'
 export const locales=['fr','ar','en'] as const
 export type Lang=(typeof locales)[number]
 export type Translation=Record<Lang,string>
@@ -40,16 +41,17 @@ export type Slide={title:Translation;text:Translation;image:string;mobileImage?:
 export type Home={announcement:Translation;slides:Slide[];video:string;story:Translation;announcements?:Translation[];faq?:{question:Translation;answer:Translation}[]}
 export const defaultContact:Contact={whatsapp:'212663368805',email:'mipsstore.ma@gmail.com',instagram:'https://www.instagram.com/mipsstore/',tiktok:'https://www.tiktok.com/@mipsstore.ma'}
 export const defaultHome:Home={announcement:words.cod,announcements:[tr('Collection Signature · Découvrez les coloris','مجموعة سيغنتشر · اكتشف الألوان','Signature collection · Explore the colours')],slides:[
-  {title:words.title,text:words.intro,image:'/assets/lifestyle-1.webp'},
-  {title:words.finish,text:words.detail,image:'/assets/lifestyle-2.webp'},
-  {title:words.colorTitle,text:words.colorText,image:'/assets/lifestyle-3.webp'}
-],video:'/assets/signature.mp4',story:words.detail}
+  {title:words.title,text:words.intro,image:collectionPoster,mobilePosition:'center'},
+  {title:words.finish,text:words.detail,image:'/assets/real/beige-angle.webp',mobilePosition:'bottom'},
+  {title:words.colorTitle,text:words.colorText,image:'/assets/real/noir-angle.webp',mobilePosition:'bottom'}
+],video:collectionVideo,story:words.detail}
 export function resolveHome(recorded?:Home):Home{
   if(!recorded)return defaultHome
-  const originals=['/assets/hero.jpg','/assets/olive-pierre.jpg','/assets/marron-pierre.jpg']
-  const legacy=recorded.slides.length===originals.length&&recorded.slides.every((slide,i)=>slide.image===originals[i])
-  return {...defaultHome,...recorded,slides:legacy?
-    recorded.slides.map((slide,i)=>({...slide,image:defaultHome.slides[i].image})):recorded.slides}
+  const bundledImages=[['/assets/hero.jpg','/assets/lifestyle-1.webp'],['/assets/olive-pierre.jpg','/assets/lifestyle-2.webp'],['/assets/marron-pierre.jpg','/assets/lifestyle-3.webp']]
+  return {...defaultHome,...recorded,
+    video:recorded.video==='/assets/signature.mp4'?collectionVideo:recorded.video,
+    slides:recorded.slides.map((slide,i)=>bundledImages[i]?.includes(slide.image)?
+      {...defaultHome.slides[i],...slide,image:defaultHome.slides[i].image}:slide)}
 }
 export const seedCategory:Category={slug:'sabots',title:tr('Sabots','صنادل مغلقة','Clogs'),active:true}
 const colors={
@@ -58,7 +60,7 @@ const colors={
 }
 export const seedProducts:Product[]=Object.entries(colors).map(([slug,color])=>({
   slug,category:'sabots',title:tr('Signature · '+color.fr,'سيغنتشر · '+color.ar,'Signature · '+color.en),
-  description:words.detail,media:[slug==='beige'?'pierre':'main','cote','dessus','dessous'].map(v=>'/assets/'+slug+'-'+v+'.jpg'),active:true
+  description:words.detail,media:catalogMedia(slug),active:true
 }))
 export const seedVariants:Variant[]=Object.entries(colors).flatMap(([product,color])=>[40,41,42,43,44].map(size=>({
   sku:'MIPS-'+product.toUpperCase()+'-'+size,product,color,size,price:220,old_price:null,stock:0,active:true

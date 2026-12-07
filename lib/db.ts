@@ -1,3 +1,4 @@
+import {catalogMedia} from './catalog-media'
 import 'server-only'
 import {createClient} from '@supabase/supabase-js'
 import {createServerClient} from '@supabase/ssr'
@@ -41,7 +42,8 @@ export async function storefront(){
   }
   const home=resolveHome(settings.data?.find(s=>s.key==='home')?.value as Home|undefined)
   const categories=(c.data??[]) as Category[]
-  const products=(p.data??[]).filter(row=>categories.some(c=>c.slug===row.category)) as Product[]
+  const products=((p.data??[]).filter(row=>categories.some(c=>c.slug===row.category)) as Product[])
+    .map(product=>({...product,media:catalogMedia(product.slug,product.media)}))
   return {products,variants:(v.data??[]).filter(row=>products.some(p=>p.slug===row.product)) as Variant[],categories,
     shipping:(s.data??[]) as Shipping[],contact:(settings.data?.find(s=>s.key==='contact')?.value??defaultContact) as Contact,
     home,configured:true,seo:(settings.data?.find(s=>s.key==='seo')?.value??defaultSeo) as typeof defaultSeo}

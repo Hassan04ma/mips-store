@@ -112,7 +112,14 @@ export function Basket({lang,variants,products,shipping,checkout,direct,contact,
   const total=rows.reduce((sum,r)=>sum+(r.v?.price??0)*r.line.qty,0)
   const zone=shipping.find(z=>z.code===city), fee=zone&&!(zone.free_from!==null&&total>=zone.free_from)?zone.fee:0
   const invalid=rows.some(({line,v})=>!v||v.stock<line.qty)
-  const estimate=quote&&quote.code===code?quote.total:total+fee\n  function changeQuantity(sku:string,quantity:number){\n    const variant=variants.find(v=>v.sku===sku)\n    if(!variant)return\n    const next=lines.map(line=>line.sku===sku?{...line,qty:Math.max(1,Math.min(quantity,variant.stock,maxQuantity,10))}:line)\n    set(next);setQuote(null)\n    if(direct)sessionStorage.setItem('mips-direct',JSON.stringify(next));else store(next)\n  }
+  const estimate=quote&&quote.code===code?quote.total:total+fee
+  function changeQuantity(sku:string,quantity:number){
+    const variant=variants.find(v=>v.sku===sku)
+    if(!variant)return
+    const next=lines.map(line=>line.sku===sku?{...line,qty:Math.max(1,Math.min(quantity,variant.stock,maxQuantity,10))}:line)
+    set(next);setQuote(null)
+    if(direct)sessionStorage.setItem('mips-direct',JSON.stringify(next));else store(next)
+  }
   async function submit(form:HTMLFormElement){
     const fields=Object.fromEntries(new FormData(form))
     setMessage('')
@@ -125,14 +132,17 @@ export function Basket({lang,variants,products,shipping,checkout,direct,contact,
       }
       const order={...fields,action:'order',items:lines,city,coupon:code,expected:estimate}
       const signature=JSON.stringify(order)
-      const id=pending?.signature===signature?pending.id:crypto.randomUUID()
+      let saved:{signature:string;id:string}|null=null
+      try{saved=JSON.parse(sessionStorage.getItem('mips-pending-order')??'null')}catch{}
+      const id=pending?.signature===signature?pending.id:saved?.signature===signature?saved.id:crypto.randomUUID()
       setPending({signature,id})
+      sessionStorage.setItem('mips-pending-order',JSON.stringify({signature,id}))
       const result=await commerce({...order,id})
       if(direct)sessionStorage.removeItem('mips-direct');else store([])
-      set([]);setReceipt(result)
+      sessionStorage.removeItem('mips-pending-order')
+      window.location.assign('/'+lang+'/thank-you?ref='+encodeURIComponent(result.id))
     }catch{setMessage(words.error[lang])}finally{setBusy(false)}
   }
-  if(receipt)return <section className="panel stack"><h2>{words.sent[lang]}</h2><p>{words.ref[lang]} <bdi>{receipt.id}</bdi></p><p>{money(receipt.total,lang)}</p><a className="button" href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+receipt.id)}>WhatsApp</a><Link href={'/'+lang+'/tracking'}>{words.track[lang]}</Link></section>
   return <div className="stack">
     {!lines.length&&<p>{words.empty[lang]}</p>}
     {rows.map(({line,v,product})=><div className="basket-row" key={line.sku}>

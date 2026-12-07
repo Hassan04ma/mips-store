@@ -132,7 +132,7 @@ export async function Admin({lang,tab,error,saved,filter}:{lang:Lang;tab?:string
             </form>}
             <details className="carrier-details"><summary>{tr('Société de livraison et suivi','شركة التوصيل والتتبع','Carrier and tracking')[lang]} {o.carrier_name?'· '+o.carrier_name:''}</summary>
               <form action={setDelivery.bind(null,lang,o.id)} className="carrier-form">
-                <label>{tr('Société de livraison','شركة التوصيل','Carrier')}<input name="carrier" maxLength={100} defaultValue={o.carrier_name??''} placeholder={tr('Nom du transporteur','اسم شركة التوصيل','Carrier name')[lang]}/></label>
+                <label>{tr('Société de livraison','شركة التوصيل','Carrier')[lang]}<input name="carrier" maxLength={100} defaultValue={o.carrier_name??''} placeholder={tr('Nom du transporteur','اسم شركة التوصيل','Carrier name')[lang]}/></label>
                 <label>{tr('Numéro de suivi','رقم التتبع','Tracking number')[lang]}<input name="tracking" maxLength={120} defaultValue={o.tracking_number??''}/></label>
                 <label>{tr('Note interne','ملاحظة داخلية','Internal note')[lang]}<textarea name="note" maxLength={500} defaultValue={o.fulfillment_note??''}/></label>
                 <button className="button">{words.save[lang]}</button>

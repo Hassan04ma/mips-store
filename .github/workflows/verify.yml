@@ -1,26 +1,28 @@
 name: Verify MIPS STORE
 on:
   pull_request:
-    branches: [preview-nextjs]
+    branches: [preview-nextjs, feature/cloudflare-launch-readiness]
   push:
-    branches: [feature/cloudflare-launch-readiness]
+    branches: [feature/cloudflare-launch-readiness, feature/mips-production-launch]
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '26'
+          node-version: '24'
           cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: TypeScript check
-        run: npm run check
-      - name: Next.js production build
-        run: npm run build
-      - name: Embedded PostgreSQL tests
-        run: node --test tests/postgres.test.mjs
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run check
+      - run: npm run test:db
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run build:cloudflare

@@ -1,25 +1,30 @@
 import Link from 'next/link'
 import {staff,supaUrl} from '@/lib/db'
-import {defaultContact,defaultHome,resolveHome,money,tr,words,type Lang} from '@/lib/content'
-import {changeStatus,signIn,signOut,updateRecord,moderateReview} from '@/app/actions'
+import {defaultContact,defaultHome,resolveHome,tr,words,type Lang} from '@/lib/content'
+import {signIn,signOut,updateRecord,moderateReview,removeStaff} from '@/app/actions'
 import {defaultFaq} from '@/lib/refinement'
 import {defaultSeo,labels,pages} from '@/lib/experience'
-import {RecordEditor} from '@/app/admin-editor'
+import {MediaUpload,RecordEditor} from '@/app/admin-editor'
+import {Customers,Orders,SalesOverview} from '@/app/admin-orders'
+import {orderFilters,searchOrders,type OrderCustomer,type OrderMetrics} from '@/lib/admin-orders'
+import type {Order} from '@/lib/orders'
+import {checkoutCopy} from '@/lib/checkout'
 
 const tabs={
  dashboard:tr('Tableau de bord','لوحة المعلومات','Dashboard'),
  products:tr('Produits','المنتجات','Products'),
- categories:words.categories,variants:tr('Prix, tailles et stock','الثمن والمقاسات والمخزون','Prices, sizes and stock'),
+ categories:tr('Catégories et collections','الفئات والمجموعات','Categories and collections'),variants:tr('Prix, tailles et stock','الثمن والمقاسات والمخزون','Prices, sizes and stock'),
  orders:tr('Commandes','الطلبات','Orders'),customers:tr('Clients','الزبناء','Customers'),
  shipping:words.delivery,coupons:tr('Coupons','كوبونات التخفيض','Discount coupons'),
- home:tr('Accueil et slider','الرئيسية والسلايدر','Homepage and slider'),contact:words.contact,
+ home:tr('Accueil et slider','الرئيسية والسلايدر','Homepage and slider'),contact:tr('WhatsApp et contacts','واتساب وجهات الاتصال','WhatsApp and contact'),
+ marketing:tr('Marketing','التسويق','Marketing'),
  store_pages:labels.policies,seo:labels.seo,reviews:labels.reviews,media:labels.media,
  staff:tr('Équipe','الموظفون','Staff')
 }
 type Tab=keyof typeof tabs
 const access:Record<string,Tab[]>={
  owner:Object.keys(tabs) as Tab[],
- catalog:['dashboard','products','categories','variants','coupons','home','reviews','media'],
+ catalog:['dashboard','products','categories','variants','coupons','marketing','home','reviews','media'],
  fulfillment:['dashboard','orders','customers','shipping']
 }
 const blank=tr('','','')
@@ -31,14 +36,13 @@ const templates={
  coupons:{code:'',percent:10,active:false},
  staff:{id:'',role:'catalog'}
 }
-type Order={id:string;created_at:string;customer:string;phone:string;city:string;address:string;notes:string;subtotal:number;shipping:number;discount:number;total:number;status:'new'|'confirmed'|'shipped'|'delivered'|'cancelled'|'returned';order_items:{sku:string;quantity:number;price:number}[]}
-const nextStatus={new:['confirmed','cancelled'],confirmed:['shipped','cancelled'],shipped:['delivered'],delivered:['returned'],cancelled:[],returned:[]} as const
-const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','categories','variants','coupons'],sales:['orders','customers','reviews'],store:['home','store_pages','media','shipping','contact','seo'],system:['staff']}
-const groupLabels={catalog:tr('Catalogue','الكتالوغ','Catalog'),sales:tr('Ventes','المبيعات','Sales'),store:tr('Boutique','المتجر','Store'),system:tr('Administration','الإدارة','Administration')}
-export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?:string;saved?:string}){
+const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','categories','variants'],sales:['orders','customers','marketing','coupons','reviews'],store:['home','store_pages','media','shipping','contact','seo'],system:['staff']}
+const groupLabels={catalog:tr('Catalogue','الكتالوغ','Catalog'),sales:tr('Ventes','المبيعات','Sales'),store:tr('Paramètres du site','إعدادات المتجر','Website settings'),system:tr('Administration','الإدارة','Administration')}
+export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|undefined>}){
+  const {tab,error,saved}=query
   const user=await staff(),base='/'+lang
   if(!user)return <main className="admin-login-page">
-    <div className="admin-login-brand"><span className="admin-brand-mark">M</span><span>MIPS STORE</span></div>
+    <div className="admin-login-brand"><img className="admin-logo" src="/assets/mips-logo-transparent.png" width="180" alt="MIPS STORE"/></div>
     <section className="admin-login-card">
       <p className="admin-eyebrow">MIPS STORE · ADMINISTRATION</p><h1>{words.admin[lang]}</h1>
       <p className="admin-login-intro">{tr('Connectez-vous pour gérer votre boutique.','سجّل الدخول لإدارة متجرك.','Sign in to manage your store.')[lang]}</p>
@@ -51,23 +55,27 @@ export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?
     </section>
   </main>
   const allowed=access[user.role],section=allowed.includes(tab as Tab)?tab as Tab:'dashboard'
-  let orders:Order[]=[]
-  let loadError=false
-  if(['orders','customers','dashboard'].includes(section)&&['owner','fulfillment'].includes(user.role)){
-    const r=await user.client.from('orders').select('*,order_items(sku,quantity,price)').order('created_at',{ascending:false}).limit(300)
-    orders=(r.data??[]) as Order[]
-    loadError=Boolean(r.error)
-  }
-  const recent=tr('300 dernières commandes','آخر 300 طلب','Latest 300 orders')[lang]
+  const filter=orderFilters(query)
+  const page=/^[1-9][0-9]{0,5}$/.test(query.page??'')?Number(query.page):1
+  const days=query.days==='7'?7:query.days==='90'?90:30
+  const start=(page-1)*30
+  const [orderRows,metrics,customers]=await Promise.all([
+    section==='orders'?searchOrders(user.client,filter).range(start,start+29):
+      section==='dashboard'&&allowed.includes('orders')?searchOrders(user.client,{q:'',status:''}).limit(6):null,
+    section==='dashboard'&&allowed.includes('orders')?user.client.rpc('mips_order_metrics',{p_days:days}):null,
+    section==='customers'?user.client.rpc('mips_customers',{}, {count:'exact'}).order('last_order',{ascending:false}).order('phone').range(start,start+29):null,
+  ])
+  const orders=(orderRows?.data??[]) as Order[]
+  const loadError=orderRows?.error||metrics?.error||customers?.error
   return <div className="admin-shell">
     <aside className="admin-sidebar">
-      <Link href={base+'/admin'} className="admin-sidebar-brand"><span className="admin-brand-mark">M</span><span><b>MIPS STORE</b><small>CONTROL PANEL</small></span></Link>
+      <Link href={base+'/admin'} className="admin-sidebar-brand"><img className="admin-logo" src="/assets/mips-logo-transparent.png" width="144" alt="MIPS STORE"/></Link>
       <div className="admin-sidebar-caption">{tr('ESPACE DE TRAVAIL','مساحة العمل','WORKSPACE')[lang]}</div>
       <nav className="admin-sidebar-nav" aria-label={tr('Navigation administration','قائمة الإدارة','Admin navigation')[lang]}>
         {Object.entries(navGroups).map(([group,keys])=>{
           const visible=keys.filter(key=>allowed.includes(key))
           return visible.length?<section className="admin-nav-group" key={group}><p>{groupLabels[group as keyof typeof groupLabels][lang]}</p>
-            {visible.map(key=><Link key={key} href={base+'/admin?tab='+key} aria-current={section===key?'page':undefined} className="admin-side-link"><span className="admin-nav-symbol" aria-hidden="true">{({dashboard:'▦',products:'□',categories:'◇',variants:'◈',coupons:'%',orders:'▤',customers:'♙',reviews:'☆',home:'⌂',store_pages:'▧',media:'▣',shipping:'⇢',contact:'✉',seo:'⌕',staff:'♧'} as Record<string,string>)[key]}</span><span>{tabs[key][lang]}</span></Link>)}
+            {visible.map(key=><Link key={key} href={base+'/admin?tab='+key} aria-current={section===key?'page':undefined} className="admin-side-link"><span className="admin-nav-symbol" aria-hidden="true">{({dashboard:'▦',products:'□',categories:'◇',variants:'◈',coupons:'%',marketing:'↗',orders:'▤',customers:'♙',reviews:'☆',home:'⌂',store_pages:'▧',media:'▣',shipping:'⇢',contact:'✉',seo:'⌕',staff:'♧'} as Record<string,string>)[key]}</span><span>{tabs[key][lang]}</span></Link>)}
           </section>:null
         })}
       </nav>
@@ -88,49 +96,35 @@ export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?
       <main className="admin-content">
         <div className="admin-page-heading"><div><p className="admin-eyebrow">MIPS STORE / {user.role.toUpperCase()}</p><h1>{tabs[section][lang]}</h1></div>{section==='dashboard'&&<span className="admin-date-label">{tr('Vue générale de la boutique','نظرة عامة على المتجر','Store overview')[lang]}</span>}</div>
         {saved&&<p className="admin-alert success" role="status">{labels.saved[lang]}</p>}{(error||loadError)&&<p className="admin-alert error" role="alert">{words.error[lang]}</p>}
-        {section==='dashboard'&&<Dashboard lang={lang} allowed={allowed} orders={orders}/>}
-        {section==='orders'&&<div className="admin-orders-grid">{orders.map(o=><article className="admin-order-card" key={o.id}>
-          <div className="admin-order-heading"><div><span className="admin-card-kicker">{tr('Commande','طلب','Order')[lang]}</span><small><bdi>#{o.id.slice(0,8)}</bdi></small></div><span className={'admin-status status-'+o.status}>{words[o.status][lang]}</span></div>
-          <h3>{o.customer}</h3><p className="admin-order-total">{money(o.total,lang)}</p><small>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})}</small>
-          <a href={'tel:'+o.phone}><bdi>{o.phone}</bdi></a><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
-          <ul>{o.order_items.map(item=><li key={item.sku}>{item.sku} × {item.quantity}</li>)}</ul>
-          {nextStatus[o.status].length>0&&<form className="admin-order-action" action={changeStatus.bind(null,lang,o.id)}>
-            <select aria-label={words.track[lang]} name="status">{nextStatus[o.status].map(s=><option key={s} value={s}>{words[s][lang]}</option>)}</select><button className="admin-primary-button">{words.save[lang]}</button></form>}
-        </article>)}</div>}
-        {section==='customers'&&<div className="admin-customers-grid">{[...new Set(orders.map(o=>o.phone))].map(phone=>{
-          const list=orders.filter(o=>o.phone===phone)
-          return <article className="admin-customer-card" key={phone}><span className="admin-customer-avatar">{list[0].customer.slice(0,1).toUpperCase()}</span><div><h3>{list[0].customer}</h3><a href={'tel:'+phone}>{phone}</a><p>{tabs.orders[lang]} · {list.length}</p><small>{money(list.reduce((sum,o)=>sum+o.total,0),lang)}</small></div></article>
-        })}</div>}
+        {section==='dashboard'&&<div className="admin-dashboard">
+          {metrics?.data&&<SalesOverview lang={lang} orders={orders} metrics={metrics.data as OrderMetrics} days={days}/>}
+          <section className="admin-quick-links"><h2>{tr('Accès rapides','وصول سريع','Quick access')[lang]}</h2><div>{allowed.filter(k=>!['dashboard','staff'].includes(k)).slice(0,8).map(k=><Link key={k} href={base+'/admin?tab='+k}><span>{tabs[k][lang]}</span><b>↗</b></Link>)}</div></section>
+        </div>}
+        {section==='orders'&&!loadError&&<Orders lang={lang} orders={orders} filter={filter} page={page} count={orderRows?.count??0}/>}
+        {section==='customers'&&!loadError&&<Customers lang={lang} customers={(customers?.data??[]) as OrderCustomer[]} page={page} count={customers?.count??0}/>}
         {!['dashboard','orders','customers'].includes(section)&&<Editor lang={lang} section={section} client={user.client}/>}
       </main>
     </div>
   </div>
 }
-function Dashboard({lang,allowed,orders}:{lang:Lang;allowed:Tab[];orders:Order[]}){
-  const metric=(title:string,value:string|number,detail:string)=> <article className="admin-stat-card" key={title}><span>{title}</span><strong>{value}</strong><small>{detail}</small></article>
-  const total=orders.filter(o=>o.status==='delivered').reduce((sum,o)=>sum+o.total,0)
-  return <div className="admin-dashboard">
-    <section className="admin-stats-grid">
-      {allowed.includes('orders')?<>{metric(tr('Commandes récentes','الطلبات الأخيرة','Recent orders')[lang],orders.length,tr('Sur les 300 dernières','من آخر 300 طلب','From the latest 300')[lang])}
-        {metric(tr('À confirmer','في انتظار التأكيد','Awaiting confirmation')[lang],orders.filter(o=>o.status==='new').length,tr('Nouvelles commandes','طلبات جديدة','New orders')[lang])}
-        {metric(tr('Confirmées','المؤكدة','Confirmed')[lang],orders.filter(o=>o.status==='confirmed').length,tr('À préparer','قيد التجهيز','To prepare')[lang])}
-        {metric(tr('Expédiées','المشحونة','Shipped')[lang],orders.filter(o=>o.status==='shipped').length,tr('En livraison','قيد التوصيل','In transit')[lang])}
-        {metric(tr('Annulées','الملغاة','Cancelled')[lang],orders.filter(o=>o.status==='cancelled').length,tr('Commandes annulées','طلبات ملغاة','Cancelled orders')[lang])}
-        {metric(tr('Retournées','المرتجعات','Returned')[lang],orders.filter(o=>o.status==='returned').length,tr('Commandes retournées','طلبات مرتجعة','Returned orders')[lang])}
-        {metric(tr('Commandes livrées','الطلبات المسلّمة','Delivered orders')[lang],orders.filter(o=>o.status==='delivered').length,tr('Statut livré','بحالة تم التسليم','Marked delivered')[lang])}
-        {metric(tr('Chiffre livré','مجموع المبيعات المسلّمة','Delivered revenue')[lang],money(total,lang),tr('Basé sur les commandes livrées','حسب الطلبات المسلّمة','Based on delivered orders')[lang])}</>:<article className="admin-welcome-card"><p>{tr('Bienvenue dans votre espace de gestion.','مرحباً بك في لوحة إدارة المتجر.','Welcome to your store workspace.')[lang]}</p><h2>{tr('Votre catalogue, au même endroit.','كتالوغ متجرك في مكان واحد.','Your catalogue, all in one place.')[lang]}</h2><Link href={'/'+lang+'/admin?tab=products'}>{tr('Gérer les produits','إدارة المنتجات','Manage products')[lang]} →</Link></article>}
-    </section>
-    {allowed.includes('orders')&&<section className="admin-panel admin-recent-panel"><div className="admin-panel-heading"><div><p className="admin-eyebrow">MIPS STORE</p><h2>{tr('Dernières commandes','أحدث الطلبات','Latest orders')[lang]}</h2></div><Link href={'/'+lang+'/admin?tab=orders'}>{tr('Voir tout','عرض الكل','View all')[lang]} →</Link></div>
-      {orders.slice(0,6).length?<div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th>{tr('Référence','المرجع','Reference')[lang]}</th><th>{tr('Client','الزبون','Customer')[lang]}</th><th>{tr('Date','التاريخ','Date')[lang]}</th><th>{tr('Statut','الحالة','Status')[lang]}</th><th>{tr('Total','المجموع','Total')[lang]}</th></tr></thead><tbody>{orders.slice(0,6).map(o=><tr key={o.id}><td><bdi>#{o.id.slice(0,8)}</bdi></td><td>{o.customer}</td><td>{new Date(o.created_at).toLocaleDateString(lang,{timeZone:'Africa/Casablanca'})}</td><td><span className={'admin-status status-'+o.status}>{words[o.status][lang]}</span></td><td>{money(o.total,lang)}</td></tr>)}</tbody></table></div>:<p className="admin-empty-state">{words.empty[lang]}</p>}
-    </section>}
-    <section className="admin-quick-links"><h2>{tr('Accès rapides','وصول سريع','Quick access')[lang]}</h2><div>{allowed.filter(k=>!['dashboard','staff'].includes(k)).slice(0,8).map(k=><Link key={k} href={'/'+lang+'/admin?tab='+k}><span>{tabs[k][lang]}</span><b>↗</b></Link>)}</div></section>
-  </div>
-}
 async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNullable<Awaited<ReturnType<typeof staff>>>['client']}) {
   const edit=updateRecord.bind(null,lang,section)
+  if(section==='marketing'){
+    const result=await client.from('coupons').select('code',{head:true,count:'exact'}).eq('active',true)
+    return <section className="admin-panel stack">
+      {result.error?<p role="alert">{words.error[lang]}</p>:<p>{tr('Coupons actifs','الكوبونات النشطة','Active coupons')[lang]} · {result.count??0}</p>}
+      <p>{tr('Gérez les annonces et les offres publiées sur la boutique.','أدر الإعلانات والعروض المنشورة في المتجر.','Manage announcements and offers published in the store.')[lang]}</p>
+      <div className="admin-pages">{(['coupons','home','products'] as const).map(k=><Link key={k} href={'/'+lang+'/admin?tab='+k}>{tabs[k][lang]}</Link>)}</div>
+    </section>
+  }
+  if(section==='shipping'){
+    const result=await client.from('shipping').select('estimate').eq('code','morocco').maybeSingle()
+    return <section className="admin-panel stack"><p>{checkoutCopy.delivery[lang]}</p>{result.error?<p role="alert">{words.error[lang]}</p>:
+      <RecordEditor key={JSON.stringify(result.data)} lang={lang} value={{estimate:result.data?.estimate??blank}} kind={section} action={edit}/>}</section>
+  }
   if(section==='store_pages'){
     const {data,error}=await client.from('store_pages').select('*')
-    return <section className="admin-editor-list">{pages.map(page=><details key={page.slug}><summary>{page.title[lang]}</summary><RecordEditor lang={lang} value={data?.find(r=>r.slug===page.slug)??page} kind={section} action={edit}/></details>)}{error&&<p role="alert">{words.error[lang]}</p>}</section>
+    return <section className="admin-editor-list">{pages.map(page=><details key={page.slug}><summary>{page.title[lang]}</summary><RecordEditor key={JSON.stringify(data?.find(r=>r.slug===page.slug))} lang={lang} value={data?.find(r=>r.slug===page.slug)??page} kind={section} action={edit}/></details>)}{error&&<p role="alert">{words.error[lang]}</p>}</section>
   }
   if(section==='reviews'){
     const {data,error}=await client.from('product_reviews').select('id,product,rating,body,approved,photo_path,created_at').order('created_at',{ascending:false}).limit(100)
@@ -138,11 +132,11 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
   }
   if(section==='media'){
     const {data,error}=await client.storage.from('mips-media').list('',{limit:100,sortBy:{column:'name',order:'asc'}})
-    return <div className="admin-media-list"><div className="admin-media-shortcuts"><Link href={'/'+lang+'/admin?tab=home'}>{tabs.home[lang]}</Link><Link href={'/'+lang+'/admin?tab=products'}>{tabs.products[lang]}</Link></div>{error&&<p role="alert">{words.error[lang]}</p>}{data?.map(item=><a key={item.id??item.name} href={client.storage.from('mips-media').getPublicUrl(item.name).data.publicUrl}>{item.name}</a>)}</div>
+    return <div className="admin-media-list"><MediaUpload lang={lang}/><div className="admin-media-shortcuts"><Link href={'/'+lang+'/admin?tab=home'}>{tabs.home[lang]}</Link><Link href={'/'+lang+'/admin?tab=products'}>{tabs.products[lang]}</Link></div>{error&&<p role="alert">{words.error[lang]}</p>}{data?.map(item=><a key={item.id??item.name} href={client.storage.from('mips-media').getPublicUrl(item.name).data.publicUrl}>{item.name}</a>)}</div>
   }
   if(section==='contact'||section==='home'||section==='seo'){
     const r=await client.from('settings').select('value').eq('key',section).maybeSingle()
-    return <RecordEditor lang={lang} value={JSON.parse(JSON.stringify(section==='home'?{...resolveHome(r.data?.value),faq:r.data?.value.faq??defaultFaq,slides:resolveHome(r.data?.value).slides.map((slide:NonNullable<typeof defaultHome.slides>[number])=>({mobileImage:'',mobilePosition:'bottom',cta:{fr:'',ar:'',en:''},href:'/shop',...slide}))}:r.data?.value??(section==='seo'?defaultSeo:defaultContact)))} kind={section} action={edit}/>
+    return <RecordEditor key={JSON.stringify(r.data?.value)} lang={lang} value={JSON.parse(JSON.stringify(section==='home'?{...resolveHome(r.data?.value),faq:r.data?.value.faq??defaultFaq,slides:resolveHome(r.data?.value).slides.map((slide:NonNullable<typeof defaultHome.slides>[number])=>({mobileImage:'',mobilePosition:'bottom',cta:{fr:'',ar:'',en:''},href:'/shop',...slide}))}:r.data?.value??(section==='seo'?defaultSeo:defaultContact)))} kind={section} action={edit}/>
   }
   if(!Object.hasOwn(templates,section))return null
   const key=section as keyof typeof templates
@@ -151,7 +145,8 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
     <details className="admin-add-record"><summary>{tr('Ajouter un élément','إضافة عنصر','Add new item')[lang]} +</summary><RecordEditor lang={lang} value={templates[key]} kind={key} action={edit}/></details>
     {(r.data??[]).filter(row=>key!=='staff'||row.role!=='owner').map((row,index)=><details key={String(row.slug??row.sku??row.code??row.id??index)}>
       <summary>{String(row.title?.[lang]??row.city?.[lang]??row.sku??row.code??row.id)}</summary>
-      <RecordEditor lang={lang} value={key==='shipping'?{...row,estimate:row.estimate??blank}:row} kind={key} action={edit}/>
+      <RecordEditor key={JSON.stringify(row)} lang={lang} value={row} kind={key} action={edit}/>
+      {key==='staff'&&<form action={removeStaff.bind(null,lang,String(row.id))}><button>{words.remove[lang]}</button></form>}
     </details>)}
     {r.error&&<p role="alert">{words.error[lang]}</p>}
   </section>

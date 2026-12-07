@@ -1,5 +1,6 @@
 'use client'
 import {useRef,useState} from 'react'
+import {useRouter} from 'next/navigation'
 import {words,type Lang} from '@/lib/content'
 type Data=string|number|boolean|null|Data[]|{[key:string]:Data}
 type RecordData={ [key:string]:Data }
@@ -27,15 +28,7 @@ export function RecordEditor({lang,value,action,kind}:{lang:Lang;value:RecordDat
   async function upload(file:File|undefined,change:(url:string)=>void){
     if(!file||busy.current)return
     busy.current=true
-    try{
-      const r=await fetch('/api/media',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mime:file.type})})
-      if(!r.ok)throw new Error()
-      const {url,publicUrl}=await r.json()
-      const payload=new FormData();payload.set('cacheControl','3600');payload.set('',file)
-      const uploaded=await fetch(url,{method:'PUT',body:payload})
-      if(!uploaded.ok)throw new Error()
-      change(publicUrl);setNotice('✓')
-    }catch{setNotice(words.error[lang])}
+    try{change(await uploadMedia(file));setNotice('✓')}catch{setNotice(words.error[lang])}
     finally{busy.current=false}
   }
   function editor(key:string,v:Data,change:(next:Data)=>void){
@@ -63,4 +56,28 @@ export function RecordEditor({lang,value,action,kind}:{lang:Lang;value:RecordDat
     {Object.entries(data).map(([key,v])=><div key={key}>{editor(key,v,next=>set({...data,[key]:next}))}</div>)}
     <button className="button">{words.save[lang]}</button><span role="status">{notice}</span>
   </form>
+}
+
+async function uploadMedia(file:File):Promise<string>{
+  const response=await fetch('/api/media',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mime:file.type})})
+  if(!response.ok)throw new Error('Unable to create media upload')
+  const {url,publicUrl}=await response.json()
+  const payload=new FormData()
+  payload.set('cacheControl','3600')
+  payload.set('',file)
+  const uploaded=await fetch(url,{method:'PUT',body:payload})
+  if(!uploaded.ok)throw new Error('Unable to upload media')
+  return publicUrl
+}
+export function MediaUpload({lang}:{lang:Lang}){
+  const router=useRouter()
+  const [pending,setPending]=useState(false),[error,setError]=useState(false)
+  return <div className="admin-panel stack"><label>{labels.upload[lang==='fr'?0:lang==='ar'?1:2]}<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={pending} onChange={async e=>{
+    const file=e.currentTarget.files?.[0]
+    e.currentTarget.value=''
+    if(!file)return
+    setPending(true)
+    setError(false)
+    try{await uploadMedia(file);router.refresh()}catch{setError(true)}finally{setPending(false)}
+  }}/></label>{error&&<p role="alert">{words.error[lang]}</p>}</div>
 }

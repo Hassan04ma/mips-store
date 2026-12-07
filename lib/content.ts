@@ -28,8 +28,10 @@ export const words={
   error:tr('Vérifiez les données ou réessayez.','راجع البيانات أو حاول مرة أخرى.','Check your details or try again.'),
   colorTitle:tr('Trouvez votre couleur.','اختار اللون ديالك.','Find your colour.'),
   colorText:tr('Des tons naturels à porter toute la saison.','ألوان طبيعية كتلبسها طول الموسم.','Natural tones to wear all season.'),
-  new:tr('Nouvelle','جديد','New'), confirmed:tr('Confirmée','مؤكد','Confirmed'), shipped:tr('Expédiée','تم الشحن','Shipped'),
-  delivered:tr('Livrée','تم التوصيل','Delivered'), cancelled:tr('Annulée','ملغى','Cancelled'), returned:tr('Retournée','مرتجع','Returned')
+  new:tr('Nouvelle commande','طلب جديد','New order'), no_answer:tr('Sans réponse','بدون رد','No answer'),
+  preparing:tr('En préparation','قيد التجهيز','Preparing'), collected:tr('Récupérée par transporteur','استلمها الناقل','Collected by carrier'),
+  out_for_delivery:tr('En cours de livraison','في طور التوصيل','Out for delivery'), confirmed:tr('Confirmée','مؤكد','Confirmed'), shipped:tr('Expédiée','تم الشحن','Shipped'),
+  delivered:tr('Livrée','تم التوصيل','Delivered'), cancelled:tr('Annulée','ملغى','Cancelled'), returned:tr('Retour','مرتجع','Returned')
 }
 export type Variant={sku:string;product:string;color:Translation;size:number;price:number;old_price:number|null;stock:number;active:boolean}
 export type Product={slug:string;category:string;title:Translation;description:Translation;media:string[];active:boolean;featured?:boolean;new_arrival?:boolean}
@@ -38,7 +40,7 @@ export type Shipping={code:string;city:Translation;fee:number;free_from:number|n
 export type Contact={whatsapp:string;email:string;instagram:string;tiktok:string}
 export type Slide={title:Translation;text:Translation;image:string;mobileImage?:string;mobilePosition?:'top'|'center'|'bottom';cta?:Translation;href?:string}
 export type Home={announcement:Translation;slides:Slide[];video:string;story:Translation;announcements?:Translation[];faq?:{question:Translation;answer:Translation}[]}
-export const defaultContact:Contact={whatsapp:'212663368805',email:'mipsstore.ma@gmail.com',instagram:'https://www.instagram.com/mipsstore/',tiktok:'https://www.tiktok.com/@mipsstore.ma'}
+export const defaultContact:Contact={whatsapp:'212624529737',email:'mipsstore.ma@gmail.com',instagram:'https://www.instagram.com/mipsstore/',tiktok:'https://www.tiktok.com/@mipsstore.ma'}
 export const defaultHome:Home={announcement:words.cod,announcements:[tr('Collection Signature · Découvrez les coloris','مجموعة سيغنتشر · اكتشف الألوان','Signature collection · Explore the colours')],slides:[
   {title:words.title,text:words.intro,image:'/assets/lifestyle-1.webp'},
   {title:words.finish,text:words.detail,image:'/assets/lifestyle-2.webp'},
@@ -53,7 +55,7 @@ export function resolveHome(recorded?:Home):Home{
 }
 export const seedCategory:Category={slug:'sabots',title:tr('Sabots','صنادل مغلقة','Clogs'),active:true}
 const colors={
-  beige:tr('Beige','بيج','Beige'),olive:tr('Olive','زيتوني','Olive'),marron:tr('Marron','بني','Brown'),
+  beige:tr('Beige','بيج','Beige'),olive:tr('Vert olive','أخضر زيتوني','Olive green'),marron:tr('Marron','بني','Brown'),
   gris:tr('Gris','رمادي','Grey'),noir:tr('Noir','أسود','Black')
 }
 export const seedProducts:Product[]=Object.entries(colors).map(([slug,color])=>({

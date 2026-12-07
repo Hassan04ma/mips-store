@@ -43,6 +43,6 @@ export async function storefront(){
   const categories=(c.data??[]) as Category[]
   const products=(p.data??[]).filter(row=>categories.some(c=>c.slug===row.category)) as Product[]
   return {products,variants:(v.data??[]).filter(row=>products.some(p=>p.slug===row.product)) as Variant[],categories,
-    shipping:(s.data??[]) as Shipping[],contact:(settings.data?.find(s=>s.key==='contact')?.value??defaultContact) as Contact,
-    home,configured:true,seo:(settings.data?.find(s=>s.key==='seo')?.value??defaultSeo) as typeof defaultSeo}
+    shipping:(s.data??[]) as Shipping[],contact:{...defaultContact,...settings.data?.find(s=>s.key==='contact')?.value} as Contact,
+    home,configured:Boolean(process.env.ORDER_IP_SECRET),seo:(settings.data?.find(s=>s.key==='seo')?.value??defaultSeo) as typeof defaultSeo}
 }

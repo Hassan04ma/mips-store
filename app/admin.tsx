@@ -56,9 +56,18 @@ export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?
     <header className="admin-nav"><Link href={base}>MIPS STORE</Link>
       {(['fr','ar','en'] as const).map(l=><a key={l} href={'/'+l+'/admin?tab='+section}>{l.toUpperCase()}</a>)}
       <form action={signOut.bind(null,lang)}><button>{tr('Déconnexion','خروج','Sign out')[lang]}</button></form></header>
-    <h1>{words.admin[lang]}</h1><nav className="admin-nav">{allowed.map(key=><Link key={key} className={'button'+(section===key?'':' secondary')} href={base+'/admin?tab='+key}>{tabs[key][lang]}</Link>)}</nav>
-    {saved&&<p role="status">{labels.saved[lang]}</p>}{(error||loadError)&&<p role="alert">{words.error[lang]}</p>}
-    <h2>{tabs[section][lang]}</h2>
+    <div className="admin-layout">
+      <aside className="admin-sidebar">
+        <p className="admin-sidebar-label">MIPS STORE · ADMIN</p>
+        <nav className="admin-side-links" aria-label={words.admin[lang]}>{allowed.map(key=><Link key={key} aria-current={section===key?'page':undefined} href={base+'/admin?tab='+key}>{tabs[key][lang]}</Link>)}</nav>
+      </aside>
+      <section className="admin-content">
+        <header className="admin-content-head">
+          <p className="admin-eyebrow">MIPS STORE / {words.admin[lang]}</p>
+          <h1>{tabs[section][lang]}</h1>
+          <Link href={base+'/shop'}>{words.shop[lang]}</Link>
+        </header>
+        {saved&&<p className="admin-notice" role="status">{labels.saved[lang]}</p>}{(error||loadError)&&<p className="admin-notice" role="alert">{words.error[lang]}</p>}
     {section==='dashboard'&&<div className="metrics">
       {allowed.includes('orders')?<><div className="metric">{recent}<strong>{orders.length}</strong></div>
       {(['new','confirmed','shipped','delivered','cancelled','returned'] as const).map(s=><div className="metric" key={s}>{words[s][lang]}<strong>{orders.filter(o=>o.status===s).length}</strong></div>)}
@@ -77,6 +86,8 @@ export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?
       return <article className="panel" key={phone}><h3>{list[0].customer}</h3><a href={'tel:'+phone}>{phone}</a><p>{tabs.orders[lang]} · {list.length}</p></article>
     })}</div>}
     {!['dashboard','orders','customers'].includes(section)&&<Editor lang={lang} section={section} client={user.client}/>}
+      </section>
+    </div>
   </main>
 }
 async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNullable<Awaited<ReturnType<typeof staff>>>['client']}){

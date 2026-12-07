@@ -80,3 +80,15 @@ test('premium homepage, automatic carousel, responsive grid and FAQ',async({page
   await expect(legal.getByText('Privacy Policy',{exact:true})).toBeVisible()
   await expect(page.getByText('Reviews appear after a delivered purchase and moderation.')).toBeVisible()
 })
+
+
+test('mobile purchase controls and thank-you route fail closed without a saved order',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/ar/product/beige')
+  const purchase=page.locator('.product-buy-box')
+  await expect(purchase).toBeVisible()
+  expect(await purchase.evaluate(e=>getComputedStyle(e).position)).toBe('sticky')
+  await page.goto('/ar/thank-you?ref=8265b8ec-006f-4da6-9a5e-126935fe2376')
+  await expect(page.getByText('الطلب غير متاح حالياً.')).toBeVisible()
+  await expect(page.getByRole('link',{name:'الرئيسية'})).toBeVisible()
+})

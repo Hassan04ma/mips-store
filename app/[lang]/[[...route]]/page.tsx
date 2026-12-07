@@ -133,7 +133,7 @@ export default async function Page({params,searchParams}:Props){
             {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp}>WhatsApp</a></>}
           </article>}
           {section==='categories'&&!slug?<div className="category-links">{data.categories.map(c=><Link className="button secondary" key={c.slug} href={base+'/categories/'+c.slug}>{c.title[lang]}</Link>)}</div>:['shop','categories','offers'].includes(section)&&<List products={filtered} variants={data.variants} lang={lang}/>}
-          {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} products={data.products} shipping={data.shipping} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} contact={data.contact} maxQuantity={data.home.maxQuantity??10} savedAddresses={savedAddresses?.data??[]}/> }
+          {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} products={data.products} shipping={data.shipping} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} maxQuantity={data.home.maxQuantity??10} savedAddresses={savedAddresses?.data??[]}/> }
           {section==='tracking'&&<Tracking lang={lang} initialId={query.id??''}/> }
           {section==='thank-you'&&<section className="panel stack thank-you">
             {receipt?.data?<><p className="eyebrow">MIPS STORE</p><p className="order-status status-new">{words.pending[lang]}</p><p>{words.ref[lang]} · <bdi>{receipt.data.id}</bdi></p>

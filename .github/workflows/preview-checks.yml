@@ -1,0 +1,43 @@
+name: MIPS STORE preview checks
+
+on:
+  push:
+    branches:
+      - feature/mips-storefront-shopping-ux
+  pull_request:
+    branches:
+      - preview-nextjs
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript
+        run: npm run check
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+      - name: Database and checkout invariants
+        run: node --test tests/postgres.test.mjs
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests (desktop and mobile)
+        run: |
+          mkdir -p screenshots
+          npm test
+        env:
+          NEXT_TELEMETRY_DISABLED: 1

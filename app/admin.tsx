@@ -113,7 +113,10 @@ function Dashboard({lang,allowed,orders}:{lang:Lang;allowed:Tab[];orders:Order[]
     <section className="admin-stats-grid">
       {allowed.includes('orders')?<>{metric(tr('Commandes récentes','الطلبات الأخيرة','Recent orders')[lang],orders.length,tr('Sur les 300 dernières','من آخر 300 طلب','From the latest 300')[lang])}
         {metric(tr('À confirmer','في انتظار التأكيد','Awaiting confirmation')[lang],orders.filter(o=>o.status==='new').length,tr('Nouvelles commandes','طلبات جديدة','New orders')[lang])}
-        {metric(tr('En préparation / expédition','قيد التجهيز أو الشحن','Preparing / shipping')[lang],orders.filter(o=>['confirmed','shipped'].includes(o.status)).length,tr('Confirmées et expédiées','مؤكدة ومشحونة','Confirmed and shipped')[lang])}
+        {metric(tr('Confirmées','المؤكدة','Confirmed')[lang],orders.filter(o=>o.status==='confirmed').length,tr('À préparer','قيد التجهيز','To prepare')[lang])}
+        {metric(tr('Expédiées','المشحونة','Shipped')[lang],orders.filter(o=>o.status==='shipped').length,tr('En livraison','قيد التوصيل','In transit')[lang])}
+        {metric(tr('Annulées','الملغاة','Cancelled')[lang],orders.filter(o=>o.status==='cancelled').length,tr('Commandes annulées','طلبات ملغاة','Cancelled orders')[lang])}
+        {metric(tr('Retournées','المرتجعات','Returned')[lang],orders.filter(o=>o.status==='returned').length,tr('Commandes retournées','طلبات مرتجعة','Returned orders')[lang])}
         {metric(tr('Commandes livrées','الطلبات المسلّمة','Delivered orders')[lang],orders.filter(o=>o.status==='delivered').length,tr('Statut livré','بحالة تم التسليم','Marked delivered')[lang])}
         {metric(tr('Chiffre livré','مجموع المبيعات المسلّمة','Delivered revenue')[lang],money(total,lang),tr('Basé sur les commandes livrées','حسب الطلبات المسلّمة','Based on delivered orders')[lang])}</>:<article className="admin-welcome-card"><p>{tr('Bienvenue dans votre espace de gestion.','مرحباً بك في لوحة إدارة المتجر.','Welcome to your store workspace.')[lang]}</p><h2>{tr('Votre catalogue, au même endroit.','كتالوغ متجرك في مكان واحد.','Your catalogue, all in one place.')[lang]}</h2><Link href={'/'+lang+'/admin?tab=products'}>{tr('Gérer les produits','إدارة المنتجات','Manage products')[lang]} →</Link></article>}
     </section>

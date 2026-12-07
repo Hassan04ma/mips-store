@@ -2,6 +2,7 @@
 import {redirect} from 'next/navigation'
 import {z} from 'zod'
 import {isLang} from '@/lib/content'
+import {pages} from '@/lib/experience'
 import {session,staff} from '@/lib/db'
 
 const localized=z.object({fr:z.string().trim().min(1).max(1500),ar:z.string().trim().min(1).max(1500),en:z.string().trim().min(1).max(1500)})
@@ -14,14 +15,16 @@ const asset=z.string().max(600).refine(value=>{
   return value.startsWith(new URL(url).origin+'/storage/v1/object/public/mips-media/')&&/\.(jpg|webp|png|mp4|webm)$/.test(value)
 })
 const definitions={
-  products:z.object({slug,category:slug,title:localized,description:localized,media:z.array(asset).max(16),active:z.boolean()}),
+  products:z.object({slug,category:slug,title:localized,description:localized,media:z.array(asset).max(16),active:z.boolean(),featured:z.boolean().optional(),new_arrival:z.boolean().optional()}),
   categories:z.object({slug,title:localized,active:z.boolean()}),
   variants:z.object({sku:z.string().regex(/^[A-Za-z0-9-]{1,80}$/),product:slug,color:localized,size:z.number().int().min(15).max(60),price,old_price:price.nullable(),stock:z.number().int().min(0).max(1000000),active:z.boolean()}).refine(v=>v.old_price===null||v.old_price>v.price),
-  shipping:z.object({code:slug,city:localized,fee:z.number().int().min(0).max(1000),free_from:price.nullable(),active:z.boolean()}),
+  shipping:z.object({code:slug,city:localized,fee:z.number().int().min(0).max(1000),free_from:price.nullable(),estimate:z.object({fr:z.string().max(150),ar:z.string().max(150),en:z.string().max(150)}).optional().nullable(),active:z.boolean()}),
   coupons:z.object({code:z.string().regex(/^[A-Z0-9-]{3,32}$/),percent:z.number().int().min(1).max(90),active:z.boolean()}),
   staff:z.object({id:z.uuid(),role:z.enum(['catalog','fulfillment'])}),
   contact:z.object({whatsapp:z.string().regex(/^212[67]\d{8}$/),email:z.email().max(254),instagram:z.url().regex(/^https:\/\/(?:www\.)?instagram\.com\//),tiktok:z.url().regex(/^https:\/\/(?:www\.)?tiktok\.com\//)}),
-  home:z.object({announcement:localized,slides:z.array(z.object({image:asset,title:localized,text:localized})).min(3).max(5),video:z.union([asset,z.literal('')]),story:localized})
+  store_pages:z.object({slug:z.enum(pages.map(p=>p.slug)),title:localized,body:z.object({fr:z.string().trim().min(1).max(8000),ar:z.string().trim().min(1).max(8000),en:z.string().trim().min(1).max(8000)}),approved:z.boolean()}),
+  seo:z.object({title:localized,description:localized}),
+  home:z.object({announcement:localized,announcements:z.array(localized).max(6).optional(),slides:z.array(z.object({image:asset,title:localized,text:localized})).min(3).max(5),video:z.union([asset,z.literal('')]),story:localized})
 }
 const prefix=(lang:string)=>'/'+(isLang(lang)?lang:'fr')+'/admin'
 export async function signIn(lang:string,form:FormData){
@@ -49,7 +52,7 @@ export async function updateRecord(lang:string,section:string,form:FormData){
   const allowed=user?.role==='owner'||user?.role==='catalog'&&['products','categories','variants','coupons','home'].includes(target)||user?.role==='fulfillment'&&target==='shipping'
   if(!user||!allowed||!parsed.success)redirect(url+'&error=1')
   if(target==='staff'&&'id' in parsed.data&&parsed.data.id===user.id)redirect(url+'&error=1')
-  const result=target==='contact'||target==='home'
+  const result=target==='contact'||target==='home'||target==='seo'
     ?await user.client.from('settings').upsert({key:target,value:parsed.data})
     :await user.client.from(target).upsert<Record<string,unknown>>(parsed.data)
   redirect(url+(result.error?'&error=1':'&saved=1'))
@@ -61,4 +64,12 @@ export async function changeStatus(lang:string,id:string,form:FormData){
   if(!user||!['owner','fulfillment'].includes(user.role)||!data.success)redirect(url+'&error=1')
   const r=await user.client.rpc('change_order_status',{p_id:data.data.id,p_status:data.data.status})
   redirect(url+(!r.error&&r.data?'&saved=1':'&error=1'))
+}
+
+export async function moderateReview(lang:string,id:string,approved:boolean){
+  const url=prefix(lang)+'?tab=reviews'
+  const user=await staff()
+  if(!user||!['owner','catalog'].includes(user.role)||!z.uuid().safeParse(id).success)redirect(url+'&error=1')
+  const result=await user.client.from('product_reviews').update({approved}).eq('id',id)
+  redirect(url+(result.error?'&error=1':'&saved=1'))
 }

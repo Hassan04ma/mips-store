@@ -1,0 +1,96 @@
+'use server'
+import {cookies,headers} from 'next/headers'
+import {redirect} from 'next/navigation'
+import {revalidatePath} from 'next/cache'
+import {z} from 'zod'
+import {session} from '@/lib/db'
+import {isLang} from '@/lib/content'
+
+const base=(lang:string)=>'/'+(isLang(lang)?lang:'fr')
+const field=(form:FormData,name:string)=>String(form.get(name)??'').trim()
+const password=z.string().min(12).max(128)
+const address=z.object({city:z.string().min(2).max(80),address:z.string().min(5).max(240)})
+async function callback(lang:string,recovery=false){
+  const request=await headers(), host=request.get('host')??''
+  const configured=process.env.NEXT_PUBLIC_SITE_URL
+  const origin=configured?new URL(configured).origin:process.env.VERCEL&&/^[a-z0-9-]+\.vercel\.app$/.test(host)?'https://'+host:!process.env.VERCEL&&/^(localhost|127\.0\.0\.1):\d+$/.test(host)?'http://'+host:null
+  if(!origin)return undefined
+  return origin+'/auth/callback?lang='+base(lang).slice(1)+(recovery?'&recovery=1':'')
+}
+
+export async function accountAuth(lang:string,mode:string,form:FormData){
+  const url=base(lang)+'/account',client=await session(), email=z.email().max(254).safeParse(field(form,'email'))
+  const pass=password.safeParse(form.get('password'))
+  if(!client||!email.success||mode!=='recover'&&!pass.success)redirect(url+'?mode='+mode+'&error=1')
+  if(mode==='register'){
+    const target=await callback(lang)
+    if(!target)redirect(url+'?mode=register&error=1')
+    const result=await client.auth.signUp({email:email.data,password:pass.data!,options:{emailRedirectTo:target}})
+    if(result.error)redirect(url+'?mode=register&error=1')
+    redirect(url+'?sent=1')
+  }
+  if(mode==='recover'){
+    const target=await callback(lang,true)
+    if(!target)redirect(url+'?mode=recover&error=1')
+    await client.auth.resetPasswordForEmail(email.data,{redirectTo:target})
+    redirect(url+'?sent=1')
+  }
+  const result=await client.auth.signInWithPassword({email:email.data,password:pass.data!})
+  if(result.error)redirect(url+'?error=1')
+  redirect(url)
+}
+
+export async function accountChange(lang:string,form:FormData){
+  const url=base(lang)+'/account', client=await session(), jar=await cookies()
+  const action=field(form,'action')
+  if(action==='logout'){
+    await client?.auth.signOut({scope:'local'})
+    jar.delete('mips-recovery')
+    redirect(url)
+  }
+  const {data}=client?await client.auth.getUser():{data:null}
+  if(!client||!data?.user)redirect(url+'?error=1')
+  const user_id=data.user.id
+  let failed=true
+  if(action==='password'){
+    const pass=password.safeParse(form.get('password'))
+    if(pass.success&&jar.get('mips-recovery')?.value===user_id){
+      failed=Boolean((await client.auth.updateUser({password:pass.data})).error)
+      if(!failed)jar.delete('mips-recovery')
+    }
+  }
+  if(action==='profile'){
+    const p=z.object({name:z.string().max(120),phone:z.string().max(25)}).safeParse({name:field(form,'name'),phone:field(form,'phone')})
+    if(p.success)failed=Boolean((await client.from('customer_profiles').upsert({user_id,...p.data})).error)
+  }
+  if(action==='address'){
+    const p=address.safeParse({city:field(form,'city'),address:field(form,'address')})
+    if(p.success)failed=Boolean((await client.from('customer_addresses').insert({user_id,...p.data})).error)
+  }
+  if(action==='remove-address'&&z.uuid().safeParse(form.get('id')).success){
+    failed=Boolean((await client.from('customer_addresses').delete().eq('user_id',user_id).eq('id',field(form,'id'))).error)
+  }
+  if(action==='remove-wish'){
+    failed=Boolean((await client.from('customer_wishlist').delete().eq('user_id',user_id).eq('product',field(form,'product'))).error)
+  }
+  if(action==='cancel-order'&&z.uuid().safeParse(form.get('id')).success){
+    const cancelled=await client.rpc('cancel_customer_order',{p_id:field(form,'id')})
+    failed=Boolean(cancelled.error)||cancelled.data!==true
+  }
+  if(action==='review'){
+    const p=z.object({product:z.string().regex(/^[a-z0-9-]{1,80}$/),rating:z.coerce.number().int().min(1).max(5),body:z.string().min(3).max(800)}).safeParse({product:field(form,'product'),rating:field(form,'rating'),body:field(form,'body')})
+    if(p.success)failed=Boolean((await client.from('product_reviews').insert({user_id,...p.data})).error)
+  }
+  revalidatePath(url)
+  redirect(url+(failed?'?error=1':'?saved=1'))
+}
+
+export async function writeWishlist(product:string,desired:boolean){
+  if(!/^[a-z0-9-]{1,80}$/.test(product))return false
+  const client=await session(), result=client?await client.auth.getUser():null
+  if(!client||!result?.data.user)return null
+  const user_id=result.data.user.id
+  const saved=desired?await client.from('customer_wishlist').upsert({user_id,product}):
+    await client.from('customer_wishlist').delete().eq('user_id',user_id).eq('product',product)
+  return !saved.error
+}

@@ -35,6 +35,21 @@ test('Postgres checkout, RLS, idempotency, last-unit protection and inventory re
     assert.equal((await db.query("select public.change_order_status($1,'cancelled') result",[id])).rows[0].result,true)
     await assert.rejects(db.query("update public.staff set role='catalog' where id=$1",[owner]),/owner_protected/)
     await db.exec('reset role')
-    assert.equal((await order(randomUUID())).rows[0].result.total,240)
+    const shopper=randomUUID(), outsider=randomUUID(), linked=randomUUID()
+    await db.query('insert into auth.users values ($1),($2)',[shopper,outsider])
+    await db.query('select public.checkout_customer($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[
+      linked,'customer-hash','Shopper','0600000000','agadir','Test address','',JSON.stringify([{sku,qty:1}]),'',240,shopper
+    ])
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[outsider])
+    await db.exec('set role authenticated')
+    assert.equal((await db.query('select id from public.orders where id=$1',[linked])).rows.length,0)
+    assert.equal((await db.query('select public.cancel_customer_order($1) result',[linked])).rows[0].result,false)
+    await assert.rejects(db.query('insert into public.customer_profiles(user_id) values($1)',[shopper]),/row-level security/)
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[shopper])
+    assert.equal((await db.query('select id from public.orders where id=$1',[linked])).rows.length,1)
+    assert.equal((await db.query('select public.cancel_customer_order($1) result',[linked])).rows[0].result,true)
+    assert.equal((await db.query('select public.cancel_customer_order($1) result',[linked])).rows[0].result,false)
+    await db.exec('reset role')
+    assert.equal((await db.query('select stock from public.variants where sku=$1',[sku])).rows[0].stock,1)
   }finally{await db.close()}
 })

@@ -4,6 +4,7 @@ import {words,type Lang} from '@/lib/content'
 type Data=string|number|boolean|null|Data[]|{[key:string]:Data}
 type RecordData={ [key:string]:Data }
 const labels:Record<string,[string,string,string]>={
+  featured:['Sélection','مختار','Featured'],new_arrival:['Nouveauté','وصل حديثاً','New arrival'],estimate:['Délai estimé','مدة التوصيل','Delivery estimate'],body:['Contenu','المحتوى','Body'],approved:['Validé','تمت مراجعته','Approved'],announcements:['Annonces supplémentaires','إعلانات إضافية','Additional announcements'],fr:['Français','الفرنسية','French'],ar:['Arabe','العربية','Arabic'],en:['Anglais','الإنجليزية','English'],
   slug:['Identifiant','المعرّف','Identifier'],category:['Catégorie','التصنيف','Category'],title:['Titre','العنوان','Title'],
   description:['Description','الوصف','Description'],media:['Médias','الوسائط','Media'],active:['Publié','منشور','Published'],
   sku:['SKU','رمز المنتج','SKU'],product:['Produit','المنتج','Product'],color:['Couleur','اللون','Colour'],
@@ -45,11 +46,12 @@ export function RecordEditor({lang,value,action,kind}:{lang:Lang;value:RecordDat
       return <fieldset className="stack"><legend>{label(key)}</legend>{v.map((item,index)=><details key={index}><summary>{label(key)} {index+1}</summary>
         {editor(key,item,next=>change(v.map((it,n)=>n===index?next:it)))}
         {[[-1,'up'],[1,'down']] .map(([delta,axis])=><button key={String(axis)} type="button" disabled={index+Number(delta)<0||index+Number(delta)>=v.length} onClick={()=>{const next=[...v],other=index+Number(delta);[next[index],next[other]]=[next[other],next[index]];change(next)}}>{label(String(axis))}</button>)}
-        </details>)}</fieldset>
+        <button type="button" disabled={key==='slides'&&v.length<=3} onClick={()=>change(v.filter((_,n)=>n!==index))}>{words.remove[lang]}</button></details>)}
+        {v.length<(key==='slides'?5:6)&&<button type="button" onClick={()=>{const tr={fr:'',ar:'',en:''};change([...v,key==='slides'?{title:tr,text:tr,image:''}:tr])}}>+</button>}</fieldset>
     }
     if(typeof v==='object')return <fieldset className="form-fields"><legend>{label(key)}</legend>{Object.entries(v).map(([sub,val])=><div key={sub}>{editor(sub,val,next=>change({...v,[sub]:next}))}</div>)}</fieldset>
     if(key==='role')return <label>{label(key)}<select value={v} onChange={e=>change(e.target.value)}><option value="catalog">{label('catalog')}</option><option value="fulfillment">{label('fulfillment')}</option></select></label>
-    return <label>{label(key)}<input value={v} onChange={e=>change(e.target.value)}/>
+    return <label>{label(key)}{['fr','ar','en'].includes(key)?<textarea dir={key==='ar'?'rtl':'ltr'} value={v} onChange={e=>change(e.target.value)}/>:<input value={v} onChange={e=>change(e.target.value)}/>}
       {['video','image'].includes(key)&&<><span>{label('upload')}</span><input type="file" accept={key==='video'?'video/mp4,video/webm':'image/jpeg,image/png,image/webp'} onChange={e=>void upload(e.target.files?.[0],change)}/></>}
     </label>
   }

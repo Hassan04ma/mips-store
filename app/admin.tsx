@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import {staff,supaUrl} from '@/lib/db'
 import {defaultContact,defaultHome,money,tr,words,type Lang} from '@/lib/content'
-import {changeStatus,signIn,signOut,updateRecord} from '@/app/actions'
+import {changeStatus,signIn,signOut,updateRecord,moderateReview} from '@/app/actions'
+import {defaultSeo,labels,pages} from '@/lib/experience'
 import {RecordEditor} from '@/app/admin-editor'
 
 const tabs={
@@ -11,26 +12,27 @@ const tabs={
  orders:tr('Commandes','الطلبات','Orders'),customers:tr('Clients','الزبناء','Customers'),
  shipping:words.delivery,coupons:tr('Coupons','الكوبونات','Coupons'),
  home:tr('Accueil et slider','الرئيسية والسلايدر','Home and slider'),contact:words.contact,
+ store_pages:labels.policies,seo:labels.seo,reviews:labels.reviews,media:labels.media,
  staff:tr('Équipe','الموظفون','Staff')
 }
 type Tab=keyof typeof tabs
 const access:Record<string,Tab[]>={
   owner:Object.keys(tabs) as Tab[],
-  catalog:['dashboard','products','categories','variants','coupons','home'],
+  catalog:['dashboard','products','categories','variants','coupons','home','reviews','media'],
   fulfillment:['dashboard','orders','customers','shipping']
 }
 const blank=tr('','','')
 const templates={
-  products:{slug:'',category:'sabots',title:blank,description:blank,media:[],active:false},
+  products:{slug:'',category:'sabots',title:blank,description:blank,media:[],featured:false,new_arrival:false,active:false},
   categories:{slug:'',title:blank,active:false},
   variants:{sku:'',product:'',color:blank,size:40,price:220,old_price:null,stock:0,active:false},
-  shipping:{code:'',city:blank,fee:0,free_from:null,active:false},
+  shipping:{code:'',city:blank,fee:0,free_from:null,estimate:blank,active:false},
   coupons:{code:'',percent:10,active:false},
   staff:{id:'',role:'catalog'}
 }
 type Order={id:string;created_at:string;customer:string;phone:string;city:string;address:string;notes:string;subtotal:number;shipping:number;discount:number;total:number;status:'new'|'confirmed'|'shipped'|'delivered'|'cancelled'|'returned';order_items:{sku:string;quantity:number;price:number}[]}
 const nextStatus={new:['confirmed','cancelled'],confirmed:['shipped','cancelled'],shipped:['delivered'],delivered:['returned'],cancelled:[],returned:[]} as const
-export async function Admin({lang,tab,error}:{lang:Lang;tab?:string;error?:string}){
+export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?:string;saved?:string}){
   const user=await staff(),base='/'+lang
   if(!user)return <main className="wrap block">
     <Link href={base}>MIPS STORE</Link><h1>{words.admin[lang]}</h1>
@@ -54,7 +56,7 @@ export async function Admin({lang,tab,error}:{lang:Lang;tab?:string;error?:strin
       {(['fr','ar','en'] as const).map(l=><a key={l} href={'/'+l+'/admin?tab='+section}>{l.toUpperCase()}</a>)}
       <form action={signOut.bind(null,lang)}><button>{tr('Déconnexion','خروج','Sign out')[lang]}</button></form></header>
     <h1>{words.admin[lang]}</h1><nav className="admin-nav">{allowed.map(key=><Link key={key} className={'button'+(section===key?'':' secondary')} href={base+'/admin?tab='+key}>{tabs[key][lang]}</Link>)}</nav>
-    {(error||loadError)&&<p role="alert">{words.error[lang]}</p>}
+    {saved&&<p role="status">{labels.saved[lang]}</p>}{(error||loadError)&&<p role="alert">{words.error[lang]}</p>}
     <h2>{tabs[section][lang]}</h2>
     {section==='dashboard'&&<div className="metrics">
       {allowed.includes('orders')?<><div className="metric">{recent}<strong>{orders.length}</strong></div>
@@ -78,9 +80,21 @@ export async function Admin({lang,tab,error}:{lang:Lang;tab?:string;error?:strin
 }
 async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNullable<Awaited<ReturnType<typeof staff>>>['client']}){
   const edit=updateRecord.bind(null,lang,section)
-  if(section==='contact'||section==='home'){
+  if(section==='store_pages'){
+    const {data,error}=await client.from('store_pages').select('*')
+    return <section className="admin-grid">{pages.map(page=><details key={page.slug}><summary>{page.title[lang]}</summary><RecordEditor lang={lang} value={data?.find(r=>r.slug===page.slug)??page} kind={section} action={edit}/></details>)}{error&&<p role="alert">{words.error[lang]}</p>}</section>
+  }
+  if(section==='reviews'){
+    const {data,error}=await client.from('product_reviews').select('id,product,rating,body,approved').order('created_at',{ascending:false}).limit(100)
+    return <section className="admin-grid">{data?.map(r=><form className="panel stack" key={r.id} action={moderateReview.bind(null,lang,r.id,!r.approved)}><h3>{r.product} · {r.rating}/5</h3><p>{r.body}</p><button className="button">{r.approved?tr('Masquer','إخفاء','Hide')[lang]:tr('Publier','نشر','Publish')[lang]}</button></form>)}{!data?.length&&!error&&<p>{words.empty[lang]}</p>}{error&&<p role="alert">{words.error[lang]}</p>}</section>
+  }
+  if(section==='media'){
+    const {data,error}=await client.storage.from('mips-media').list('',{limit:100,sortBy:{column:'name',order:'asc'}})
+    return <div className="stack"><Link href={'/'+lang+'/admin?tab=home'}>{tabs.home[lang]}</Link><Link href={'/'+lang+'/admin?tab=products'}>{tabs.products[lang]}</Link>{error&&<p role="alert">{words.error[lang]}</p>}{data?.map(item=><a key={item.id??item.name} href={client.storage.from('mips-media').getPublicUrl(item.name).data.publicUrl}>{item.name}</a>)}</div>
+  }
+  if(section==='contact'||section==='home'||section==='seo'){
     const r=await client.from('settings').select('value').eq('key',section).maybeSingle()
-    return <RecordEditor lang={lang} value={JSON.parse(JSON.stringify(r.data?.value??(section==='home'?defaultHome:defaultContact)))} kind={section} action={edit}/>
+    return <RecordEditor lang={lang} value={JSON.parse(JSON.stringify(section==='home'?{...defaultHome,...r.data?.value,announcements:r.data?.value.announcements??[]}:r.data?.value??(section==='seo'?defaultSeo:defaultContact)))} kind={section} action={edit}/>
   }
   if(!Object.hasOwn(templates,section))return null
   const key=section as keyof typeof templates
@@ -89,7 +103,7 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
     <details><summary>{tr('Ajouter','إضافة','Add')[lang]}</summary><RecordEditor lang={lang} value={templates[key]} kind={key} action={edit}/></details>
     {(r.data??[]).filter(row=>key!=='staff'||row.role!=='owner').map((row,index)=><details key={String(row.slug??row.sku??row.code??row.id??index)}>
       <summary>{String(row.title?.[lang]??row.city?.[lang]??row.sku??row.code??row.id)}</summary>
-      <RecordEditor lang={lang} value={row} kind={key} action={edit}/>
+      <RecordEditor lang={lang} value={key==='shipping'?{...row,estimate:row.estimate??blank}:row} kind={key} action={edit}/>
     </details>)}
     {r.error&&<p role="alert">{words.error[lang]}</p>}
   </section>

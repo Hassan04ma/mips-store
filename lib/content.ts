@@ -32,17 +32,17 @@ export const words={
   delivered:tr('Livrée','تم التوصيل','Delivered'), cancelled:tr('Annulée','ملغى','Cancelled'), returned:tr('Retournée','مرتجع','Returned')
 }
 export type Variant={sku:string;product:string;color:Translation;size:number;price:number;old_price:number|null;stock:number;active:boolean}
-export type Product={slug:string;category:string;title:Translation;description:Translation;media:string[];active:boolean}
+export type Product={slug:string;category:string;title:Translation;description:Translation;media:string[];active:boolean;featured?:boolean;new_arrival?:boolean}
 export type Category={slug:string;title:Translation;active:boolean}
-export type Shipping={code:string;city:Translation;fee:number;free_from:number|null;active:boolean}
+export type Shipping={code:string;city:Translation;fee:number;free_from:number|null;active:boolean;estimate?:Translation|null}
 export type Contact={whatsapp:string;email:string;instagram:string;tiktok:string}
 export type Slide={title:Translation;text:Translation;image:string}
-export type Home={announcement:Translation;slides:Slide[];video:string;story:Translation}
+export type Home={announcement:Translation;slides:Slide[];video:string;story:Translation;announcements?:Translation[]}
 export const defaultContact:Contact={whatsapp:'212663368805',email:'mipsstore.ma@gmail.com',instagram:'https://www.instagram.com/mipsstore/',tiktok:'https://www.tiktok.com/@mipsstore.ma'}
-export const defaultHome:Home={announcement:words.cod,slides:[
-  {title:words.title,text:words.intro,image:'/assets/hero.jpg'},
-  {title:words.finish,text:words.detail,image:'/assets/olive-pierre.jpg'},
-  {title:words.colorTitle,text:words.colorText,image:'/assets/marron-pierre.jpg'}
+export const defaultHome:Home={announcement:words.cod,announcements:[tr('Collection Signature · Découvrez les coloris','مجموعة سيغنتشر · اكتشف الألوان','Signature collection · Explore the colours')],slides:[
+  {title:words.title,text:words.intro,image:'/assets/lifestyle-1.webp'},
+  {title:words.finish,text:words.detail,image:'/assets/lifestyle-2.webp'},
+  {title:words.colorTitle,text:words.colorText,image:'/assets/lifestyle-3.webp'}
 ],video:'/assets/signature.mp4',story:words.detail}
 export const seedCategory:Category={slug:'sabots',title:tr('Sabots','صنادل مغلقة','Clogs'),active:true}
 const colors={

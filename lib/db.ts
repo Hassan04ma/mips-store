@@ -2,6 +2,7 @@ import 'server-only'
 import {createClient} from '@supabase/supabase-js'
 import {createServerClient} from '@supabase/ssr'
 import {cookies} from 'next/headers'
+import {defaultSeo} from './experience'
 import {defaultHome,defaultContact,seedCategory,seedProducts,seedVariants,type Category,type Product,type Variant,type Shipping,type Contact,type Home} from './content'
 export const supaUrl=()=>process.env.NEXT_PUBLIC_SUPABASE_URL
 export const publicKey=()=>process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
@@ -25,7 +26,7 @@ export async function staff(){
 }
 export async function storefront(){
   const client=service()
-  if(!client)return {products:seedProducts,variants:seedVariants,categories:[seedCategory],shipping:[] as Shipping[],contact:defaultContact,home:defaultHome,configured:false}
+  if(!client)return {products:seedProducts,variants:seedVariants,categories:[seedCategory],shipping:[] as Shipping[],contact:defaultContact,home:defaultHome,configured:false,seo:defaultSeo}
   const [p,v,c,s,settings]=await Promise.all([
     client.from('products').select('*').eq('active',true),
     client.from('variants').select('*').eq('active',true),
@@ -38,9 +39,14 @@ export async function storefront(){
     console.error('Store data unavailable',failures)
     throw new Error('Store data unavailable')
   }
+  const recordedHome=settings.data?.find(s=>s.key==='home')?.value as Home|undefined
+  const originals=['/assets/hero.jpg','/assets/olive-pierre.jpg','/assets/marron-pierre.jpg']
+  const initialImages=recordedHome?.slides.length===originals.length&&recordedHome.slides.every((slide,i)=>slide.image===originals[i])
+  const home=recordedHome?{...defaultHome,...recordedHome,slides:initialImages?
+    recordedHome.slides.map((slide,i)=>({...slide,image:defaultHome.slides[i].image})):recordedHome.slides}:defaultHome
   const categories=(c.data??[]) as Category[]
   const products=(p.data??[]).filter(row=>categories.some(c=>c.slug===row.category)) as Product[]
   return {products,variants:(v.data??[]).filter(row=>products.some(p=>p.slug===row.product)) as Variant[],categories,
     shipping:(s.data??[]) as Shipping[],contact:(settings.data?.find(s=>s.key==='contact')?.value??defaultContact) as Contact,
-    home:(settings.data?.find(s=>s.key==='home')?.value??defaultHome) as Home,configured:true}
+    home,configured:true,seo:(settings.data?.find(s=>s.key==='seo')?.value??defaultSeo) as typeof defaultSeo}
 }

@@ -2,48 +2,74 @@ import Link from 'next/link'
 import {notFound} from 'next/navigation'
 import type {Metadata} from 'next'
 import {isLang,locales,words,money,isVideo,type Lang,type Product,type Variant} from '@/lib/content'
-import {storefront} from '@/lib/db'
+import {storefront,service,session} from '@/lib/db'
 import {AddProduct,Basket,CartLink,Gallery,Hero,Tracking} from '@/app/components'
 import {Admin} from '@/app/admin'
+import {Account} from '@/app/account'
+import {WishButton,LocalWishlist} from '@/app/wishlist'
+import {Announcement,Icon} from '@/app/components'
+import {labels,pages,type StorePage} from '@/lib/experience'
 type Props={params:Promise<{lang:string;route?:string[]}>;searchParams:Promise<Record<string,string|undefined>>}
+const extras={account:labels.account,wishlist:labels.wishlist,pages:labels.policies}
 const sectionKeys={shop:'shop',categories:'categories',offers:'offers',cart:'cart',checkout:'checkout',tracking:'track',admin:'admin'} as const
 export async function generateMetadata({params}:Props):Promise<Metadata>{
   const {lang,route=[]}=await params
   if(!isLang(lang))return {}
   const path=route.length?'/'+route.join('/'):''
   const key=sectionKeys[route[0] as keyof typeof sectionKeys]??'home'
-  const title=route[0]==='product'?(await storefront()).products.find(p=>p.slug===route[1])?.title[lang]??words.shop[lang]:words[key][lang]
+  const data=await storefront()
+  const title=route[0]==='product'?data.products.find(p=>p.slug===route[1])?.title[lang]??words.shop[lang]:
+    route[0]==='pages'?pages.find(p=>p.slug===route[1])?.title[lang]??labels.policies[lang]:
+    extras[route[0] as keyof typeof extras]?.[lang]??(route.length?words[key][lang]:data.seo.title[lang])
   const canonical='/'+lang+path
-  return {title,alternates:{canonical,languages:Object.fromEntries(locales.map(l=>[l,'/'+l+path]))},openGraph:{title,description:words.intro[lang],images:['/assets/hero.jpg']}}
+  return {title,alternates:{canonical,languages:Object.fromEntries(locales.map(l=>[l,'/'+l+path]))},openGraph:{title,description:data.seo.description[lang],images:['/assets/hero.jpg']}}
 }
 function List({products,variants,lang}:{products:Product[];variants:Variant[];lang:Lang}){
   if(!products.length)return <p>{words.empty[lang]}</p>
   return <div className="product-grid">{products.map(p=>{
     const variantsForProduct=variants.filter(v=>v.product===p.slug).sort((a,b)=>a.price-b.price)
     const price=variantsForProduct[0]
-    return <Link key={p.slug} className="product-card" href={'/'+lang+'/product/'+p.slug}>
+    return <article key={p.slug} className="product-card"><Link href={'/'+lang+'/product/'+p.slug}>
       <div className="product-picture"><img src={p.media.find(src=>!isVideo(src))??'/assets/logo.webp'} alt={p.title[lang]} width="600" height="600" loading="lazy"/></div>
       <div className="card-caption"><h3>{p.title[lang]}</h3>{price&&<p>{money(price.price,lang)} {price.old_price&&<del>{money(price.old_price,lang)}</del>}</p>}</div>
-    </Link>
+    </Link><WishButton lang={lang} product={p.slug}/></article>
   })}</div>
 }
 export default async function Page({params,searchParams}:Props){
   const {lang,route=[]}=await params
   if(!isLang(lang))notFound()
   const [section,slug]=route
-  if(route.length>2||section&&!['shop','categories','offers','cart','checkout','tracking','admin','product'].includes(section))notFound()
-  if(slug&&!['categories','product'].includes(section))notFound()
+  if(route.length>2||section&&!['shop','categories','offers','cart','checkout','tracking','admin','product','account','wishlist','pages'].includes(section))notFound()
+  if(slug&&!['categories','product','pages'].includes(section))notFound()
   const query=await searchParams
-  if(section==='admin')return <Admin lang={lang} tab={query.tab} error={query.error}/>
+  if(section==='admin')return <Admin lang={lang} tab={query.tab} error={query.error} saved={query.saved}/>
   const data=await storefront(),base='/'+lang
   const product=section==='product'?data.products.find(p=>p.slug===slug):undefined
   const category=section==='categories'&&slug?data.categories.find(c=>c.slug===slug):undefined
   if(section==='product'&&!product||section==='categories'&&slug&&!category)notFound()
-  const title=product?.title[lang]??category?.title[lang]??words[sectionKeys[section as keyof typeof sectionKeys]??'home'][lang]
+  const draft=section==='pages'?pages.find(p=>p.slug===slug):undefined
+  if(section==='pages'&&!draft)notFound()
+  const db=service()
+  const [editable,reviewRows,logged]=await Promise.all([
+    draft&&db?db.from('store_pages').select('*').eq('slug',draft.slug).maybeSingle():null,
+    product&&db?db.from('product_reviews').select('id,rating,body,created_at').eq('product',product.slug).eq('approved',true).order('created_at',{ascending:false}).limit(20):null,
+    product||section==='checkout'?session():null
+  ])
+  const identity=logged?await logged.auth.getUser():null
+  const wish=product&&identity?.data.user?await logged!.from('customer_wishlist').select('product').eq('product',product.slug).eq('user_id',identity.data.user.id).maybeSingle():null
+  const savedAddresses=section==='checkout'&&identity?.data.user?await logged!.from('customer_addresses').select('id,city,address').eq('user_id',identity.data.user.id).limit(50):null
+  const storedPage=(editable?.data as StorePage|null)??draft
+  const title=storedPage?.title[lang]??extras[section as keyof typeof extras]?.[lang]??product?.title[lang]??category?.title[lang]??words[sectionKeys[section as keyof typeof sectionKeys]??'home'][lang]
   const nav=(['shop','categories','offers'] as const).map(k=><Link key={k} href={base+'/'+k}>{words[k][lang]}</Link>)
   const products=category?data.products.filter(p=>p.category===category.slug):section==='offers'?data.products.filter(p=>data.variants.some(v=>v.product===p.slug&&v.old_price)):data.products
-  const term=(query.q??'').trim().toLocaleLowerCase(lang)
-  const filtered=products.filter(p=>p.title[lang].toLocaleLowerCase(lang).includes(term))
+  const term=(typeof query.q==='string'?query.q:'').trim().slice(0,100).toLocaleLowerCase(lang)
+  const byProduct=(p:Product)=>data.variants.filter(v=>v.product===p.slug)
+  const lowest=(p:Product)=>Math.min(...byProduct(p).map(v=>v.price),Number.MAX_SAFE_INTEGER)
+  const filtered=products.filter(p=>(p.title[lang]+' '+p.description[lang]).toLocaleLowerCase(lang).includes(term)
+    &&(!query.category||p.category===query.category)
+    &&(!query.size||byProduct(p).some(v=>v.size===Number(query.size)&&v.stock>0))
+    &&(query.stock!=='1'||byProduct(p).some(v=>v.stock>0)))
+  if(query.sort==='asc'||query.sort==='desc')filtered.sort((a,b)=>(lowest(a)-lowest(b))*(query.sort==='asc'?1:-1))
   const variants=product?data.variants.filter(v=>v.product===product.slug):[]
   const schema=product?{'@context':'https://schema.org','@type':'Product',name:product.title[lang],description:product.description[lang],image:product.media.filter(m=>!isVideo(m)),
     ...(variants.length?{offers:variants.map(v=>({'@type':'Offer',priceCurrency:'MAD',price:v.price,sku:v.sku,availability:'https://schema.org/'+(v.stock?'InStock':'OutOfStock')}))}:{})}:
@@ -51,35 +77,54 @@ export default async function Page({params,searchParams}:Props){
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replaceAll('<','\\u003c')}}/>
     <a className="skip" href="#main">{title}</a>
-    <div className="announcement">{data.home.announcement[lang]}</div>
+    <Announcement messages={[data.home.announcement,...(data.home.announcements??[])].map(a=>a[lang])}/>
     <header className="top"><Link className="brand" href={base} aria-label="MIPS STORE"><img alt="" src="/assets/logo.webp" width="43" height="54"/><span>MIPS STORE</span></Link>
       <nav aria-label={words.shop[lang]}>{nav}</nav><div className="header-actions">
         <div className="languages">{locales.map(l=><a key={l} href={'/'+l+(route.length?'/'+route.join('/'):'')} hrefLang={l} aria-current={l===lang?'page':undefined}>{l==='ar'?'ع':l.toUpperCase()}</a>)}</div>
-        <CartLink lang={lang}/></div>
+        <Link className="icon-link" href={base+'/shop'} aria-label={words.search[lang]}><Icon name="search"/></Link>
+        <Link className="icon-link" href={base+'/account'} aria-label={labels.account[lang]}><Icon name="account"/></Link>
+        <Link className="icon-link" href={base+'/wishlist'} aria-label={labels.wishlist[lang]}><Icon name="heart"/></Link><CartLink lang={lang}/></div>
     </header>
     <main id="main">
       {!section?<><Hero lang={lang} slides={data.home.slides}/>
-        <section className="wrap block"><div className="section-head"><h2>{words.shop[lang]}</h2><Link href={base+'/shop'}>{words.discover[lang]}</Link></div><List products={products} variants={data.variants} lang={lang}/></section>
+        <section className="wrap category-strip">{data.categories.map(c=><Link key={c.slug} href={base+'/categories/'+c.slug}>{c.title[lang]}</Link>)}<Link href={base+'/shop'}>{words.shop[lang]}</Link></section>
+        <section className="wrap block"><div className="section-head"><h2>{labels.featured[lang]}</h2><Link href={base+'/shop'}>{words.discover[lang]}</Link></div><List products={products.some(p=>p.featured)?products.filter(p=>p.featured):products} variants={data.variants} lang={lang}/></section>
+        {products.some(p=>p.new_arrival)&&<section className="wrap block"><h2>{labels.arrivals[lang]}</h2><List products={products.filter(p=>p.new_arrival)} variants={data.variants} lang={lang}/></section>}
         <section className="wrap feature">
           <div><p className="eyebrow">MIPS STORE</p><h2>{words.finish[lang]}</h2><p>{data.home.story[lang]}</p><Link href={base+'/categories'}>{words.categories[lang]}</Link></div>
           {data.home.video?<video controls muted playsInline preload="none" poster="/assets/olive-pierre.jpg" src={data.home.video} aria-label={words.finish[lang]}/>:<img src="/assets/olive-pierre.jpg" width="960" height="640" loading="lazy" alt={words.finish[lang]}/>}
         </section></>:<div className="wrap block">
         <p className="breadcrumbs"><Link href={base}>{words.home[lang]}</Link> / {title}</p>
-        {product?<section className="product-view"><Gallery media={product.media} title={title}/><div className="stack">
+        {product?<section className="product-view"><Gallery media={product.media} title={title} lang={lang}/><div className="stack">
           <h1>{title}</h1><p>{product.description[lang]}</p>
-          <div className="swatches">{data.products.filter(p=>p.category===product.category).map(p=><Link key={p.slug} href={base+'/product/'+p.slug} aria-current={p.slug===product.slug?'page':undefined}>{p.title[lang].split(' · ').at(-1)}</Link>)}</div>
-          <AddProduct variants={variants} lang={lang}/><p>{words.cod[lang]}</p><a href={'https://wa.me/'+data.contact.whatsapp+'?text='+encodeURIComponent(title)}>WhatsApp</a>
+          <div className="swatches">{data.products.filter(p=>p.category===product.category).map(p=><Link key={p.slug} href={base+'/product/'+p.slug} aria-current={p.slug===product.slug?'page':undefined}><span className="swatch-dot" data-color={p.slug}/>{p.title[lang].split(' · ').at(-1)}</Link>)}</div>
+          <div className="product-links"><Link href={base+'/pages/size-guide'}>{pages.find(p=>p.slug==='size-guide')!.title[lang]}</Link><WishButton lang={lang} product={product.slug} saved={wish?Boolean(wish.data):undefined}/></div>
+          <AddProduct variants={variants} lang={lang}/>
+          <section className="stack"><h2>{labels.reviews[lang]}</h2>{reviewRows?.data?.map(r=><div key={r.id}><b>{r.rating}/5</b> <span>{r.body}</span></div>)}<Link href={base+'/account?review='+product.slug}>{labels.review[lang]}</Link></section><p>{words.cod[lang]}</p><a href={'https://wa.me/'+data.contact.whatsapp+'?text='+encodeURIComponent(title)}>WhatsApp</a>
         </div></section>:<>
           <h1>{title}</h1>
-          {section==='shop'&&<form className="search" action={base+'/shop'}><label>{words.search[lang]}<input type="search" name="q" defaultValue={term}/></label><button className="button">{words.search[lang]}</button></form>}
+          {section==='shop'&&<form className="search filters" action={base+'/shop'}><label>{words.search[lang]}<input type="search" name="q" defaultValue={term}/></label><label>{words.categories[lang]}<select name="category" defaultValue={query.category??''}><option value="">{words.categories[lang]}</option>{data.categories.map(c=><option key={c.slug} value={c.slug}>{c.title[lang]}</option>)}</select></label>
+          <label>{words.size[lang]}<select name="size" defaultValue={query.size??''}><option value="">{words.size[lang]}</option>{[...new Set(data.variants.map(v=>v.size))].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+          <label>{labels.sort[lang]}<select name="sort" defaultValue={query.sort??''}><option value="">{labels.recommended[lang]}</option><option value="asc">{labels.ascending[lang]}</option><option value="desc">{labels.descending[lang]}</option></select></label>
+          <label className="stock-filter"><input type="checkbox" name="stock" value="1" defaultChecked={query.stock==='1'}/>{labels.inStock[lang]}</label>
+          <button className="button">{words.search[lang]}</button><Link href={base+'/shop'}>{labels.clear[lang]}</Link></form>}
+          {section==='account'&&<Account lang={lang} query={query} products={data.products}/>}
+          {section==='wishlist'&&<><LocalWishlist products={data.products} lang={lang}/><Link href={base+'/account'}>{labels.account[lang]}</Link></>}
+          {storedPage&&<article className="legal stack">
+            {!storedPage.approved&&<p className="draft">{labels.draft[lang]}</p>}
+            <p>{storedPage.body[lang]}</p>
+            {storedPage.slug==='shipping'&&data.shipping.filter(z=>!z.code.startsWith('preview-')).map(z=><p key={z.code}>{z.city[lang]} · {money(z.fee,lang)} {z.estimate?.[lang]&&' · '+z.estimate[lang]} {z.free_from!==null&&' · '+labels.freeFrom[lang]+' '+money(z.free_from,lang)}</p>)}
+            {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp}>WhatsApp</a></>}
+          </article>}
           {section==='categories'&&!slug?<div className="category-links">{data.categories.map(c=><Link className="button secondary" key={c.slug} href={base+'/categories/'+c.slug}>{c.title[lang]}</Link>)}</div>:['shop','categories','offers'].includes(section)&&<List products={filtered} variants={data.variants} lang={lang}/>}
-          {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} shipping={data.shipping} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} contact={data.contact}/>}
+          {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} shipping={data.shipping} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} contact={data.contact} savedAddresses={savedAddresses?.data??[]}/>}
           {section==='tracking'&&<Tracking lang={lang}/>}
         </>}
       </div>}
     </main>
     <footer><div><Link className="brand" href={base}>MIPS STORE</Link><p>{words.cod[lang]}</p></div><div><strong>{words.contact[lang]}</strong>
       <a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp}>WhatsApp · <bdi>+{data.contact.whatsapp}</bdi></a>
-      <a href={data.contact.instagram}>Instagram</a><a href={data.contact.tiktok}>TikTok</a></div><div><Link href={base+'/tracking'}>{words.track[lang]}</Link><Link href={base+'/admin'}>{words.admin[lang]}</Link></div></footer>
+      <a href={data.contact.instagram}>Instagram</a><a href={data.contact.tiktok}>TikTok</a></div><div><Link href={base+'/tracking'}>{words.track[lang]}</Link><Link href={base+'/admin'}>{words.admin[lang]}</Link>{pages.map(p=><Link key={p.slug} href={base+'/pages/'+p.slug}>{p.title[lang]}</Link>)}</div></footer>
+    <a className="floating-whatsapp" href={'https://wa.me/'+data.contact.whatsapp} aria-label="WhatsApp"><Icon name="chat"/></a>
   </>
 }

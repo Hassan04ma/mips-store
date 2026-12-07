@@ -1,7 +1,7 @@
 import {sameOrigin} from '@/lib/origin'
 import {createHash,createHmac} from 'node:crypto'
 import {z} from 'zod'
-import {service} from '@/lib/db'
+import {service,session} from '@/lib/db'
 const sku=z.string().regex(/^[A-Za-z0-9-]{1,80}$/)
 const input=z.object({
   action:z.literal('order'),id:z.uuid(),customer:z.string().trim().min(2).max(120),
@@ -62,9 +62,12 @@ export async function POST(req:Request){
   if(!order.success)return reply({error:'invalid'},400)
   const o=order.data
   const items=o.items.toSorted((a,b)=>a.sku.localeCompare(b.sku))
-  const hash=createHash('sha256').update(JSON.stringify({...o,items})).digest('hex')
-  const r=await db.rpc('checkout_cod',{p_id:o.id,p_hash:hash,p_customer:o.customer,p_phone:o.phone,p_city:o.city,
-    p_address:o.address,p_notes:o.notes,p_items:items,p_coupon:o.coupon,p_expected:o.expected})
+  const authClient=await session()
+  const identity=authClient?await authClient.auth.getUser():null
+  const user=identity?.data.user?.id??null
+  const hash=createHash('sha256').update(JSON.stringify(user?{...o,items,user}:{...o,items})).digest('hex')
+  const r=await db.rpc('checkout_customer',{p_id:o.id,p_hash:hash,p_customer:o.customer,p_phone:o.phone,p_city:o.city,
+    p_address:o.address,p_notes:o.notes,p_items:items,p_coupon:o.coupon,p_expected:o.expected,p_user:user})
   if(r.error){
     const expected=['rate_limited','idempotency_conflict','price_changed','stock_unavailable','shipping_unavailable','invalid_coupon']
     return expected.includes(r.error.message)?reply({error:r.error.message},r.error.message==='rate_limited'?429:409):reply({error:'unavailable'},503)

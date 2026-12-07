@@ -4,7 +4,8 @@
   "git": {
     "deploymentEnabled": {
       "**": false,
-      "preview-nextjs": true
+      "preview-nextjs": true,
+      "feature/globabox-style-admin": true
     }
   }
 }

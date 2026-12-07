@@ -54,7 +54,7 @@ export default async function Page({params,searchParams}:Props){
   if(route.length>2||section&&!['shop','categories','offers','cart','checkout','tracking','admin','product','account','wishlist','pages'].includes(section))notFound()
   if(slug&&!['categories','product','pages'].includes(section))notFound()
   const query=await searchParams
-  if(section==='admin')return <Admin lang={lang} tab={query.tab} error={query.error} saved={query.saved}/>
+  if(section==='admin')return <Admin lang={lang} tab={query.tab} error={query.error} saved={query.saved} filter={query.status}/>
   const data=await storefront(),base='/'+lang
   const product=section==='product'?data.products.find(p=>p.slug===slug):undefined
   const category=section==='categories'&&slug?data.categories.find(c=>c.slug===slug):undefined

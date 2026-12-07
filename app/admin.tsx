@@ -38,7 +38,7 @@ const groupLabels={catalog:tr('Catalogue','الكتالوغ','Catalog'),sales:tr
 export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?:string;saved?:string}){
   const user=await staff(),base='/'+lang
   if(!user)return <main className="admin-login-page">
-    <div className="admin-login-brand"><span className="admin-brand-mark">M</span><span>MIPS STORE</span></div>
+    <div className="admin-login-brand"><img src="/assets/logo.webp" alt="MIPS STORE" width={48} height={48} style={{objectFit:"contain",borderRadius:8}}/><span>MIPS STORE</span></div>
     <section className="admin-login-card">
       <p className="admin-eyebrow">MIPS STORE · ADMINISTRATION</p><h1>{words.admin[lang]}</h1>
       <p className="admin-login-intro">{tr('Connectez-vous pour gérer votre boutique.','سجّل الدخول لإدارة متجرك.','Sign in to manage your store.')[lang]}</p>
@@ -59,9 +59,9 @@ export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?
     loadError=Boolean(r.error)
   }
   const recent=tr('300 dernières commandes','آخر 300 طلب','Latest 300 orders')[lang]
-  return <div className="admin-shell" style={{background:"#f1f3f5"}}><div style={{position:"fixed",insetInlineStart:0,top:0,bottom:0,width:54,background:"#124c43",color:"white",display:"flex",flexDirection:"column",alignItems:"center",gap:22,paddingTop:18,zIndex:20}}><b>M</b>{(["dashboard","orders","customers","products","categories","coupons"] as Tab[]).filter(k=>allowed.includes(k)).map((k,i)=><Link key={k} href={base+"/admin?tab="+k} title={tabs[k][lang]} style={{color:"white",fontSize:22}}>{["▦","▤","♙","□","◇","▥"][i]}</Link>)}</div>
+  return <div className="admin-shell" style={{background:"#f1f3f5"}}><div style={{position:"fixed",insetInlineStart:0,top:0,bottom:0,width:54,background:"#124c43",color:"white",display:"flex",flexDirection:"column",alignItems:"center",gap:22,paddingTop:18,zIndex:20}}><img src="/assets/logo.webp" alt="MIPS STORE" width={40} height={40} style={{objectFit:"contain",borderRadius:8,background:"white"}}/>{(["dashboard","orders","customers","products","categories","coupons"] as Tab[]).filter(k=>allowed.includes(k)).map((k,i)=><Link key={k} href={base+"/admin?tab="+k} title={tabs[k][lang]} style={{color:"white",fontSize:22}}>{["▦","▤","♙","□","◇","▥"][i]}</Link>)}</div>
     <aside className="admin-sidebar" style={{paddingInlineStart:66,background:"#fff"}}>
-      <Link href={base+'/admin'} className="admin-sidebar-brand"><span className="admin-brand-mark">M</span><span><b>MIPS STORE</b><small>CONTROL PANEL</small></span></Link>
+      <Link href={base+'/admin'} className="admin-sidebar-brand"><img src="/assets/logo.webp" alt="MIPS STORE" width={48} height={48} style={{objectFit:"contain",borderRadius:8}}/><span><b>MIPS STORE</b><small>CONTROL PANEL</small></span></Link>
       <div className="admin-sidebar-caption">{tr('ESPACE DE TRAVAIL','مساحة العمل','WORKSPACE')[lang]}</div>
       <nav className="admin-sidebar-nav" aria-label={tr('Navigation administration','قائمة الإدارة','Admin navigation')[lang]}>
         {Object.entries(navGroups).map(([group,keys])=>{

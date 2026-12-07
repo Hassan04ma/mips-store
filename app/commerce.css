@@ -19,3 +19,4 @@
   .basket-thumb{width:64px;height:64px;flex-basis:64px}
   .basket-item-detail{font-size:.9rem}
 }
+.product-buy-box .quantity-stepper button{width:44px;height:44px}

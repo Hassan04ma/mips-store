@@ -90,5 +90,14 @@ test('mobile purchase controls and thank-you route fail closed without a saved o
   expect(await purchase.evaluate(e=>getComputedStyle(e).position)).toBe('sticky')
   await page.goto('/ar/thank-you?ref=8265b8ec-006f-4da6-9a5e-126935fe2376')
   await expect(page.getByText('الطلب غير متاح حالياً.')).toBeVisible()
-  await expect(page.getByRole('link',{name:'الرئيسية'})).toBeVisible()
+  await expect(page.locator('.thank-you').getByRole('link',{name:'الرئيسية'})).toBeVisible()
+})
+
+test('unavailable size and invalid receipt keep purchase controls closed',async({page})=>{
+  await page.goto('/en/product/olive')
+  const controls=page.locator('.product-buy-box')
+  await expect(controls.getByRole('button',{name:'Decrease quantity'})).toBeDisabled()
+  await expect(controls.getByRole('button',{name:'Increase quantity'})).toBeDisabled()
+  await page.goto('/en/thank-you?ref=invalid')
+  await expect(page.getByRole('heading',{name:'We received your order.'})).toHaveCount(0)
 })

@@ -21,7 +21,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
   const path=route.length?'/'+route.join('/'):''
   const key=sectionKeys[route[0] as keyof typeof sectionKeys]??'home'
   const data=await storefront()
-  const title=route[0]==='thank-you'?words.sent[lang]:route[0]==='product'?data.products.find(p=>p.slug===route[1])?.title[lang]??words.shop[lang]:
+  const title=route[0]==='thank-you'?words.ref[lang]:route[0]==='product'?data.products.find(p=>p.slug===route[1])?.title[lang]??words.shop[lang]:
     route[0]==='pages'?pages.find(p=>p.slug===route[1])?.title[lang]??labels.policies[lang]:
     extras[route[0] as keyof typeof extras]?.[lang]??(route.length?words[key][lang]:data.seo.title[lang])
   const canonical='/'+lang+path
@@ -73,7 +73,7 @@ export default async function Page({params,searchParams}:Props){
   const wish=product&&identity?.data.user?await logged!.from('customer_wishlist').select('product').eq('product',product.slug).eq('user_id',identity.data.user.id).maybeSingle():null
   const savedAddresses=section==='checkout'&&identity?.data.user?await logged!.from('customer_addresses').select('id,city,address').eq('user_id',identity.data.user.id).limit(50):null
   const storedPage=(editable?.data as StorePage|null)??draft
-  const title=section==='thank-you'?words.sent[lang]:storedPage?.title[lang]??extras[section as keyof typeof extras]?.[lang]??product?.title[lang]??category?.title[lang]??words[sectionKeys[section as keyof typeof sectionKeys]??'home'][lang]
+  const title=section==='thank-you'?(receipt?.data?words.sent[lang]:words.ref[lang]):storedPage?.title[lang]??extras[section as keyof typeof extras]?.[lang]??product?.title[lang]??category?.title[lang]??words[sectionKeys[section as keyof typeof sectionKeys]??'home'][lang]
   const nav=(['shop','categories','offers'] as const).map(k=><Link key={k} href={base+'/'+k}>{words[k][lang]}</Link>)
   const products=category?data.products.filter(p=>p.category===category.slug):section==='offers'?data.products.filter(p=>data.variants.some(v=>v.product===p.slug&&v.old_price)):data.products
   const term=(typeof query.q==='string'?query.q:'').trim().slice(0,100).toLocaleLowerCase(lang)
@@ -94,7 +94,7 @@ export default async function Page({params,searchParams}:Props){
     <Announcement messages={[data.home.announcement,...(data.home.announcements??[])].map(a=>a[lang])}/>
     <header className="top"><Link className="brand" href={base} aria-label="MIPS STORE"><img alt="" src="/assets/mips-logo-transparent.png" width="132" height="44"/></Link>
       <nav aria-label={words.shop[lang]}>{nav}</nav><div className="header-actions">
-        <div className="languages">{locales.map(l=><a key={l} href={'/'+l+(route.length?'/'+route.join('/'):'')} hrefLang={l} aria-current={l===lang?'page':undefined}>{l==='ar'?'ع':l.toUpperCase()}</a>)}</div>
+        <div className="languages">{locales.map(l=><a key={l} href={'/'+l+(route.length?'/'+route.join('/'):'')+(section==='thank-you'&&receipt?.data?'?ref='+encodeURIComponent(receipt.data.id):section==='tracking'&&query.id?'?id='+encodeURIComponent(query.id):section==='checkout'&&query.direct==='1'?'?direct=1':'')} hrefLang={l} aria-current={l===lang?'page':undefined}>{l==='ar'?'ع':l.toUpperCase()}</a>)}</div>
         <Link className="icon-link" href={base+'/shop'} aria-label={words.search[lang]}><Icon name="search"/></Link>
         <Link className="icon-link" href={base+'/account'} aria-label={labels.account[lang]}><Icon name="account"/></Link>
         <Link className="icon-link" href={base+'/wishlist'} aria-label={labels.wishlist[lang]}><Icon name="heart"/></Link><CartLink lang={lang}/></div>
@@ -111,11 +111,11 @@ export default async function Page({params,searchParams}:Props){
         <div className="wrap home-extras"><Benefits lang={lang}/><ReviewSection lang={lang} items={reviewRows?.data??[]}/><Faq lang={lang} items={data.home.faq??defaultFaq}/></div>
         </>:<div className="wrap block">
         <p className="breadcrumbs"><Link href={base}>{words.home[lang]}</Link> / {title}</p>
-        {product?<section className="product-view"><Gallery media={product.media} title={title} lang={lang}/><div className="stack">
+        {product?<section className="product-view"><Gallery key={product.slug} media={product.media} title={title} lang={lang}/><div className="stack">
           <h1>{title}</h1><p>{product.description[lang]}</p>
           <div className="swatches">{data.products.filter(p=>p.category===product.category).map(p=><Link key={p.slug} href={base+'/product/'+p.slug} aria-current={p.slug===product.slug?'page':undefined}><span className="swatch-dot" data-color={p.slug}/>{p.title[lang].split(' · ').at(-1)}</Link>)}</div>
           <div className="product-links"><Link href={base+'/pages/size-guide'}>{pages.find(p=>p.slug==='size-guide')!.title[lang]}</Link><WishButton lang={lang} product={product.slug} saved={wish?Boolean(wish.data):undefined}/></div>
-          <AddProduct variants={variants} lang={lang} maxQuantity={data.home.maxQuantity??10}/>
+          <AddProduct key={product.slug} variants={variants} lang={lang} maxQuantity={data.home.maxQuantity??10}/>
 <p>{words.cod[lang]}</p><a href={'https://wa.me/'+data.contact.whatsapp+'?text='+encodeURIComponent(title)}>WhatsApp</a>
         </div></section>:<>
           <h1>{title}</h1>

@@ -87,7 +87,12 @@ export function AddProduct({lang,variants,maxQuantity=10}:{lang:Lang;variants:Va
       {variant?.stock===0&&<p className="size-alert" role="status">{words.size[lang]} {variant.size} · {words.unavailable[lang]}</p>}
       {!variants.some(v=>v.stock>0)&&<p className="size-alert" role="status">{words.unavailable[lang]}</p>}
     </fieldset>
-    <label>{words.qty[lang]}<input type="number" min="1" max={max||1} value={qty} onChange={e=>setQty(Math.max(1,Math.min(max,Math.floor(Number(e.target.value)||1))))}/></label>
+    <div className="quantity-stepper" role="group" aria-label={words.qty[lang]}>
+      <span>{words.qty[lang]}</span>
+      <button type="button" aria-label={words.decrease[lang]} disabled={qty<=1||!max} onClick={()=>setQty(q=>Math.max(1,q-1))}>−</button>
+      <output aria-live="polite">{qty}</output>
+      <button type="button" aria-label={words.increase[lang]} disabled={qty>=max} onClick={()=>setQty(q=>Math.min(max,q+1))}>+</button>
+    </div>
     <button className="button" disabled={!max} onClick={()=>add(false)}>{words.add[lang]}</button>
     <button className="button secondary" disabled={!max} onClick={()=>add(true)}>{words.buy[lang]}</button>
     {added&&<Link href={'/'+lang+'/cart'}>{words.cart[lang]}</Link>}
@@ -111,7 +116,7 @@ export function Basket({lang,variants,products,shipping,checkout,direct,maxQuant
   const rows=lines.map(line=>{const v=variants.find(v=>v.sku===line.sku);return {line,v,product:products.find(p=>p.slug===v?.product)}})
   const total=rows.reduce((sum,r)=>sum+(r.v?.price??0)*r.line.qty,0)
   const zone=shipping.find(z=>z.code===city), fee=zone&&!(zone.free_from!==null&&total>=zone.free_from)?zone.fee:0
-  const invalid=rows.some(({line,v})=>!v||v.stock<line.qty)
+  const invalid=rows.some(({line,v})=>!v||v.stock<line.qty||line.qty>maxQuantity)
   const estimate=quote&&quote.code===code?quote.total:total+fee
   function changeQuantity(sku:string,quantity:number){
     const variant=variants.find(v=>v.sku===sku)
@@ -155,7 +160,7 @@ export function Basket({lang,variants,products,shipping,checkout,direct,maxQuant
           <button type="button" aria-label={words.increase[lang]} disabled={!v||line.qty>=Math.min(v.stock,maxQuantity,10)} onClick={()=>changeQuantity(line.sku,line.qty+1)}>+</button>
           <span>{words.qty[lang]}</span>
         </div>
-        {(!v||v.stock<line.qty)&&<p className="size-alert">{words.unavailable[lang]}</p>}
+        {(!v||v.stock<line.qty||line.qty>maxQuantity)&&<p className="size-alert">{words.unavailable[lang]}</p>}
         {!checkout&&<button type="button" className="remove-line" onClick={()=>{const next=lines.filter(l=>l.sku!==line.sku);set(next);store(next)}}>{words.remove[lang]}</button>}
       </div>
     </div>)}
@@ -171,7 +176,7 @@ export function Basket({lang,variants,products,shipping,checkout,direct,maxQuant
       <label>{words.address[lang]}<input name="address" value={address} onChange={e=>setAddress(e.target.value)} autoComplete="street-address" minLength={5} maxLength={240} required/></label>
       <label>{words.notes[lang]}<textarea name="notes" maxLength={400}/></label>
       <label>{words.coupon[lang]}<input value={code} onChange={e=>{setCode(e.target.value.toUpperCase());setQuote(null)}} maxLength={32}/></label>
-      <p>{words.delivery[lang]} · {money(fee,lang)}<br/>{words.cod[lang]}</p>
+      <p>{words.delivery[lang]} · {zone?money(fee,lang):words.chooseCity[lang]}<br/>{words.cod[lang]}</p>
       <button className="button" disabled={busy}>{code&&quote?.code!==code?words.total[lang]:words.checkout[lang]}</button>
       <p role="status">{message}</p>
     </form>}

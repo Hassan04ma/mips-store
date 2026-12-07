@@ -155,26 +155,3 @@ footer{background:#faf9f7;color:#151515;border-top:1px solid var(--line);padding
 .product-picture img[src^="/assets/real/"]{background:#f6f4ef}
 .hero-image img[src="/assets/real/studio-olive.webp"]{object-fit:contain;background:#eadcc7}
 .feature video{aspect-ratio:16/9;object-fit:contain}
-
-
-/* Shopping flow refinements: readable checkout rows, accessible quantity controls and mobile purchase access. */
-.basket-row{align-items:center;justify-content:flex-start;gap:1rem;padding:1rem 0}
-.basket-thumb{width:76px;height:76px;flex:0 0 76px;object-fit:contain;background:#f7f5f1;border:1px solid var(--line)}
-.basket-item-detail{display:grid;gap:.45rem;min-width:0;flex:1}
-.quantity-stepper{display:flex;align-items:center;gap:.6rem;width:max-content}
-.quantity-stepper button{width:34px;height:34px;border:1px solid #d8d4cd;background:#fff;border-radius:3px;font-size:1.15rem}
-.quantity-stepper button:disabled{opacity:.35;cursor:not-allowed}
-.quantity-stepper output{min-width:1.5rem;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
-.quantity-stepper span{font-size:.78rem;color:#69635c}
-.remove-line{justify-self:start;border:0;background:none;text-decoration:underline;padding:.2rem 0;font-size:.82rem}
-.thank-you{margin-top:1rem;max-width:760px}
-.thank-you h2{font-size:clamp(1.35rem,3vw,2rem)}
-.thank-you .order-status{width:max-content}
-.product-buy-box{padding-bottom:.25rem}
-@media(max-width:650px){
-  .product-buy-box{position:sticky;bottom:0;z-index:4;margin-inline:-5vw;padding:1rem 5vw max(1rem,env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 24px #0000000c}
-  .product-buy-box .button{width:100%;text-align:center;min-height:46px}
-  .basket-row{align-items:flex-start;gap:.7rem}
-  .basket-thumb{width:64px;height:64px;flex-basis:64px}
-  .basket-item-detail{font-size:.9rem}
-}

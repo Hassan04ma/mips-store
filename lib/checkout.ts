@@ -5,7 +5,7 @@ export const checkoutCopy={
   place:tr('Confirmer ma commande','تأكيد الطلب','Place order'),
   chooseCity:tr('Choisir une ville','اختر المدينة','Choose a city'),
   other:tr('Autre localité','مدينة أو جماعة أخرى','Other locality'),
-  phoneHint:tr('Ex. 06 12 34 56 78 ou +212 6 12 34 56 78','مثال 06 12 34 56 78 أو +212 6 12 34 56 78','E.g. 06 12 34 56 78 or +212 6 12 34 56 78'),
+  phoneHint:tr('Ex. 0612345678','مثال: \u20660612345678\u2069','E.g. 0612345678'),
   receipt:tr('Merci pour votre commande !','شكراً على طلبك!','Thank you for your order!'),
   recorded:tr('Votre commande est enregistrée. Notre équipe vous contactera pour la confirmer.','تم تسجيل طلبك. سيتواصل معك فريقنا لتأكيده.','Your order is recorded. Our team will contact you to confirm it.'),
   continue:tr('Continuer mes achats','مواصلة التسوق','Continue shopping'),

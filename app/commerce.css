@@ -20,3 +20,13 @@
   .basket-item-detail{font-size:.9rem}
 }
 .product-buy-box .quantity-stepper button{width:44px;height:44px}
+
+.signature-offer {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(24px,5vw,80px);padding-block:clamp(32px,6vw,88px)}
+.signature-offer > img {width:100%;height:auto;aspect-ratio:1;object-fit:contain;background:#f6f1e9}
+.signature-offer h2 {font-size:clamp(32px,4vw,64px);margin:0;line-height:1.05}
+.signature-price {font-size:1.6rem}
+.signature-offer fieldset {padding:0;border:0;margin:0}
+.signature-offer legend {margin-block-end:.65rem}
+.signature-offer .swatches button {display:inline-flex;gap:.4em;align-items:center;border:1px solid #b9b1a7;border-radius:2px;padding:.55em .75em;background:white;color:#171717;cursor:pointer}
+.signature-offer .swatches button[aria-pressed=true] {outline:2px solid currentColor;outline-offset:1px}
+@media(max-width:700px){.signature-offer{grid-template-columns:1fr}}

@@ -39,7 +39,7 @@ export type Shipping={code:string;city:Translation;fee:number;free_from:number|n
 export type Contact={whatsapp:string;email:string;instagram:string;tiktok:string}
 export type Slide={title:Translation;text:Translation;image:string;mobileImage?:string;mobilePosition?:'top'|'center'|'bottom';cta?:Translation;href?:string}
 export type Home={announcement:Translation;slides:Slide[];video:string;story:Translation;maxQuantity?:number;announcements?:Translation[];faq?:{question:Translation;answer:Translation}[]}
-export const defaultContact:Contact={whatsapp:'212663368805',email:'mipsstore.ma@gmail.com',instagram:'https://www.instagram.com/mipsstore/',tiktok:'https://www.tiktok.com/@mipsstore.ma'}
+export const defaultContact:Contact={whatsapp:'212624529737',email:'mipsstore.ma@gmail.com',instagram:'https://www.instagram.com/mipsstore/',tiktok:'https://www.tiktok.com/@mipsstore.ma'}
 export const defaultHome:Home={announcement:words.cod,announcements:[tr('Collection Signature · Découvrez les coloris','مجموعة سيغنتشر · اكتشف الألوان','Signature collection · Explore the colours')],slides:[
   {title:words.title,text:words.intro,image:collectionPoster,mobilePosition:'center'},
   {title:words.finish,text:words.detail,image:'/assets/real/beige-angle.webp',mobilePosition:'bottom'},

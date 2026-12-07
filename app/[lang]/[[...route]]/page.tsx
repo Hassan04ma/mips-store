@@ -5,6 +5,7 @@ import type {Metadata} from 'next'
 import {isLang,locales,words,money,isVideo,type Lang,type Product,type Variant} from '@/lib/content'
 import {storefront,service,session} from '@/lib/db'
 import {AddProduct,Basket,CartLink,Gallery,Hero,Tracking} from '@/app/components'
+import {SignatureOffer} from '@/app/signature-offer'
 import {Admin} from '@/app/admin'
 import {Benefits,Faq,Footer,ReviewSection} from '@/app/store-sections'
 import {defaultFaq,refinements} from '@/lib/refinement'
@@ -101,14 +102,13 @@ export default async function Page({params,searchParams}:Props){
     </header>
     <main id="main">
       {!section?<><Hero lang={lang} slides={data.home.slides}/>
-        <section className="wrap category-strip">{data.categories.map(c=><Link key={c.slug} href={base+'/categories/'+c.slug}>{c.title[lang]}</Link>)}<Link href={base+'/shop'}>{words.shop[lang]}</Link></section>
-        <section className="wrap arrivals"><div className="section-head"><h2>{labels.arrivals[lang]}</h2><Link href={base+'/shop'}>{words.shop[lang]}</Link></div>{products.some(p=>p.new_arrival)?<List products={products.filter(p=>p.new_arrival)} variants={data.variants} lang={lang}/>:<p>{refinements.arrivalsEmpty[lang]}</p>}</section>
-        <section className="wrap block"><div className="section-head"><h2>{labels.featured[lang]}</h2><Link href={base+'/shop'}>{words.discover[lang]}</Link></div><List products={products.some(p=>p.featured)?products.filter(p=>p.featured):products} variants={data.variants} lang={lang}/></section>
+        <div className="wrap"><Benefits lang={lang}/></div>
+        <SignatureOffer lang={lang} products={products.filter(p=>p.category==='sabots')} variants={data.variants}/>
         <section className="wrap feature">
           <div><p className="eyebrow">MIPS STORE</p><h2>{words.finish[lang]}</h2><p>{data.home.story[lang]}</p><Link href={base+'/categories'}>{words.categories[lang]}</Link></div>
           {data.home.video?<video controls muted playsInline preload="none" poster={collectionPoster} src={data.home.video} aria-label={words.finish[lang]}/>:<img src={collectionPoster} width="800" height="800" loading="lazy" alt={words.finish[lang]}/>}
         </section>
-        <div className="wrap home-extras"><Benefits lang={lang}/><ReviewSection lang={lang} items={reviewRows?.data??[]}/><Faq lang={lang} items={data.home.faq??defaultFaq}/></div>
+        <div className="wrap home-extras"><ReviewSection lang={lang} items={reviewRows?.data??[]}/><Faq lang={lang} items={data.home.faq??defaultFaq}/></div>
         </>:<div className="wrap block">
         <p className="breadcrumbs"><Link href={base}>{words.home[lang]}</Link> / {title}</p>
         {product?<section className="product-view"><Gallery key={product.slug} media={product.media} title={title} lang={lang}/><div className="stack">

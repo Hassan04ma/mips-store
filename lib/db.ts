@@ -33,7 +33,11 @@ export async function storefront(){
     client.from('shipping').select('*').eq('active',true),
     client.from('settings').select('*')
   ])
-  if([p,v,c,s,settings].some(r=>r.error))throw new Error('Store data unavailable')
+  const failures=[p,v,c,s,settings].flatMap((response,index)=>response.error?[{table:['products','variants','categories','shipping','settings'][index],status:response.status,code:response.error.code}]:[])
+  if(failures.length){
+    console.error('Store data unavailable',failures)
+    throw new Error('Store data unavailable')
+  }
   const categories=(c.data??[]) as Category[]
   const products=(p.data??[]).filter(row=>categories.some(c=>c.slug===row.category)) as Product[]
   return {products,variants:(v.data??[]).filter(row=>products.some(p=>p.slug===row.product)) as Variant[],categories,

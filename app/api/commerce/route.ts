@@ -32,12 +32,14 @@ export async function POST(req:Request){
   if(!order.success&&!tracking.success&&!pricing.success)return reply({error:'invalid'},400)
   const db=service(),secret=process.env.ORDER_IP_SECRET
   if(!db||!secret)return reply({error:'setup'},503)
-  const homeSetting=await db.from('settings').select('value').eq('key','home').maybeSingle()
-  if(homeSetting.error)return reply({error:'unavailable'},503)
-  const configuredLimit=(homeSetting.data?.value as {maxQuantity?:number}|null)?.maxQuantity??10
-  const maxQuantity=Number.isInteger(configuredLimit)&&configuredLimit>=1&&configuredLimit<=10?configuredLimit:10
-  if((order.success&&order.data.items.some(item=>item.qty>maxQuantity))||
-     (pricing.success&&pricing.data.items.some(item=>item.qty>maxQuantity)))return reply({error:'quantity_limit'},409)
+  if(order.success||pricing.success){
+    const homeSetting=await db.from('settings').select('value').eq('key','home').maybeSingle()
+    if(homeSetting.error)return reply({error:'unavailable'},503)
+    const configuredLimit=(homeSetting.data?.value as {maxQuantity?:number}|null)?.maxQuantity??10
+    const maxQuantity=Number.isInteger(configuredLimit)&&configuredLimit>=1&&configuredLimit<=10?configuredLimit:10
+    if((order.success&&order.data.items.some(item=>item.qty>maxQuantity))||
+       (pricing.success&&pricing.data.items.some(item=>item.qty>maxQuantity)))return reply({error:'quantity_limit'},409)
+  }
   const ip=req.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim()||'unknown'
   const actor=createHmac('sha256',secret).update(ip+'|'+(order.success?'order':pricing.success?'quote':'track')).digest('hex')
   const throttle=await db.rpc('consume_store_limit',{p_actor:actor,p_limit:order.success?20:60})

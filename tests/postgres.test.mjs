@@ -51,5 +51,26 @@ test('Postgres checkout, RLS, idempotency, last-unit protection and inventory re
     assert.equal((await db.query('select public.cancel_customer_order($1) result',[linked])).rows[0].result,false)
     await db.exec('reset role')
     assert.equal((await db.query('select stock from public.variants where sku=$1',[sku])).rows[0].stock,1)
+    const delivered=randomUUID()
+    await db.query('select public.checkout_customer($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[
+      delivered,'review-test','Shopper','0600000000','agadir','Test address','',JSON.stringify([{sku,qty:1}]),'',240,shopper
+    ])
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+    await db.exec('set role authenticated')
+    for(const status of ['confirmed','shipped','delivered']){
+      assert.equal((await db.query('select public.change_order_status($1,$2) result',[delivered,status])).rows[0].result,true)
+    }
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[outsider])
+    await assert.rejects(db.query("insert into public.product_reviews(user_id,product,rating,body) values($1,'olive',5,'QA review')",[outsider]),/row-level security/)
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[shopper])
+    const photo=randomUUID()+'.png'
+    await assert.rejects(db.query("insert into public.product_reviews(user_id,product,rating,body,photo_path) values($1,'olive',5,'QA review',$2)",[shopper,outsider+'/'+photo]),/review_photo_owner_path/)
+    const review=(await db.query("insert into public.product_reviews(user_id,product,rating,body,photo_path) values($1,'olive',5,'QA review',$2) returning id,approved",[shopper,shopper+'/'+photo])).rows[0]
+    assert.equal(review.approved,false)
+    assert.equal((await db.query('update public.product_reviews set approved=true where id=$1 returning id',[review.id])).rows.length,0)
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+    assert.equal((await db.query('update public.product_reviews set approved=true where id=$1 returning approved',[review.id])).rows[0].approved,true)
+    await db.exec('reset role')
+    assert.equal((await db.query("select public from storage.buckets where id='mips-review-photos'")).rows[0].public,false)
   }finally{await db.close()}
 })

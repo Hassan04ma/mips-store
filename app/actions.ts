@@ -8,6 +8,8 @@ import {session,staff} from '@/lib/db'
 const localized=z.object({fr:z.string().trim().min(1).max(1500),ar:z.string().trim().min(1).max(1500),en:z.string().trim().min(1).max(1500)})
 const slug=z.string().regex(/^[a-z0-9-]{1,80}$/)
 const price=z.number().int().min(1).max(100000)
+const photoAsset=z.string().max(600).refine(value=>imagePath.test(value)&&(/^[\/]assets\/[a-zA-Z0-9-]+\./.test(value)||Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL&&value.startsWith(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin+'/storage/v1/object/public/mips-media/'))))
+const imagePath=/\.(jpg|webp|png)$/
 const asset=z.string().max(600).refine(value=>{
   if(/^\/assets\/[a-zA-Z0-9-]+\.(jpg|webp|png|mp4|webm)$/.test(value))return true
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -24,7 +26,7 @@ const definitions={
   contact:z.object({whatsapp:z.string().regex(/^212[67]\d{8}$/),email:z.email().max(254),instagram:z.url().regex(/^https:\/\/(?:www\.)?instagram\.com\//),tiktok:z.url().regex(/^https:\/\/(?:www\.)?tiktok\.com\//)}),
   store_pages:z.object({slug:z.enum(pages.map(p=>p.slug)),title:localized,body:z.object({fr:z.string().trim().min(1).max(8000),ar:z.string().trim().min(1).max(8000),en:z.string().trim().min(1).max(8000)}),approved:z.boolean()}),
   seo:z.object({title:localized,description:localized}),
-  home:z.object({announcement:localized,announcements:z.array(localized).max(6).optional(),slides:z.array(z.object({image:asset,title:localized,text:localized})).min(3).max(5),video:z.union([asset,z.literal('')]),story:localized})
+  home:z.object({announcement:localized,announcements:z.array(localized).max(6).optional(),slides:z.array(z.object({image:photoAsset,mobileImage:z.union([photoAsset,z.literal('')]).optional(),mobilePosition:z.enum(['top','center','bottom']).optional(),title:localized,text:localized,cta:z.object({fr:z.string().max(80),ar:z.string().max(80),en:z.string().max(80)}).optional(),href:z.string().regex(/^\/(shop|offers|categories(\/[a-z0-9-]+)?|product\/[a-z0-9-]+)$/).optional()})).min(1).max(8),faq:z.array(z.object({question:localized,answer:localized})).min(1).max(12).optional(),video:z.union([asset,z.literal('')]),story:localized})
 }
 const prefix=(lang:string)=>'/'+(isLang(lang)?lang:'fr')+'/admin'
 export async function signIn(lang:string,form:FormData){

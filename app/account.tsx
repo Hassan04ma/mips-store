@@ -1,3 +1,4 @@
+import {refinements} from '@/lib/refinement'
 import Link from 'next/link'
 import {cookies} from 'next/headers'
 import {accountAuth,accountChange} from './customer-actions'
@@ -61,6 +62,7 @@ export async function Account({lang,query,products}:{lang:Lang;query:Record<stri
     {query.review&&products.some(p=>p.slug===query.review)&&<form className="panel stack" action={change}>
       <h2>{labels.reviews[lang]}</h2><input type="hidden" name="product" value={query.review}/>
       <label>{labels.rating[lang]}<input name="rating" type="number" min={1} max={5} defaultValue={5} required/></label>
+      <label>{refinements.reviewPhoto[lang]} · 700 KB<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"/></label>
       <label>{labels.review[lang]}<textarea name="body" minLength={3} maxLength={800} required/></label>
       <p>{tr('Réservé aux commandes livrées.','خاص بالطلبات المسلّمة.','Available for delivered orders.')[lang]}</p>
       <button className="button" name="action" value="review">{words.save[lang]}</button>

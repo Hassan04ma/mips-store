@@ -3,7 +3,7 @@ import {createClient} from '@supabase/supabase-js'
 import {createServerClient} from '@supabase/ssr'
 import {cookies} from 'next/headers'
 import {defaultSeo} from './experience'
-import {defaultHome,defaultContact,seedCategory,seedProducts,seedVariants,type Category,type Product,type Variant,type Shipping,type Contact,type Home} from './content'
+import {resolveHome,defaultHome,defaultContact,seedCategory,seedProducts,seedVariants,type Category,type Product,type Variant,type Shipping,type Contact,type Home} from './content'
 export const supaUrl=()=>process.env.NEXT_PUBLIC_SUPABASE_URL
 export const publicKey=()=>process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 export function service(){
@@ -39,11 +39,7 @@ export async function storefront(){
     console.error('Store data unavailable',failures)
     throw new Error('Store data unavailable')
   }
-  const recordedHome=settings.data?.find(s=>s.key==='home')?.value as Home|undefined
-  const originals=['/assets/hero.jpg','/assets/olive-pierre.jpg','/assets/marron-pierre.jpg']
-  const initialImages=recordedHome?.slides.length===originals.length&&recordedHome.slides.every((slide,i)=>slide.image===originals[i])
-  const home=recordedHome?{...defaultHome,...recordedHome,slides:initialImages?
-    recordedHome.slides.map((slide,i)=>({...slide,image:defaultHome.slides[i].image})):recordedHome.slides}:defaultHome
+  const home=resolveHome(settings.data?.find(s=>s.key==='home')?.value as Home|undefined)
   const categories=(c.data??[]) as Category[]
   const products=(p.data??[]).filter(row=>categories.some(c=>c.slug===row.category)) as Product[]
   return {products,variants:(v.data??[]).filter(row=>products.some(p=>p.slug===row.product)) as Variant[],categories,

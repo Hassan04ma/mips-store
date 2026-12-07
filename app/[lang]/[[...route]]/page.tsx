@@ -5,6 +5,8 @@ import {isLang,locales,words,money,isVideo,type Lang,type Product,type Variant} 
 import {storefront,service,session} from '@/lib/db'
 import {AddProduct,Basket,CartLink,Gallery,Hero,Tracking} from '@/app/components'
 import {Admin} from '@/app/admin'
+import {Benefits,Faq,Footer,ReviewSection} from '@/app/store-sections'
+import {defaultFaq,refinements} from '@/lib/refinement'
 import {Account} from '@/app/account'
 import {WishButton,LocalWishlist} from '@/app/wishlist'
 import {Announcement,Icon} from '@/app/components'
@@ -29,9 +31,19 @@ function List({products,variants,lang}:{products:Product[];variants:Variant[];la
   return <div className="product-grid">{products.map(p=>{
     const variantsForProduct=variants.filter(v=>v.product===p.slug).sort((a,b)=>a.price-b.price)
     const price=variantsForProduct[0]
+    const photos=p.media.filter(src=>!isVideo(src)&&!src.endsWith('-pierre.jpg'))
+    const primary=photos[0]??p.media.find(src=>!isVideo(src))??'/assets/mips-logo-transparent.png'
+    const secondary=photos[1]
+    const inStock=variantsForProduct.some(v=>v.stock>0)
     return <article key={p.slug} className="product-card"><Link href={'/'+lang+'/product/'+p.slug}>
-      <div className="product-picture"><img src={p.media.find(src=>!isVideo(src))??'/assets/logo.webp'} alt={p.title[lang]} width="600" height="600" loading="lazy"/></div>
-      <div className="card-caption"><h3>{p.title[lang]}</h3>{price&&<p>{money(price.price,lang)} {price.old_price&&<del>{money(price.old_price,lang)}</del>}</p>}</div>
+      <div className="product-picture">
+        <img className="primary-photo" src={primary} alt={p.title[lang]} width="500" height="500" loading="lazy"/>
+        {secondary&&<img className="secondary-photo" src={secondary} alt="" width="500" height="500" loading="lazy"/>}
+      </div>
+      <div className="card-caption"><div className="card-name"><h3>{p.title[lang]}</h3>{price&&<span className="swatch-dot" data-color={p.slug} role="img" aria-label={price.color[lang]}/>}</div>
+        {price&&<p className="card-price">{money(price.price,lang)} {price.old_price&&<del>{money(price.old_price,lang)}</del>}</p>}
+        <span className={'stock-status'+(inStock?' available':'')}>{inStock?labels.inStock[lang]:words.unavailable[lang]}</span>
+      </div>
     </Link><WishButton lang={lang} product={p.slug}/></article>
   })}</div>
 }
@@ -52,7 +64,7 @@ export default async function Page({params,searchParams}:Props){
   const db=service()
   const [editable,reviewRows,logged]=await Promise.all([
     draft&&db?db.from('store_pages').select('*').eq('slug',draft.slug).maybeSingle():null,
-    product&&db?db.from('product_reviews').select('id,rating,body,created_at').eq('product',product.slug).eq('approved',true).order('created_at',{ascending:false}).limit(20):null,
+    db&&(product||!section)?(product?db.from('product_reviews').select('id,rating,body,created_at,photo_path').eq('product',product.slug):db.from('product_reviews').select('id,rating,body,created_at,photo_path').in('product',data.products.map(p=>p.slug))).eq('approved',true).order('created_at',{ascending:false}).limit(product?20:6):null,
     product||section==='checkout'?session():null
   ])
   const identity=logged?await logged.auth.getUser():null
@@ -73,12 +85,12 @@ export default async function Page({params,searchParams}:Props){
   const variants=product?data.variants.filter(v=>v.product===product.slug):[]
   const schema=product?{'@context':'https://schema.org','@type':'Product',name:product.title[lang],description:product.description[lang],image:product.media.filter(m=>!isVideo(m)),
     ...(variants.length?{offers:variants.map(v=>({'@type':'Offer',priceCurrency:'MAD',price:v.price,sku:v.sku,availability:'https://schema.org/'+(v.stock?'InStock':'OutOfStock')}))}:{})}:
-    {'@context':'https://schema.org','@type':'Organization',name:'MIPS STORE',logo:'/assets/logo.webp',email:data.contact.email,sameAs:[data.contact.instagram,data.contact.tiktok]}
+    {'@context':'https://schema.org','@type':'Organization',name:'MIPS STORE',logo:'/assets/mips-logo-transparent.png',email:data.contact.email,sameAs:[data.contact.instagram,data.contact.tiktok]}
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replaceAll('<','\\u003c')}}/>
     <a className="skip" href="#main">{title}</a>
     <Announcement messages={[data.home.announcement,...(data.home.announcements??[])].map(a=>a[lang])}/>
-    <header className="top"><Link className="brand" href={base} aria-label="MIPS STORE"><img alt="" src="/assets/logo.webp" width="43" height="54"/><span>MIPS STORE</span></Link>
+    <header className="top"><Link className="brand" href={base} aria-label="MIPS STORE"><img alt="" src="/assets/mips-logo-transparent.png" width="132" height="44"/></Link>
       <nav aria-label={words.shop[lang]}>{nav}</nav><div className="header-actions">
         <div className="languages">{locales.map(l=><a key={l} href={'/'+l+(route.length?'/'+route.join('/'):'')} hrefLang={l} aria-current={l===lang?'page':undefined}>{l==='ar'?'ع':l.toUpperCase()}</a>)}</div>
         <Link className="icon-link" href={base+'/shop'} aria-label={words.search[lang]}><Icon name="search"/></Link>
@@ -88,19 +100,21 @@ export default async function Page({params,searchParams}:Props){
     <main id="main">
       {!section?<><Hero lang={lang} slides={data.home.slides}/>
         <section className="wrap category-strip">{data.categories.map(c=><Link key={c.slug} href={base+'/categories/'+c.slug}>{c.title[lang]}</Link>)}<Link href={base+'/shop'}>{words.shop[lang]}</Link></section>
+        <section className="wrap arrivals"><div className="section-head"><h2>{labels.arrivals[lang]}</h2><Link href={base+'/shop'}>{words.shop[lang]}</Link></div>{products.some(p=>p.new_arrival)?<List products={products.filter(p=>p.new_arrival)} variants={data.variants} lang={lang}/>:<p>{refinements.arrivalsEmpty[lang]}</p>}</section>
         <section className="wrap block"><div className="section-head"><h2>{labels.featured[lang]}</h2><Link href={base+'/shop'}>{words.discover[lang]}</Link></div><List products={products.some(p=>p.featured)?products.filter(p=>p.featured):products} variants={data.variants} lang={lang}/></section>
-        {products.some(p=>p.new_arrival)&&<section className="wrap block"><h2>{labels.arrivals[lang]}</h2><List products={products.filter(p=>p.new_arrival)} variants={data.variants} lang={lang}/></section>}
         <section className="wrap feature">
           <div><p className="eyebrow">MIPS STORE</p><h2>{words.finish[lang]}</h2><p>{data.home.story[lang]}</p><Link href={base+'/categories'}>{words.categories[lang]}</Link></div>
           {data.home.video?<video controls muted playsInline preload="none" poster="/assets/olive-pierre.jpg" src={data.home.video} aria-label={words.finish[lang]}/>:<img src="/assets/olive-pierre.jpg" width="960" height="640" loading="lazy" alt={words.finish[lang]}/>}
-        </section></>:<div className="wrap block">
+        </section>
+        <div className="wrap home-extras"><Benefits lang={lang}/><ReviewSection lang={lang} items={reviewRows?.data??[]}/><Faq lang={lang} items={data.home.faq??defaultFaq}/></div>
+        </>:<div className="wrap block">
         <p className="breadcrumbs"><Link href={base}>{words.home[lang]}</Link> / {title}</p>
         {product?<section className="product-view"><Gallery media={product.media} title={title} lang={lang}/><div className="stack">
           <h1>{title}</h1><p>{product.description[lang]}</p>
           <div className="swatches">{data.products.filter(p=>p.category===product.category).map(p=><Link key={p.slug} href={base+'/product/'+p.slug} aria-current={p.slug===product.slug?'page':undefined}><span className="swatch-dot" data-color={p.slug}/>{p.title[lang].split(' · ').at(-1)}</Link>)}</div>
           <div className="product-links"><Link href={base+'/pages/size-guide'}>{pages.find(p=>p.slug==='size-guide')!.title[lang]}</Link><WishButton lang={lang} product={product.slug} saved={wish?Boolean(wish.data):undefined}/></div>
           <AddProduct variants={variants} lang={lang}/>
-          <section className="stack"><h2>{labels.reviews[lang]}</h2>{reviewRows?.data?.map(r=><div key={r.id}><b>{r.rating}/5</b> <span>{r.body}</span></div>)}<Link href={base+'/account?review='+product.slug}>{labels.review[lang]}</Link></section><p>{words.cod[lang]}</p><a href={'https://wa.me/'+data.contact.whatsapp+'?text='+encodeURIComponent(title)}>WhatsApp</a>
+<p>{words.cod[lang]}</p><a href={'https://wa.me/'+data.contact.whatsapp+'?text='+encodeURIComponent(title)}>WhatsApp</a>
         </div></section>:<>
           <h1>{title}</h1>
           {section==='shop'&&<form className="search filters" action={base+'/shop'}><label>{words.search[lang]}<input type="search" name="q" defaultValue={term}/></label><label>{words.categories[lang]}<select name="category" defaultValue={query.category??''}><option value="">{words.categories[lang]}</option>{data.categories.map(c=><option key={c.slug} value={c.slug}>{c.title[lang]}</option>)}</select></label>
@@ -112,7 +126,7 @@ export default async function Page({params,searchParams}:Props){
           {section==='wishlist'&&<><LocalWishlist products={data.products} lang={lang}/><Link href={base+'/account'}>{labels.account[lang]}</Link></>}
           {storedPage&&<article className="legal stack">
             {!storedPage.approved&&<p className="draft">{labels.draft[lang]}</p>}
-            <p>{storedPage.body[lang]}</p>
+            {storedPage.slug==='faq'?<Faq lang={lang} items={data.home.faq??defaultFaq} heading={false}/>:<p>{storedPage.body[lang]}</p>}
             {storedPage.slug==='shipping'&&data.shipping.filter(z=>!z.code.startsWith('preview-')).map(z=><p key={z.code}>{z.city[lang]} · {money(z.fee,lang)} {z.estimate?.[lang]&&' · '+z.estimate[lang]} {z.free_from!==null&&' · '+labels.freeFrom[lang]+' '+money(z.free_from,lang)}</p>)}
             {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp}>WhatsApp</a></>}
           </article>}
@@ -120,11 +134,10 @@ export default async function Page({params,searchParams}:Props){
           {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} shipping={data.shipping} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} contact={data.contact} savedAddresses={savedAddresses?.data??[]}/>}
           {section==='tracking'&&<Tracking lang={lang}/>}
         </>}
+        {product&&<ReviewSection lang={lang} items={reviewRows?.data??[]} product={product.slug}/>}
       </div>}
     </main>
-    <footer><div><Link className="brand" href={base}>MIPS STORE</Link><p>{words.cod[lang]}</p></div><div><strong>{words.contact[lang]}</strong>
-      <a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp}>WhatsApp · <bdi>+{data.contact.whatsapp}</bdi></a>
-      <a href={data.contact.instagram}>Instagram</a><a href={data.contact.tiktok}>TikTok</a></div><div><Link href={base+'/tracking'}>{words.track[lang]}</Link><Link href={base+'/admin'}>{words.admin[lang]}</Link>{pages.map(p=><Link key={p.slug} href={base+'/pages/'+p.slug}>{p.title[lang]}</Link>)}</div></footer>
+    <Footer lang={lang} contact={data.contact}/>
     <a className="floating-whatsapp" href={'https://wa.me/'+data.contact.whatsapp} aria-label="WhatsApp"><Icon name="chat"/></a>
   </>
 }

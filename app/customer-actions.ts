@@ -3,7 +3,7 @@ import {cookies,headers} from 'next/headers'
 import {redirect} from 'next/navigation'
 import {revalidatePath} from 'next/cache'
 import {z} from 'zod'
-import {session} from '@/lib/db'
+import {session,service} from '@/lib/db'
 import {isLang} from '@/lib/content'
 
 const base=(lang:string)=>'/'+(isLang(lang)?lang:'fr')
@@ -38,6 +38,22 @@ export async function accountAuth(lang:string,mode:string,form:FormData){
   const result=await client.auth.signInWithPassword({email:email.data,password:pass.data!})
   if(result.error)redirect(url+'?error=1')
   redirect(url)
+}
+
+async function reviewPhoto(file:FormDataEntryValue|null,user:string){
+  if(!(file instanceof File)||!file.size)return null
+  const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'} as Record<string,string>)[file.type]
+  if(!ext||file.size>700000)throw Error('Review photo size or type')
+  const bytes=new Uint8Array(await file.arrayBuffer())
+  const begins=(sig:number[])=>sig.every((n,i)=>bytes[i]===n)
+  if(ext==='jpg'&&!begins([255,216,255])||ext==='png'&&!begins([137,80,78,71,13,10,26,10])||
+     ext==='webp'&&(!begins([82,73,70,70])||String.fromCharCode(...bytes.slice(8,12))!=='WEBP'))throw Error('Invalid image')
+  const bucket=service()?.storage.from('mips-review-photos')
+  if(!bucket)throw Error('Storage unavailable')
+  const path=user+'/'+crypto.randomUUID()+'.'+ext
+  const {error}=await bucket.upload(path,bytes,{contentType:file.type,upsert:false})
+  if(error)throw error
+  return {path,bucket}
 }
 
 export async function accountChange(lang:string,form:FormData){
@@ -79,7 +95,17 @@ export async function accountChange(lang:string,form:FormData){
   }
   if(action==='review'){
     const p=z.object({product:z.string().regex(/^[a-z0-9-]{1,80}$/),rating:z.coerce.number().int().min(1).max(5),body:z.string().min(3).max(800)}).safeParse({product:field(form,'product'),rating:field(form,'rating'),body:field(form,'body')})
-    if(p.success)failed=Boolean((await client.from('product_reviews').insert({user_id,...p.data})).error)
+    if(p.success){
+      const eligible=await client.rpc('can_review_product',{p_product:p.data.product})
+      if(eligible.data===true){
+        let photo:Awaited<ReturnType<typeof reviewPhoto>>=null
+        try{
+          photo=await reviewPhoto(form.get('photo'),user_id)
+          failed=Boolean((await client.from('product_reviews').insert({user_id,...p.data,photo_path:photo?.path??null})).error)
+        }catch{failed=true}
+        if(failed&&photo)await photo.bucket.remove([photo.path])
+      }
+    }
   }
   revalidatePath(url)
   redirect(url+(failed?'?error=1':'?saved=1'))

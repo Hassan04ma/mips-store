@@ -22,17 +22,33 @@ export function CartLink({lang}:{lang:Lang}){
   return <Link className="icon-link cart-link" href={'/'+lang+'/cart'} aria-label={words.cart[lang]+' ('+count+')'}><Icon name="bag"/><span>{count}</span></Link>
 }
 export function Hero({lang,slides}:{lang:Lang;slides:Slide[]}){
-  const [index,set]=useState(0), [paused,pause]=useState(false)
-  useRotation(slides.length,paused,set,6500)
-  const active=slides[index%slides.length]??slides[0]
+  const [index,set]=useState(0),[paused,pause]=useState(false),[hovered,hover]=useState(false)
+  useRotation(slides.length,paused||hovered,set,5000)
+  const current=index%slides.length
+  const active=slides[current]
   if(!active)return null
-  return <section className="hero" aria-label={words.shop[lang]}>
-    <div className="hero-copy"><p className="eyebrow">MIPS STORE · SIGNATURE</p><h1>{active.title[lang]}</h1><p>{active.text[lang]}</p>
-    <Link className="button light" href={'/'+lang+'/shop'}>{words.discover[lang]}</Link>
-    <div className="slide-buttons">{slides.map((s,i)=><button type="button" key={i} aria-label={s.title[lang]} aria-pressed={i===index} onClick={()=>{set(i);pause(true)}}>{i+1}</button>)}<button type="button" onClick={()=>pause(!paused)} aria-label={labels[paused?'play':'pause'][lang]}>{paused?'▶':'Ⅱ'}</button></div></div>
-    <img key={active.image} src={active.image} alt={active.title[lang]} srcSet={active.image==='/assets/hero.jpg'?'/assets/hero-mobile.webp 620w, /assets/hero-desktop.webp 1240w':undefined} sizes="(max-width: 650px) 100vw, 62vw" fetchPriority={index===0?'high':'auto'} width="960" height="640"/>
+  return <section className="hero" aria-label={words.shop[lang]} onMouseEnter={()=>hover(true)} onMouseLeave={()=>hover(false)}
+    onFocusCapture={()=>hover(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))hover(false)}}>
+    <div className="hero-copy">
+      <div key={current} className="hero-message">
+        <p className="eyebrow">MIPS STORE · SIGNATURE</p>
+        <h1>{active.title[lang]}</h1><p>{active.text[lang]}</p>
+        <Link className="button light" href={'/'+lang+(active.href??'/shop')}>{active.cta?.[lang]||words.discover[lang]}</Link>
+      </div>
+      {slides.length>1&&<div className="slide-buttons">
+        {slides.map((slide,i)=><button className="slide-indicator" type="button" key={i} aria-label={slide.title[lang]} aria-pressed={i===current} onClick={()=>{set(i);pause(true)}}/>)}
+        <button type="button" className="slide-pause" onClick={()=>pause(!paused)} aria-label={labels[paused?'play':'pause'][lang]}>{paused?'▶':'Ⅱ'}</button>
+      </div>}
+    </div>
+    <div className="hero-media">
+      {slides.map((slide,i)=><picture key={i} className={i===current?'hero-image active':'hero-image'} aria-hidden={i!==current} data-mobile-position={slide.mobilePosition??'bottom'}>
+        {slide.mobileImage&&<source media="(max-width: 650px)" srcSet={slide.mobileImage}/>}
+        <img src={slide.image} alt={slide.title[lang]} fetchPriority={i===0?'high':'auto'} width="960" height="640"/>
+      </picture>)}
+    </div>
   </section>
 }
+
 export function Gallery({media,title,lang}:{media:string[];title:string;lang:Lang}){
   const zoom=useRef<HTMLDialogElement>(null)
   const [index,set]=useState(0)
@@ -156,12 +172,15 @@ export function Announcement({messages}:{messages:string[]}){
   useRotation(messages.length,paused,set,5200)
   return <div className="announcement" onMouseEnter={()=>pause(true)} onMouseLeave={()=>pause(false)}>{messages[index%messages.length]}</div>
 }
-export function Icon({name}:{name:'search'|'account'|'heart'|'bag'|'chat'}){
+export function Icon({name}:{name:'search'|'account'|'heart'|'bag'|'chat'|'truck'|'instagram'|'tiktok'}){
   const path={
     search:'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
     account:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
     heart:'M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z',
     bag:'M5 7h14l2 14H3L5 7Zm4 1V6a3 3 0 0 1 6 0v2',
+    truck:'M3 5h12v11H3Zm12 4h3l3 3v4h-6M8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm12 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+    instagram:'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm9 9a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm2-5h.01',
+    tiktok:'M14 3v12a4 4 0 1 1-4-4m4-8c1 4 3 5 6 5',
     chat:'M20.5 11.5A8.5 8.5 0 0 1 12 20a9 9 0 0 1-3.6-.8L4 20l.8-4.4a8.5 8.5 0 1 1 15.7-4.1ZM8.5 8.5c0 3.5 3.5 7 7 7'
   }
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path[name]}/></svg>

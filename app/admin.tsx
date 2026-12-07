@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import {staff,supaUrl} from '@/lib/db'
-import {defaultContact,defaultHome,money,tr,words,type Lang} from '@/lib/content'
+import {defaultContact,defaultHome,resolveHome,money,tr,words,type Lang} from '@/lib/content'
 import {changeStatus,signIn,signOut,updateRecord,moderateReview} from '@/app/actions'
+import {defaultFaq} from '@/lib/refinement'
 import {defaultSeo,labels,pages} from '@/lib/experience'
 import {RecordEditor} from '@/app/admin-editor'
 
@@ -85,8 +86,8 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
     return <section className="admin-grid">{pages.map(page=><details key={page.slug}><summary>{page.title[lang]}</summary><RecordEditor lang={lang} value={data?.find(r=>r.slug===page.slug)??page} kind={section} action={edit}/></details>)}{error&&<p role="alert">{words.error[lang]}</p>}</section>
   }
   if(section==='reviews'){
-    const {data,error}=await client.from('product_reviews').select('id,product,rating,body,approved').order('created_at',{ascending:false}).limit(100)
-    return <section className="admin-grid">{data?.map(r=><form className="panel stack" key={r.id} action={moderateReview.bind(null,lang,r.id,!r.approved)}><h3>{r.product} · {r.rating}/5</h3><p>{r.body}</p><button className="button">{r.approved?tr('Masquer','إخفاء','Hide')[lang]:tr('Publier','نشر','Publish')[lang]}</button></form>)}{!data?.length&&!error&&<p>{words.empty[lang]}</p>}{error&&<p role="alert">{words.error[lang]}</p>}</section>
+    const {data,error}=await client.from('product_reviews').select('id,product,rating,body,approved,photo_path,created_at').order('created_at',{ascending:false}).limit(100)
+    return <section className="admin-grid">{data?.map(r=><form className="panel stack" key={r.id} action={moderateReview.bind(null,lang,r.id,!r.approved)}><h3>{r.product} · {r.rating}/5</h3><time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString(lang)}</time><p>{r.body}</p>{r.photo_path&&<a href={'/api/review-photo/'+r.id}><img src={'/api/review-photo/'+r.id} alt={labels.review[lang]} width="100" height="100"/></a>}<button className="button">{r.approved?tr('Masquer','إخفاء','Hide')[lang]:tr('Publier','نشر','Publish')[lang]}</button></form>)}{!data?.length&&!error&&<p>{words.empty[lang]}</p>}{error&&<p role="alert">{words.error[lang]}</p>}</section>
   }
   if(section==='media'){
     const {data,error}=await client.storage.from('mips-media').list('',{limit:100,sortBy:{column:'name',order:'asc'}})
@@ -94,7 +95,7 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
   }
   if(section==='contact'||section==='home'||section==='seo'){
     const r=await client.from('settings').select('value').eq('key',section).maybeSingle()
-    return <RecordEditor lang={lang} value={JSON.parse(JSON.stringify(section==='home'?{...defaultHome,...r.data?.value,announcements:r.data?.value.announcements??[]}:r.data?.value??(section==='seo'?defaultSeo:defaultContact)))} kind={section} action={edit}/>
+    return <RecordEditor lang={lang} value={JSON.parse(JSON.stringify(section==='home'?{...resolveHome(r.data?.value),faq:r.data?.value.faq??defaultFaq,slides:resolveHome(r.data?.value).slides.map((slide:NonNullable<typeof defaultHome.slides>[number])=>({mobileImage:'',mobilePosition:'bottom',cta:{fr:'',ar:'',en:''},href:'/shop',...slide}))}:r.data?.value??(section==='seo'?defaultSeo:defaultContact)))} kind={section} action={edit}/>
   }
   if(!Object.hasOwn(templates,section))return null
   const key=section as keyof typeof templates

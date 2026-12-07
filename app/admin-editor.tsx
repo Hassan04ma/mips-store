@@ -14,7 +14,7 @@ const labels:Record<string,[string,string,string]>={
   city:['Ville','المدينة','City'],fee:['Frais (MAD)','التوصيل (درهم)','Fee (MAD)'],
   free_from:['Gratuit dès (MAD)','مجاني ابتداء من','Free from (MAD)'],percent:['Réduction (%)','التخفيض (%)','Discount (%)'],
   email:['E-mail','البريد','Email'],announcement:['Annonce','الإعلان','Announcement'],slides:['Diapositives','الشرائح','Slides'],
-  video:['Vidéo','الفيديو','Video'],story:['Description','الوصف','Story'],image:['Image','الصورة','Image'],
+  video:['Vidéo','الفيديو','Video'],maxQuantity:['Quantité maximale par commande (1–10)','الحد الأقصى للكمية في الطلب (1–10)','Maximum quantity per order (1–10)'],story:['Description','الوصف','Story'],image:['Image','الصورة','Image'],
   text:['Texte','النص','Text'],role:['Rôle','الصلاحية','Role'],id:['Identifiant utilisateur','معرّف المستخدم','User ID'],
   catalog:['Catalogue','الكتالوغ','Catalog'],fulfillment:['Commandes','الطلبات','Fulfillment'],
   upload:['Envoyer un média','رفع ملف','Upload media'],up:['Monter','إلى الأعلى','Move up'],down:['Descendre','إلى الأسفل','Move down']

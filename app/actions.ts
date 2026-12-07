@@ -75,3 +75,19 @@ export async function moderateReview(lang:string,id:string,approved:boolean){
   const result=await user.client.from('product_reviews').update({approved}).eq('id',id)
   redirect(url+(result.error?'&error=1':'&saved=1'))
 }
+
+export async function setDelivery(lang:string,id:string,form:FormData){
+  const url=prefix(lang)+'?tab=orders'
+  const user=await staff()
+  if(!user||!['owner','fulfillment'].includes(user.role)||!z.uuid().safeParse(id).success)redirect(url+'&error=1')
+  const data=z.object({
+    carrier:z.string().trim().max(100),
+    tracking:z.string().trim().max(120),
+    note:z.string().trim().max(500)
+  }).safeParse({carrier:form.get('carrier'),tracking:form.get('tracking'),note:form.get('note')})
+  if(!data.success)redirect(url+'&error=1')
+  const result=await user.client.rpc('set_order_delivery',{
+    p_id:id,p_carrier:data.data.carrier,p_tracking:data.data.tracking,p_note:data.data.note
+  })
+  redirect(url+(result.error||!result.data?'&error=1':'&saved=1'))
+}

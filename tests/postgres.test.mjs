@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict'
+import {readFile,readdir} from 'node:fs/promises'
+import {randomUUID} from 'node:crypto'
+import {test} from 'node:test'
+import {PGlite} from '@electric-sql/pglite'
+
+test('Postgres checkout, RLS, idempotency, last-unit protection and inventory restoration',async()=>{
+  const db=new PGlite()
+  try{
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+    create table storage.objects(id uuid,bucket_id text); alter table storage.objects enable row level security;`)
+    const dir=new URL('../supabase/migrations/',import.meta.url)
+    for(const file of (await readdir(dir)).sort())await db.exec(await readFile(new URL(file,dir),'utf8'))
+    await db.exec("insert into public.shipping values('agadir','{\"fr\":\"Agadir\",\"en\":\"Agadir\",\"ar\":\"أكادير\"}',20,null,true); update public.variants set stock=1 where sku='MIPS-OLIVE-41'")
+    const id=randomUUID(),sku='MIPS-OLIVE-41'
+    const order=(key,expected=240,hash='sha')=>db.query('select public.checkout_cod($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) result',
+      [key,hash,'Test','0612345678','agadir','Test address','',JSON.stringify([{sku,qty:1}]),'',expected])
+    await assert.rejects(order(id,220),/price_changed/)
+    assert.equal((await order(id)).rows[0].result.total,240)
+    assert.equal((await order(id)).rows[0].result.id,id)
+    await assert.rejects(order(id,240,'other'),/idempotency_conflict/)
+    await assert.rejects(order(randomUUID()),/stock_unavailable/)
+    await db.exec('set role anon')
+    await assert.rejects(db.query('select * from public.orders'),/permission denied/)
+    await assert.rejects(order(randomUUID()),/permission denied/)
+    await db.exec('reset role')
+    const owner=randomUUID()
+    await db.query('insert into auth.users values ($1)',[owner])
+    await db.query("insert into public.staff values ($1,'owner')",[owner])
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+    await db.exec('set role authenticated')
+    assert.equal((await db.query("select public.change_order_status($1,'cancelled') result",[id])).rows[0].result,true)
+    await assert.rejects(db.query("update public.staff set role='catalog' where id=$1",[owner]),/owner_protected/)
+    await db.exec('reset role')
+    assert.equal((await order(randomUUID())).rows[0].result.total,240)
+  }finally{await db.close()}
+})

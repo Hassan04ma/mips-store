@@ -1,0 +1,62 @@
+'use client'
+import {useRef,useState} from 'react'
+import {words,type Lang} from '@/lib/content'
+type Data=string|number|boolean|null|Data[]|{[key:string]:Data}
+type RecordData={ [key:string]:Data }
+const labels:Record<string,[string,string,string]>={
+  slug:['Identifiant','المعرّف','Identifier'],category:['Catégorie','التصنيف','Category'],title:['Titre','العنوان','Title'],
+  description:['Description','الوصف','Description'],media:['Médias','الوسائط','Media'],active:['Publié','منشور','Published'],
+  sku:['SKU','رمز المنتج','SKU'],product:['Produit','المنتج','Product'],color:['Couleur','اللون','Colour'],
+  size:['Pointure','المقاس','Size'],price:['Prix (MAD)','الثمن (درهم)','Price (MAD)'],
+  old_price:['Ancien prix','الثمن السابق','Previous price'],stock:['Stock','المخزون','Stock'],code:['Code','الرمز','Code'],
+  city:['Ville','المدينة','City'],fee:['Frais (MAD)','التوصيل (درهم)','Fee (MAD)'],
+  free_from:['Gratuit dès (MAD)','مجاني ابتداء من','Free from (MAD)'],percent:['Réduction (%)','التخفيض (%)','Discount (%)'],
+  email:['E-mail','البريد','Email'],announcement:['Annonce','الإعلان','Announcement'],slides:['Diapositives','الشرائح','Slides'],
+  video:['Vidéo','الفيديو','Video'],story:['Description','الوصف','Story'],image:['Image','الصورة','Image'],
+  text:['Texte','النص','Text'],role:['Rôle','الصلاحية','Role'],id:['Identifiant utilisateur','معرّف المستخدم','User ID'],
+  catalog:['Catalogue','الكتالوغ','Catalog'],fulfillment:['Commandes','الطلبات','Fulfillment'],
+  upload:['Envoyer un média','رفع ملف','Upload media'],up:['Monter','إلى الأعلى','Move up'],down:['Descendre','إلى الأسفل','Move down']
+}
+export function RecordEditor({lang,value,action,kind}:{lang:Lang;value:RecordData;action:(form:FormData)=>void;kind:string}){
+  const [data,set]=useState(value),[notice,setNotice]=useState('')
+  const busy=useRef(false)
+  const i=lang==='fr'?0:lang==='ar'?1:2
+  const label=(key:string)=>labels[key]?.[i]??key
+  async function upload(file:File|undefined,change:(url:string)=>void){
+    if(!file||busy.current)return
+    busy.current=true
+    try{
+      const r=await fetch('/api/media',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mime:file.type})})
+      if(!r.ok)throw new Error()
+      const {url,publicUrl}=await r.json()
+      const payload=new FormData();payload.set('cacheControl','3600');payload.set('',file)
+      const uploaded=await fetch(url,{method:'PUT',body:payload})
+      if(!uploaded.ok)throw new Error()
+      change(publicUrl);setNotice('✓')
+    }catch{setNotice(words.error[lang])}
+    finally{busy.current=false}
+  }
+  function editor(key:string,v:Data,change:(next:Data)=>void){
+    if(typeof v==='boolean')return <label><span>{label(key)}</span><input type="checkbox" checked={v} onChange={e=>change(e.target.checked)}/></label>
+    if(typeof v==='number'||v===null)return <label>{label(key)}<input type="number" value={v??''} onChange={e=>change(e.target.value===''?null:Number(e.target.value))}/></label>
+    if(Array.isArray(v)){
+      if(key==='media')return <div className="stack"><label>{label(key)}<textarea value={v.join('\n')} onChange={e=>change(e.target.value.split('\n'))}/></label>
+        <label>{label('upload')}<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={e=>void upload(e.target.files?.[0],url=>change([...v.filter(Boolean),url]))}/></label></div>
+      return <fieldset className="stack"><legend>{label(key)}</legend>{v.map((item,index)=><details key={index}><summary>{label(key)} {index+1}</summary>
+        {editor(key,item,next=>change(v.map((it,n)=>n===index?next:it)))}
+        {[[-1,'up'],[1,'down']] .map(([delta,axis])=><button key={String(axis)} type="button" disabled={index+Number(delta)<0||index+Number(delta)>=v.length} onClick={()=>{const next=[...v],other=index+Number(delta);[next[index],next[other]]=[next[other],next[index]];change(next)}}>{label(String(axis))}</button>)}
+        </details>)}</fieldset>
+    }
+    if(typeof v==='object')return <fieldset className="form-fields"><legend>{label(key)}</legend>{Object.entries(v).map(([sub,val])=><div key={sub}>{editor(sub,val,next=>change({...v,[sub]:next}))}</div>)}</fieldset>
+    if(key==='role')return <label>{label(key)}<select value={v} onChange={e=>change(e.target.value)}><option value="catalog">{label('catalog')}</option><option value="fulfillment">{label('fulfillment')}</option></select></label>
+    return <label>{label(key)}<input value={v} onChange={e=>change(e.target.value)}/>
+      {['video','image'].includes(key)&&<><span>{label('upload')}</span><input type="file" accept={key==='video'?'video/mp4,video/webm':'image/jpeg,image/png,image/webp'} onChange={e=>void upload(e.target.files?.[0],change)}/></>}
+    </label>
+  }
+  const normalized=kind==='products'?{...data,media:(data.media as Data[]).filter(Boolean)}:data
+  return <form className="panel stack" action={action}>
+    <input type="hidden" name="payload" value={JSON.stringify(normalized)}/>
+    {Object.entries(data).map(([key,v])=><div key={key}>{editor(key,v,next=>set({...data,[key]:next}))}</div>)}
+    <button className="button">{words.save[lang]}</button><span role="status">{notice}</span>
+  </form>
+}

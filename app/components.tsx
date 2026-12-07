@@ -124,7 +124,7 @@ export function Basket({lang,variants,shipping,checkout,direct,contact,savedAddr
       set([]);setReceipt(result)
     }catch{setMessage(words.error[lang])}finally{setBusy(false)}
   }
-  if(receipt)return <section className="panel stack"><h2>{words.sent[lang]}</h2><p>{words.ref[lang]} <bdi>{receipt.id}</bdi></p><p>{money(receipt.total,lang)}</p><a className="button" href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+receipt.id)}>WhatsApp</a><Link href={'/'+lang+'/tracking'}>{words.track[lang]}</Link></section>
+  if(receipt)return <section className="panel stack order-thanks" role="status"><img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="220"/><span className="thanks-check" aria-hidden="true">✓</span><h2>{({fr:'Merci pour votre commande !',ar:'شكراً على طلبك!',en:'Thank you for your order!'})[lang]}</h2><p>{({fr:'Votre commande a été enregistrée. Notre équipe vous contactera pour la confirmer.',ar:'تم تسجيل طلبك بنجاح. سيتواصل معك فريقنا لتأكيده.',en:'Your order has been received. Our team will contact you to confirm it.'})[lang]}</p><p>{words.ref[lang]} <bdi>{receipt.id}</bdi></p><strong>{words.total[lang]} · {money(receipt.total,lang)}</strong><p>{words.cod[lang]}</p><a className="button" href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+receipt.id)}>WhatsApp</a><Link href={'/'+lang+'/tracking'}>{words.track[lang]}</Link><Link href={'/'+lang+'/shop'}>{words.shop[lang]}</Link></section>
   return <div className="stack">
     {!lines.length&&<p>{words.empty[lang]}</p>}
     {rows.map(({line,v})=><div className="basket-row" key={line.sku}><span>{v?.color[lang]} · {v?.size??line.sku} × {line.qty}{(!v||v.stock<line.qty)&&' · '+words.unavailable[lang]}</span>
@@ -142,7 +142,7 @@ export function Basket({lang,variants,shipping,checkout,direct,contact,savedAddr
       <label>{words.address[lang]}<input name="address" value={address} onChange={e=>setAddress(e.target.value)} autoComplete="street-address" minLength={5} maxLength={240} required/></label>
       <label>{words.notes[lang]}<textarea name="notes" maxLength={400}/></label>
       <label>{words.coupon[lang]}<input value={code} onChange={e=>{setCode(e.target.value.toUpperCase());setQuote(null)}} maxLength={32}/></label>
-      <p>{words.delivery[lang]} · {money(fee,lang)}<br/>{words.cod[lang]}</p>
+      <p>{words.delivery[lang]} · {zone&&fee===0?({fr:"Gratuite",ar:"مجاني",en:"Free"})[lang]:money(fee,lang)}<br/>{words.cod[lang]}</p>
       <button className="button" disabled={busy}>{code&&quote?.code!==code?words.total[lang]:words.checkout[lang]}</button>
       <p role="status">{message}</p>
     </form>}

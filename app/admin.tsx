@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import {staff,supaUrl} from '@/lib/db'
 import {defaultContact,defaultHome,resolveHome,money,tr,words,type Lang} from '@/lib/content'
-import {changeStatus,signIn,signOut,updateRecord,moderateReview} from '@/app/actions'
+import {changeStatus,setDelivery,signIn,signOut,updateRecord,moderateReview} from '@/app/actions'
 import {defaultFaq} from '@/lib/refinement'
 import {defaultSeo,labels,pages} from '@/lib/experience'
 import {RecordEditor} from '@/app/admin-editor'
@@ -31,9 +31,9 @@ const templates={
   coupons:{code:'',percent:10,active:false},
   staff:{id:'',role:'catalog'}
 }
-type Order={id:string;created_at:string;customer:string;phone:string;city:string;address:string;notes:string;subtotal:number;shipping:number;discount:number;total:number;status:'new'|'confirmed'|'shipped'|'delivered'|'cancelled'|'returned';order_items:{sku:string;quantity:number;price:number}[]}
+type Order={carrier_name:string|null;tracking_number:string|null;fulfillment_note:string|null;id:string;created_at:string;customer:string;phone:string;city:string;address:string;notes:string;subtotal:number;shipping:number;discount:number;total:number;status:'new'|'confirmed'|'shipped'|'delivered'|'cancelled'|'returned';order_items:{sku:string;quantity:number;price:number}[]}
 const nextStatus={new:['confirmed','cancelled'],confirmed:['shipped','cancelled'],shipped:['delivered'],delivered:['returned'],cancelled:[],returned:[]} as const
-export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?:string;saved?:string}){
+export async function Admin({lang,tab,error,saved,filter}:{lang:Lang;tab?:string;error?:string;saved?:string;filter?:string}){
   const user=await staff(),base='/'+lang
   if(!user)return <main className="wrap block">
     <Link href={base}>MIPS STORE</Link><h1>{words.admin[lang]}</h1>
@@ -68,19 +68,81 @@ export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?
           <Link href={base+'/shop'}>{words.shop[lang]}</Link>
         </header>
         {saved&&<p className="admin-notice" role="status">{labels.saved[lang]}</p>}{(error||loadError)&&<p className="admin-notice" role="alert">{words.error[lang]}</p>}
-    {section==='dashboard'&&<div className="metrics">
-      {allowed.includes('orders')?<><div className="metric">{recent}<strong>{orders.length}</strong></div>
-      {(['new','confirmed','shipped','delivered','cancelled','returned'] as const).map(s=><div className="metric" key={s}>{words[s][lang]}<strong>{orders.filter(o=>o.status===s).length}</strong></div>)}
-      <div className="metric">{tr('Livré · total','مجموع الطلبات المسلمة','Delivered total')[lang]}<strong>{money(orders.filter(o=>o.status==='delivered').reduce((a,o)=>a+o.total,0),lang)}</strong></div></>:<Link href={base+'/admin?tab=products'}>{tabs.products[lang]}</Link>}
+    {section==='dashboard'&&<div className="admin-overview">
+      <section className="kpi-grid" aria-label={tabs.dashboard[lang]}>
+        {([
+          ['new',tr('À confirmer','بانتظار التأكيد','To confirm'),'new'],
+          ['confirmed',tr('À expédier','بانتظار الشحن','To dispatch'),'confirmed'],
+          ['shipped',tr('Chez le transporteur','عند شركة التوصيل','With carrier'),'shipped'],
+          ['delivered',tr('Livrées','تم تسليمها','Delivered'),'delivered'],
+          ['returned',tr('Retours','المرتجعات','Returned'),'returned'],
+          ['cancelled',tr('Annulées','الملغاة','Cancelled'),'cancelled']
+        ] as const).map(([status,label,tone])=><Link href={base+'/admin?tab=orders&status='+status} key={status} className={'kpi-card kpi-'+tone}>
+          <span>{label[lang]}</span><strong>{orders.filter(o=>o.status===status).length}</strong><small>{tabs.orders[lang]} ↗</small>
+        </Link>)}
+      </section>
+      <section className="dashboard-secondary">
+        <div className="metric"><span>{tr('Total commandes','مجموع الطلبات','Total orders')[lang]}</span><strong>{orders.length}</strong><small>{recent}</small></div>
+        <div className="metric"><span>{tr('Ventes livrées','مبيعات تم توصيلها','Delivered sales')[lang]}</span><strong>{money(orders.filter(o=>o.status==='delivered').reduce((a,o)=>a+o.total,0),lang)}</strong><small>{tr('Commandes livrées uniquement','الطلبات المسلمة فقط','Delivered orders only')[lang]}</small></div>
+        <div className="metric"><span>{tr('Transporteurs enregistrés','طلبات بشركة توصيل','Orders with carrier')[lang]}</span><strong>{orders.filter(o=>o.carrier_name).length}</strong><small>{tr('Renseignés manuellement','معلومات مدخلة يدوياً','Entered by staff')[lang]}</small></div>
+        <div className="metric"><span>{tr('Commandes actives','الطلبات النشيطة','Active orders')[lang]}</span><strong>{orders.filter(o=>['new','confirmed','shipped'].includes(o.status)).length}</strong></div>
+      </section>
+      <section className="dashboard-quick">
+        <div><h2>{tr('Traitement des commandes','معالجة الطلبات','Order processing')[lang]}</h2><p>{tr('Les statistiques reflètent les statuts enregistrés, pas les mises à jour automatiques du transporteur.','الإحصائيات كتتحسب من حالات الطلبات المسجلة، ماشي تحديثات شركة التوصيل أوتوماتيكياً.','Statistics reflect stored statuses, not live carrier updates.')[lang]}</p></div>
+        <Link className="button" href={base+'/admin?tab=orders'}>{tr('Gérer les commandes','تسيير الطلبات','Manage orders')[lang]}</Link>
+      </section>
+      <div className="admin-recent"><h2>{tr('Dernières commandes','آخر الطلبات','Recent orders')[lang]}</h2>
+        {orders.slice(0,8).map(o=><Link key={o.id} href={base+'/admin?tab=orders&status='+o.status} className="recent-row">
+          <span><b>{o.customer}</b><small>{new Date(o.created_at).toLocaleDateString(lang,{timeZone:'Africa/Casablanca'})}</small></span>
+          <span className={'order-status status-'+o.status}>{words[o.status][lang]}</span><strong>{money(o.total,lang)}</strong>
+        </Link>)}
+        {!orders.length&&<p>{words.empty[lang]}</p>}
+      </div>
     </div>}
-    {section==='orders'&&<div className="admin-grid">{orders.map(o=><article className="panel stack" key={o.id}>
-      <h3>{o.customer}</h3><p>{words[o.status][lang]} · {money(o.total,lang)}</p><small><bdi>{o.id}</bdi></small>
-      <small>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})}</small>
-      <a href={'tel:'+o.phone}><bdi>{o.phone}</bdi></a><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
-      <ul>{o.order_items.map(item=><li key={item.sku}>{item.sku} × {item.quantity}</li>)}</ul>
-      {nextStatus[o.status].length>0&&<form action={changeStatus.bind(null,lang,o.id)}>
-        <select aria-label={words.track[lang]} name="status">{nextStatus[o.status].map(s=><option key={s} value={s}>{words[s][lang]}</option>)}</select> <button>{words.save[lang]}</button></form>}
-    </article>)}</div>}
+    {section==='orders'&&<div className="orders-workspace">
+      <nav className="order-filters" aria-label={tabs.orders[lang]}>
+        {([
+          ['',tr('Toutes','الكل','All')],
+          ['new',tr('Nouvelles','جديدة','New')],
+          ['confirmed',tr('Confirmées','مؤكدة','Confirmed')],
+          ['shipped',tr('Expédiées','عند شركة التوصيل','Dispatched')],
+          ['delivered',tr('Livrées','تم توصيلها','Delivered')],
+          ['cancelled',tr('Annulées','ملغاة','Cancelled')],
+          ['returned',tr('Retours','راجعة','Returned')]
+        ] as const).map(([status,label])=><Link key={status} className="order-filter" aria-current={(filter??'')===status?'page':undefined} href={base+'/admin?tab=orders'+(status?'&status='+status:'')}>{label[lang]} <b>{status?orders.filter(o=>o.status===status).length:orders.length}</b></Link>)}
+      </nav>
+      <div className="orders-list">
+        {orders.filter(o=>!filter||o.status===filter).map(o=><article className="order-panel" key={o.id}>
+          <header className="order-panel-head">
+            <div><h3>{o.customer}</h3><small>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})} · <bdi>{o.id.slice(0,8)}</bdi></small></div>
+            <span className={'order-status status-'+o.status}>{words[o.status][lang]}</span>
+            <strong>{money(o.total,lang)}</strong>
+          </header>
+          <div className="order-info-grid">
+            <div><small>{words.phone[lang]}</small><a href={'tel:'+o.phone}><bdi>{o.phone}</bdi></a></div>
+            <div><small>{words.address[lang]}</small><p>{o.city} · {o.address}</p></div>
+            <div><small>{tr('Articles','المنتجات المطلوبة','Items')[lang]}</small><p>{o.order_items.map(item=>item.sku+' × '+item.quantity).join(' · ')}</p></div>
+            {o.notes&&<div><small>{words.notes[lang]}</small><p>{o.notes}</p></div>}
+          </div>
+          <div className="order-actions">
+            {nextStatus[o.status].length>0&&<form action={changeStatus.bind(null,lang,o.id)} className="order-action-form">
+              <label>{tr('Changer le statut','تغيير حالة الطلب','Change status')[lang]}
+                <select name="status" aria-label={words.track[lang]}>{nextStatus[o.status].map(s=><option key={s} value={s}>{words[s][lang]}</option>)}</select>
+              </label><button className="button">{words.save[lang]}</button>
+            </form>}
+            <details className="carrier-details"><summary>{tr('Société de livraison et suivi','شركة التوصيل والتتبع','Carrier and tracking')[lang]} {o.carrier_name?'· '+o.carrier_name:''}</summary>
+              <form action={setDelivery.bind(null,lang,o.id)} className="carrier-form">
+                <label>{tr('Société de livraison','شركة التوصيل','Carrier')}<input name="carrier" maxLength={100} defaultValue={o.carrier_name??''} placeholder={tr('Nom du transporteur','اسم شركة التوصيل','Carrier name')[lang]}/></label>
+                <label>{tr('Numéro de suivi','رقم التتبع','Tracking number')[lang]}<input name="tracking" maxLength={120} defaultValue={o.tracking_number??''}/></label>
+                <label>{tr('Note interne','ملاحظة داخلية','Internal note')[lang]}<textarea name="note" maxLength={500} defaultValue={o.fulfillment_note??''}/></label>
+                <button className="button">{words.save[lang]}</button>
+              </form>
+            </details>
+          </div>
+        </article>)}
+        {!orders.filter(o=>!filter||o.status===filter).length&&<p>{words.empty[lang]}</p>}
+      </div>
+    </div>}
     {section==='customers'&&<div className="admin-grid">{[...new Set(orders.map(o=>o.phone))].map(phone=>{
       const list=orders.filter(o=>o.phone===phone)
       return <article className="panel" key={phone}><h3>{list[0].customer}</h3><a href={'tel:'+phone}>{phone}</a><p>{tabs.orders[lang]} · {list.length}</p></article>

@@ -1,0 +1,26 @@
+name: Verify MIPS STORE
+on:
+  pull_request:
+    branches: [preview-nextjs]
+  push:
+    branches: [feature/cloudflare-launch-readiness]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript check
+        run: npm run check
+      - name: Next.js production build
+        run: npm run build
+      - name: Embedded PostgreSQL tests
+        run: node --test tests/postgres.test.mjs

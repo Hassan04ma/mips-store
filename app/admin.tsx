@@ -33,7 +33,7 @@ const templates={
 }
 type Order={id:string;created_at:string;customer:string;phone:string;city:string;address:string;notes:string;subtotal:number;shipping:number;discount:number;total:number;status:'new'|'confirmed'|'shipped'|'delivered'|'cancelled'|'returned';order_items:{sku:string;quantity:number;price:number}[]}
 const nextStatus={new:['confirmed','cancelled'],confirmed:['shipped','cancelled'],shipped:['delivered'],delivered:['returned'],cancelled:[],returned:[]} as const
-const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','categories','variants','coupons'],sales:['orders','customers','reviews'],store:['home','store_pages','media','shipping','contact','seo'],system:['staff']}
+const navGroups:Record<string,Tab[]>={catalog:['dashboard'],sales:['orders','customers','products','categories'],store:['coupons','variants','reviews','home','store_pages','media','shipping','contact','seo'],system:['staff']}
 const groupLabels={catalog:tr('Catalogue','الكتالوغ','Catalog'),sales:tr('Ventes','المبيعات','Sales'),store:tr('Boutique','المتجر','Store'),system:tr('Administration','الإدارة','Administration')}
 export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?:string;saved?:string}){
   const user=await staff(),base='/'+lang
@@ -59,8 +59,8 @@ export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?
     loadError=Boolean(r.error)
   }
   const recent=tr('300 dernières commandes','آخر 300 طلب','Latest 300 orders')[lang]
-  return <div className="admin-shell">
-    <aside className="admin-sidebar">
+  return <div className="admin-shell" style={{background:"#f1f3f5"}}><div style={{position:"fixed",insetInlineStart:0,top:0,bottom:0,width:54,background:"#124c43",color:"white",display:"flex",flexDirection:"column",alignItems:"center",gap:22,paddingTop:18,zIndex:20}}><b>M</b>{(["dashboard","orders","customers","products","categories","coupons"] as Tab[]).filter(k=>allowed.includes(k)).map((k,i)=><Link key={k} href={base+"/admin?tab="+k} title={tabs[k][lang]} style={{color:"white",fontSize:22}}>{["▦","▤","♙","□","◇","▥"][i]}</Link>)}</div>
+    <aside className="admin-sidebar" style={{paddingInlineStart:66,background:"#fff"}}>
       <Link href={base+'/admin'} className="admin-sidebar-brand"><span className="admin-brand-mark">M</span><span><b>MIPS STORE</b><small>CONTROL PANEL</small></span></Link>
       <div className="admin-sidebar-caption">{tr('ESPACE DE TRAVAIL','مساحة العمل','WORKSPACE')[lang]}</div>
       <nav className="admin-sidebar-nav" aria-label={tr('Navigation administration','قائمة الإدارة','Admin navigation')[lang]}>
@@ -88,7 +88,7 @@ export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?
       <main className="admin-content">
         <div className="admin-page-heading"><div><p className="admin-eyebrow">MIPS STORE / {user.role.toUpperCase()}</p><h1>{tabs[section][lang]}</h1></div>{section==='dashboard'&&<span className="admin-date-label">{tr('Vue générale de la boutique','نظرة عامة على المتجر','Store overview')[lang]}</span>}</div>
         {saved&&<p className="admin-alert success" role="status">{labels.saved[lang]}</p>}{(error||loadError)&&<p className="admin-alert error" role="alert">{words.error[lang]}</p>}
-        {section==='dashboard'&&<Dashboard lang={lang} allowed={allowed} orders={orders}/>}
+        {section==='dashboard'&&<Dashboard lang={lang} allowed={allowed} orders={orders} published={await user.client.from("products").select("slug",{count:"exact",head:true}).eq("active",true).then(r=>r.count)}/>}
         {section==='orders'&&<div className="admin-orders-grid">{orders.map(o=><article className="admin-order-card" key={o.id}>
           <div className="admin-order-heading"><div><span className="admin-card-kicker">{tr('Commande','طلب','Order')[lang]}</span><small><bdi>#{o.id.slice(0,8)}</bdi></small></div><span className={'admin-status status-'+o.status}>{words[o.status][lang]}</span></div>
           <h3>{o.customer}</h3><p className="admin-order-total">{money(o.total,lang)}</p><small>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})}</small>
@@ -106,17 +106,16 @@ export async function Admin({lang,tab,error,saved}:{lang:Lang;tab?:string;error?
     </div>
   </div>
 }
-function Dashboard({lang,allowed,orders}:{lang:Lang;allowed:Tab[];orders:Order[]}){
+function Dashboard({lang,allowed,orders,published}:{lang:Lang;allowed:Tab[];orders:Order[];published:number|null}){
   const metric=(title:string,value:string|number,detail:string)=> <article className="admin-stat-card" key={title}><span>{title}</span><strong>{value}</strong><small>{detail}</small></article>
   const total=orders.filter(o=>o.status==='delivered').reduce((sum,o)=>sum+o.total,0)
   return <div className="admin-dashboard">
-    <section className="admin-stats-grid">
-      {allowed.includes('orders')?<>{metric(tr('Commandes récentes','الطلبات الأخيرة','Recent orders')[lang],orders.length,tr('Sur les 300 dernières','من آخر 300 طلب','From the latest 300')[lang])}
-        {metric(tr('À confirmer','في انتظار التأكيد','Awaiting confirmation')[lang],orders.filter(o=>o.status==='new').length,tr('Nouvelles commandes','طلبات جديدة','New orders')[lang])}
-        {metric(tr('En préparation / expédition','قيد التجهيز أو الشحن','Preparing / shipping')[lang],orders.filter(o=>['confirmed','shipped'].includes(o.status)).length,tr('Confirmées et expédiées','مؤكدة ومشحونة','Confirmed and shipped')[lang])}
-        {metric(tr('Commandes livrées','الطلبات المسلّمة','Delivered orders')[lang],orders.filter(o=>o.status==='delivered').length,tr('Statut livré','بحالة تم التسليم','Marked delivered')[lang])}
-        {metric(tr('Chiffre livré','مجموع المبيعات المسلّمة','Delivered revenue')[lang],money(total,lang),tr('Basé sur les commandes livrées','حسب الطلبات المسلّمة','Based on delivered orders')[lang])}</>:<article className="admin-welcome-card"><p>{tr('Bienvenue dans votre espace de gestion.','مرحباً بك في لوحة إدارة المتجر.','Welcome to your store workspace.')[lang]}</p><h2>{tr('Votre catalogue, au même endroit.','كتالوغ متجرك في مكان واحد.','Your catalogue, all in one place.')[lang]}</h2><Link href={'/'+lang+'/admin?tab=products'}>{tr('Gérer les produits','إدارة المنتجات','Manage products')[lang]} →</Link></article>}
+    <section className="admin-panel" style={{background:"white",padding:22,display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><h2>{tr("Bienvenue dans votre boutique","مرحبا بك في متجرك","Welcome to your store")[lang]}</h2><p>{tr("Suivez vos ventes, vos commandes et votre catalogue au même endroit.","تابع المبيعات والطلبات والمنتجات في مكان واحد.","Track sales, orders and catalog in one place.")[lang]}</p></div>{allowed.includes("products")&&<Link className="admin-primary-button" href={"/"+lang+"/admin?tab=products"}>+ {tr("Ajouter un produit","إضافة منتج","Add product")[lang]}</Link>}</section>
+    <section className="admin-stats-grid" style={{gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))"}}>
+      {allowed.includes("orders")&&<>{metric(tr("Commandes","الطلبات","Orders")[lang],orders.length,tr("300 dernières","آخر 300","Latest 300")[lang])}{metric(tr("Ventes livrées","المبيعات المسلمة","Delivered sales")[lang],money(total,lang),"")}{metric(tr("À confirmer","للتأكيد","To confirm")[lang],orders.filter(o=>o.status==="new").length,"")}</>}
+      {metric(tr("Produits publiés","المنتجات المنشورة","Published products")[lang],published??"—","")}
     </section>
+    {allowed.includes("orders")&&<section className="admin-panel" style={{background:"white",padding:20}}><h2>{tr("Suivi de toutes les commandes","تتبع جميع الطلبات","Order tracking")[lang]}</h2><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:12,marginTop:16}}>{(["new","confirmed","shipped","delivered","returned","cancelled"] as const).map((status,i)=><Link key={status} href={"/"+lang+"/admin?tab=orders"} style={{background:["#fcf8e7","#eaf3fc","#edf7fb","#e8faf1","#fff0f2","#eef1f5"][i],border:"1px solid #e0e5e8",borderRadius:12,padding:18,color:["#935000","#16489c","#00627c","#086849","#9d174d","#334155"][i],display:"grid",gap:12}}><b>{words[status][lang]}</b><strong style={{fontSize:26}}>{orders.filter(o=>o.status===status).length}</strong><small>{tr("Voir les commandes","عرض الطلبات","View orders")[lang]} →</small></Link>)}</div></section>}
     {allowed.includes('orders')&&<section className="admin-panel admin-recent-panel"><div className="admin-panel-heading"><div><p className="admin-eyebrow">MIPS STORE</p><h2>{tr('Dernières commandes','أحدث الطلبات','Latest orders')[lang]}</h2></div><Link href={'/'+lang+'/admin?tab=orders'}>{tr('Voir tout','عرض الكل','View all')[lang]} →</Link></div>
       {orders.slice(0,6).length?<div className="admin-table-scroll"><table className="admin-data-table"><thead><tr><th>{tr('Référence','المرجع','Reference')[lang]}</th><th>{tr('Client','الزبون','Customer')[lang]}</th><th>{tr('Date','التاريخ','Date')[lang]}</th><th>{tr('Statut','الحالة','Status')[lang]}</th><th>{tr('Total','المجموع','Total')[lang]}</th></tr></thead><tbody>{orders.slice(0,6).map(o=><tr key={o.id}><td><bdi>#{o.id.slice(0,8)}</bdi></td><td>{o.customer}</td><td>{new Date(o.created_at).toLocaleDateString(lang,{timeZone:'Africa/Casablanca'})}</td><td><span className={'admin-status status-'+o.status}>{words[o.status][lang]}</span></td><td>{money(o.total,lang)}</td></tr>)}</tbody></table></div>:<p className="admin-empty-state">{words.empty[lang]}</p>}
     </section>}

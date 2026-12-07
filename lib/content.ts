@@ -29,7 +29,7 @@ export const words={
   error:tr('Vérifiez les données ou réessayez.','راجع البيانات أو حاول مرة أخرى.','Check your details or try again.'),
   colorTitle:tr('Trouvez votre couleur.','اختار اللون ديالك.','Find your colour.'),
   colorText:tr('Des tons naturels à porter toute la saison.','ألوان طبيعية كتلبسها طول الموسم.','Natural tones to wear all season.'),
-  new:tr('Nouvelle','جديد','New'), confirmed:tr('Confirmée','مؤكد','Confirmed'), shipped:tr('Expédiée','تم الشحن','Shipped'),
+  new:tr('En attente de confirmation','في انتظار التأكيد','Awaiting confirmation'), confirmed:tr('Confirmée','مؤكد','Confirmed'), shipped:tr('Expédiée','تم الشحن','Shipped'),
   delivered:tr('Livrée','تم التوصيل','Delivered'), cancelled:tr('Annulée','ملغى','Cancelled'), returned:tr('Retournée','مرتجع','Returned')
 }
 export type Variant={sku:string;product:string;color:Translation;size:number;price:number;old_price:number|null;stock:number;active:boolean}

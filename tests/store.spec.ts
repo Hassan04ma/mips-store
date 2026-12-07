@@ -12,7 +12,7 @@ test('home, carousel, original catalog and locale routes',async({page},info)=>{
   await expect(page.getByRole('heading',{level:1})).toHaveText('Signature · Olive')
   await expect(page.getByRole('button',{name:'Ajouter au panier'})).toBeDisabled()
   await page.getByRole('button',{name:'Signature · Olive 2'}).click()
-  await expect(page.locator('.gallery .zoom-photo img')).toHaveAttribute('src','/assets/olive-cote.jpg')
+  await expect(page.locator('.gallery .zoom-photo img')).toHaveAttribute('src','/assets/real/olive-front.webp')
   await page.screenshot({path:'screenshots/product-'+info.project.name+'.png',fullPage:true})
   await page.getByRole('link',{name:'ع',exact:true}).click()
   await expect(page.locator('html')).toHaveAttribute('dir','rtl')

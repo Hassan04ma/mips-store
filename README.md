@@ -31,3 +31,5 @@ The database suite applies every tracked migration in a fresh PostgreSQL engine 
 - [Production launch runbook](docs/cloudflare-launch.md)
 - [Administration guide](docs/admin.md)
 - [Vercel preview](docs/deployment.md)
+
+<!-- Trigger Cloudflare staging deployment -->

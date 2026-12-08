@@ -11,6 +11,7 @@ Use a disposable Supabase installation on the local CLI API port 54321, with all
 ```sh
 npm run build
 MIPS_TEST_DB=1 npm test -- --workers=1
+STORE_FRONTEND=legacy MIPS_TEST_DB=1 npm test -- --workers=1
 ```
 
 On a machine with system Chromium, set `CHROMIUM_PATH` to its binary. The connected tests exercise the five colors and sizes, mobile checkout for an unlisted locality, quantity and totals, order snapshots, confirmation access, real database persistence, concurrent last-unit orders, idempotent retries, staff permissions, filtered CSV data, reporting windows and fulfillment updates.

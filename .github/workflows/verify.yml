@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [preview-nextjs, feature/cloudflare-launch-readiness]
   push:
-    branches: [feature/cloudflare-launch-readiness, feature/mips-production-launch]
+    branches: [feature/cloudflare-launch-readiness, feature/mips-production-launch, feature/aistudio-store-integration]
 permissions:
   contents: read
 jobs:
@@ -23,6 +23,8 @@ jobs:
       - run: npm run build
       - run: npm run check
       - run: npm run test:db
+      - run: node --test tests/origin.test.mjs
       - run: npx playwright install --with-deps chromium
       - run: npm test
+      - run: STORE_FRONTEND=legacy npm test
       - run: npm run build:cloudflare

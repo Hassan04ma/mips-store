@@ -1,0 +1,76 @@
+import 'server-only'
+import {service,session,storefront} from '@/lib/db'
+import {studioColor,colorSlugs} from './catalog'
+import type {CategoryItem,Locale,CustomerPublicProfile,ContactInfo,DeliverySettings,HeroSlide,ProductConfig,ReviewItem,SeoSettings,StoreDesignConfig,VideoSettings} from './shared/commerce'
+import designData from './design.json'
+
+export async function loadStudioStorefront(locale:Locale){
+  const data=await storefront()
+  const db=service()
+  const published=db?await db.from('product_reviews').select('id,product,rating,body,created_at').eq('approved',true).order('created_at',{ascending:false}).limit(30):null
+  const design=designData.design as StoreDesignConfig
+  const delivery=designData.delivery as DeliverySettings
+  const estimate=data.shipping.find(option=>option.code==='morocco')?.estimate
+  const product=designData.product as ProductConfig
+  const available=data.variants.filter(variant=>studioColor(variant.product))
+  const lead=[...available].sort((a,b)=>a.price-b.price)[0]
+  const productConfig:ProductConfig={
+    ...product,
+    priceMad:lead?.price??0,
+    compareAtMad:lead?.old_price??0,
+    maxOrderQty:10,
+    sizes:[...new Set(available.map(row=>row.size))].sort((a,b)=>a-b).map(String),
+    colors:product.colors.map(color=>{
+      const row=data.products.find(item=>item.slug===colorSlugs[color.key])
+      const variants=available.filter(variant=>variant.product===row?.slug)
+      return {
+        ...color,
+        enabled:Boolean(row&&variants.length),
+        name:variants[0]?.color??color.name,
+        images:[...color.images,...(row?.media??[]).filter(url=>!color.images.some(image=>image.url===url)&&!url.match(/\.(mp4|webm)(\?|$)/i)).map(url=>({url,label:color.name}))],
+        stockBySize:Object.fromEntries(variants.map(variant=>[variant.size,data.configured?variant.stock:0])),
+        variants:Object.fromEntries(variants.map(variant=>[variant.size,{sku:variant.sku,price:variant.price,compareAt:variant.old_price??0}])),
+      }
+    }),
+  }
+  const reviews:ReviewItem[]=(published?.data??[]).flatMap(row=>{
+    const colorKey=studioColor(row.product)
+    return colorKey?[{id:row.id,colorKey,authorName:'',rating:row.rating,comment:row.body,approved:true,createdAt:row.created_at}]:[]
+  })
+  return {
+    product:productConfig,
+    design,
+    slides:designData.slides as HeroSlide[],
+    video:designData.video as VideoSettings,
+    delivery:{
+      defaultFeeMad:0,
+      freeThresholdMad:0,
+      cities:delivery.cities.map(city=>({...city,feeMad:0,freeDelivery:true,estimatedDays:estimate?.[locale]??''})),
+    },
+    contact:{...(designData.contact as ContactInfo),...data.contact},
+    seo:designData.seo as SeoSettings,
+    reviews,
+    configured:data.configured,
+    categories:designData.categories as CategoryItem[],
+
+  }
+}
+export type StudioStorefront=Awaited<ReturnType<typeof loadStudioStorefront>>
+
+export async function loadStudioCustomer():Promise<CustomerPublicProfile|null>{
+  const client=await session()
+  if(!client)return null
+  const {data:{user}}=await client.auth.getUser()
+  if(!user)return null
+  const [profile,addresses,wishlist]=await Promise.all([
+    client.from('customer_profiles').select('name,phone').eq('user_id',user.id).maybeSingle(),
+    client.from('customer_addresses').select('id,city,address').eq('user_id',user.id).limit(50),
+    client.from('customer_wishlist').select('product').eq('user_id',user.id).limit(100),
+  ])
+  return {
+    id:user.id,email:user.email??'',createdAt:user.created_at,
+    fullName:profile.data?.name??'',phone:profile.data?.phone??'',
+    addresses:(addresses.data??[]).map(address=>({id:address.id,label:address.city,cityId:address.city,address:address.address,phone:profile.data?.phone??''})),
+    wishlist:(wishlist.data??[]).flatMap(row=>{const color=studioColor(row.product);return color?[color]:[]}),
+  }
+}

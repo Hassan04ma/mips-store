@@ -4,11 +4,11 @@ import {useRouter} from 'next/navigation'
 import Link from 'next/link'
 import {labels} from '@/lib/experience'
 import {checkoutCopy,moroccanCities} from '@/lib/checkout'
+import {loadCart,storeCart as store,type Line} from '@/lib/browser-cart'
+import {commerce,orderId} from '@/lib/commerce-client'
 import {orderLabel} from '@/lib/orders'
 import {isVideo,money,words,type Lang,type Slide,type Translation,type Variant} from '@/lib/content'
 
-type Line={sku:string;qty:number}
-const cartKey='mips-next-cart'
 const emptyLines:Line[]=[]
 function subscribeCart(refresh:()=>void){
   window.addEventListener('mips-cart',refresh)
@@ -16,19 +16,9 @@ function subscribeCart(refresh:()=>void){
   return ()=>{window.removeEventListener('mips-cart',refresh);window.removeEventListener('storage',refresh)}
 }
 function storedLines(direct:boolean){
-  try{return direct?sessionStorage.getItem('mips-direct'):localStorage.getItem(cartKey)??localStorage.getItem('mips-basket-v2')}
+  try{return direct?sessionStorage.getItem('mips-direct'):localStorage.getItem('mips-next-cart')??localStorage.getItem('mips-basket-v2')}
   catch{return null}
 }
-function loadCart():Line[]{
-  try{
-    const value=JSON.parse(localStorage.getItem(cartKey)??'null')
-    if(Array.isArray(value))return value.filter(v=>typeof v?.sku==='string'&&Number.isInteger(v.qty)&&v.qty>0&&v.qty<=10)
-    const previous=JSON.parse(localStorage.getItem('mips-basket-v2')??'[]')
-    if(!Array.isArray(previous))return []
-    return previous.filter(v=>v&&['beige','olive','marron','gris','noir'].includes(v.id)&&[40,41,42,43,44].includes(v.size)&&Number.isInteger(v.qty)&&v.qty>0&&v.qty<=10).map(v=>({sku:'MIPS-'+v.id.toUpperCase()+'-'+v.size,qty:v.qty}))
-  }catch{return []}
-}
-function store(lines:Line[]){localStorage.setItem(cartKey,JSON.stringify(lines));window.dispatchEvent(new Event('mips-cart'))}
 export function CartLink({lang}:{lang:Lang}){
   const [count,set]=useState(0)
   useEffect(()=>{const update=()=>set(loadCart().reduce((sum,l)=>sum+l.qty,0));update();window.addEventListener('mips-cart',update);return()=>window.removeEventListener('mips-cart',update)},[])
@@ -106,23 +96,6 @@ export function AddProduct({lang,variants,configured,savedAddresses,estimate}:{l
     {added&&<Link href={'/'+lang+'/cart'}>{words.cart[lang]}</Link>}
     {configured&&variant&&max>0?<CheckoutForm lang={lang} items={[{sku,qty}]} total={variant.price*qty} savedAddresses={savedAddresses} estimate={estimate}/>:<p>{words.unavailableCheckout[lang]}</p>}
   </div>
-}
-
-async function commerce(body:unknown){
-  const response=await fetch('/api/commerce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-  const result=await response.json()
-  if(!response.ok)throw new Error(result.error)
-  return result
-}
-
-async function orderId(order:unknown){
-  const fingerprint=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(order)))
-  const key='mips-attempt-'+Array.from(new Uint8Array(fingerprint),byte=>byte.toString(16).padStart(2,'0')).join('')
-  const previous=sessionStorage.getItem(key)
-  if(previous)return {key,id:previous}
-  const id=crypto.randomUUID()
-  sessionStorage.setItem(key,id)
-  return {key,id}
 }
 
 function CheckoutForm({lang,items,total,savedAddresses,estimate,afterOrder}:{lang:Lang;items:Line[];total:number;savedAddresses:SavedAddress[];estimate?:Translation|null;afterOrder?:()=>void}){

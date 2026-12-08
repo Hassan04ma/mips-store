@@ -1,12 +1,16 @@
 export function sameOrigin(req:Request){
   const source=req.headers.get('origin'),host=req.headers.get('host')
-  if(!source||!host)return false
+  if(!source)return false
   try{
     const origin=new URL(source)
     if(origin.origin!==source)return false
-    if(process.env.STORE_EDGE==='cloudflare')return origin.protocol==='https:'&&origin.host===host
-    if(process.env.VERCEL)return origin.protocol==='https:'&&origin.host===host
     const configured=process.env.NEXT_PUBLIC_SITE_URL
+    // The Workers adapter may omit Host when converting a request.
+    if(process.env.STORE_EDGE==='cloudflare'){
+      return Boolean(configured)&&origin.protocol==='https:'&&new URL(configured!).origin===source
+    }
+    if(!host)return false
+    if(process.env.VERCEL)return origin.protocol==='https:'&&origin.host===host
     return (Boolean(configured)&&new URL(configured!).origin===source)||
       (origin.host===host&&origin.protocol===new URL(req.url).protocol)
   }catch{return false}

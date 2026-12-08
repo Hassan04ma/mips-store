@@ -51,7 +51,21 @@ The app runs as a Cloudflare Worker through the pinned OpenNext adapter. Supabas
 
 1. Capture the approved release SHA, known-good Worker version and verified backup. Repeat the database preflight and migration against the authorized production project.
 2. Configure the production Worker with production Supabase values, the exact approved HTTPS site URL and production secrets. Run the Cloudflare build with those public values. Deploy the approved release to the production Worker without routing the live domain to it until the staging checks pass.
-3. With explicit approval, attach or switch the approved Cloudflare custom domain, update the production Supabase Auth site URL and allowlist, and enable `STORE_INDEXING=1` in the production build and runtime. Verify checkout and account flows on the actual domain. Monitor order creation, stock changes, authorization failures and Worker errors.
+3. Complete the DNS and rollback preflight below. After staging passes, configure `mipsstore.com` as the canonical origin and `www.mipsstore.com` as an HTTPS redirect to the apex that preserves the path and query string. Update the production Supabase Auth site URL and allowlist. Verify HTTPS, storefront, checkout, staff and customer sign-in on the live domain before enabling indexing. Monitor order creation, stock changes, authorization failures and Worker errors.
 4. If application rollback is required, restore the previous Worker version and check its status compatibility before routing traffic. The migration adds fulfillment statuses that older dashboards may not recognize. Keep post-launch orders and inventory records intact. Restore data from backup only with a reviewed recovery plan.
+
+## 4. Netlify cutover and rollback
+
+The public DNS and HTTPS baseline observed on December 8, 2026 was:
+
+| Host | Public DNS | HTTPS behavior |
+| --- | --- | --- |
+| `mipsstore.com` | `A 75.2.60.5`, TTL 300 seconds | Netlify returns HTTP 200 |
+| `www.mipsstore.com` | `CNAME mipsstore.netlify.app.`, TTL 300 seconds | HTTP 301 to `https://mipsstore.com/` |
+
+1. Immediately before changing either host, export the Cloudflare zone and record the exact dashboard settings for both hostnames, including proxy status, TTL, any redirect rules and Worker routes. Confirm that these settings account for the current public answers. Record the active Netlify production deploy ID and verify its deployment URL. Keep the deploy, custom domains and certificate active throughout the change.
+2. Verify staging with a successful staff sign-in, a completed COD test order, the expected inventory change and cancellation/restocking. Confirm the production database backup and preserve the current DNS and deployment records with the release ID.
+3. After routing both hosts, check TLS on each hostname and verify that the www redirect preserves the path and query. Check the store, account and staff pages at the canonical host. Roll back on TLS errors, repeated server errors, or a failure to persist orders or update stock.
+4. To restore Netlify, remove only the Worker custom domains and redirect rules introduced by the cutover. Restore the two DNS records and prior rule settings from the dashboard export. Keep unrelated DNS records intact. Allow for DNS caching, then verify the authoritative answers, apex HTTP 200 and www HTTPS redirect. Preserve all orders and stock changes recorded by the Worker for reconciliation before reopening checkout.
 
 [Cloudflare OpenNext deployment guide](https://developers.cloudflare.com/workers/framework-guides/web-apps/opennext/)

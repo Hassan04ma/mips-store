@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: "Plus Jakarta Sans", "Cairo", system-ui, -apple-system, sans-serif;
+    --font-serif: "Cormorant Garamond", "Cairo", Georgia, serif;
+    --font-condensed: "Barlow Condensed", "Cairo", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --beige-soft: #FAF8F1;
+    --beige-surface: #F3EFE2;
+    --beige-sand: #E6DFCE;
+    --beige-accent: #C9B79C;
+    --ink: #141413;
+    --ink-muted: #5C574F;
+    --theme-canvas: #FAF8F1;
+    --theme-surface: #F3EFE2;
+    --theme-ink: #141413;
+    --theme-dark: #141413;
+    --theme-border: #E6DFCE;
+    --theme-accent: #D9C7A8;
+    --theme-cta-radius: 9999px;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--theme-canvas);
+    color: var(--theme-ink);
+  }
+
+  html[dir="rtl"] body {
+    font-family: "Cairo", "Plus Jakarta Sans", system-ui, sans-serif;
+  }
+}
+
+.theme-cta-radius {
+  border-radius: var(--theme-cta-radius);
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}
+
+.font-condensed {
+  font-family: var(--font-condensed);
+  letter-spacing: -0.015em;
+}
+
+html[dir="rtl"] .font-display,
+html[dir="rtl"] .font-condensed {
+  font-family: "Cairo", "Plus Jakarta Sans", sans-serif;
+  letter-spacing: 0;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

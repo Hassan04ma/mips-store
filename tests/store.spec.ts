@@ -1,11 +1,16 @@
 import {expect,test} from '@playwright/test'
 
 test.skip(process.env.MIPS_TEST_DB==='1','Fallback checks run without a configured database')
-test('home, carousel, original catalog and locale routes',async({page},info)=>{
+test('home, carousel, original catalog and locale routes',async({page,request},info)=>{
   const errors:string[]=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto('/fr')
   await expect(page.getByRole('heading',{level:1})).toHaveText('L’allure au quotidien.')
+  const originalVideo='/assets/aistudio/WhatsApp_Video_2026-12-06_at_16.25.00_52228903.mp4'
+  await expect(page.locator('video')).toHaveAttribute('src',originalVideo)
+  const clip=await request.get(originalVideo,{headers:{range:'bytes=0-1023'}})
+  expect(clip.status()).toBe(206)
+  expect(clip.headers()['content-type']).toBe('video/mp4')
   await page.getByRole('button',{name:'Le soin du détail'}).click()
   await expect(page.getByRole('heading',{level:1})).toHaveText('Le soin du détail')
   await page.getByRole('button',{name:'L’allure au quotidien.'}).click()

@@ -109,7 +109,7 @@ export default async function Page({params,searchParams}:Props){
         <section className="wrap block"><div className="section-head"><h2>{labels.featured[lang]}</h2><Link href={base+'/shop'}>{words.discover[lang]}</Link></div><List products={products.some(p=>p.featured)?products.filter(p=>p.featured):products} variants={data.variants} lang={lang}/></section>
         <section className="wrap feature">
           <div><p className="eyebrow">MIPS STORE</p><h2>{words.finish[lang]}</h2><p>{data.home.story[lang]}</p><Link href={base+'/categories'}>{words.categories[lang]}</Link></div>
-          {data.home.video?<video controls muted playsInline preload="none" poster="/assets/olive-pierre.jpg" src={data.home.video} aria-label={words.finish[lang]}/>:<img src="/assets/olive-pierre.jpg" width="960" height="640" loading="lazy" alt={words.finish[lang]}/>}
+          {data.home.video?<video controls muted playsInline preload="none" poster={data.home.videoPoster??"/assets/olive-pierre.jpg"} src={data.home.video} aria-label={words.finish[lang]}/>:<img src="/assets/olive-pierre.jpg" width="960" height="640" loading="lazy" alt={words.finish[lang]}/>}
         </section>
         <div className="wrap home-extras"><Benefits lang={lang}/><ReviewSection lang={lang} items={reviewRows?.data??[]}/><Faq lang={lang} items={data.home.faq??defaultFaq}/></div>
         </>:<div className="wrap block">

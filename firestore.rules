@@ -1,0 +1,203 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email == 'elhassaneelmouden@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail()
+        || (isSignedIn() && request.auth.token.email_verified == true && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+    }
+
+    function isValidOrderBase(data) {
+      return data.orderNumber is string
+        && data.orderNumber.size() >= 4
+        && data.orderNumber.size() <= 40
+        && data.orderNumber.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.trackingToken is string
+        && data.trackingToken.size() >= 8
+        && data.trackingToken.size() <= 80
+        && data.trackingToken.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.clientOrderKey is string
+        && data.clientOrderKey.size() >= 4
+        && data.clientOrderKey.size() <= 80
+        && data.clientOrderKey.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.status is string
+        && isValidOrderStatus(data.status)
+        && data.paymentMethod == 'COD'
+        && data.currency == 'MAD'
+        && data.items is list
+        && data.items.size() >= 1
+        && data.items.size() <= 20
+        && data.items[0] is map
+        && data.subtotalMad is number
+        && data.subtotalMad >= 1
+        && data.subtotalMad <= 500000
+        && data.discountMad is number
+        && data.discountMad >= 0
+        && data.discountMad <= 500000
+        && data.shippingFeeMad is number
+        && data.shippingFeeMad >= 0
+        && data.shippingFeeMad <= 10000
+        && data.isFreeShipping is bool
+        && data.totalMad is number
+        && data.totalMad >= 1
+        && data.totalMad <= 500000
+        && data.customerName is string
+        && data.customerName.size() >= 2
+        && data.customerName.size() <= 120
+        && data.customerPhone is string
+        && data.customerPhone.size() >= 8
+        && data.customerPhone.size() <= 24
+        && data.cityId is string
+        && data.cityId.size() >= 1
+        && data.cityId.size() <= 64
+        && data.cityLabel is string
+        && data.cityLabel.size() >= 1
+        && data.cityLabel.size() <= 120
+        && data.address is string
+        && data.address.size() >= 5
+        && data.address.size() <= 260
+        && (!('couponCode' in data) || (data.couponCode is string && data.couponCode.size() <= 40))
+        && (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 120))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderCreate(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'trackingToken', 'clientOrderKey', 'status', 'paymentMethod',
+          'currency', 'items', 'subtotalMad', 'discountMad', 'shippingFeeMad',
+          'isFreeShipping', 'totalMad', 'customerName', 'customerPhone',
+          'cityId', 'cityLabel', 'address', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber', 'trackingToken', 'clientOrderKey', 'status', 'paymentMethod',
+          'currency', 'items', 'subtotalMad', 'discountMad', 'couponCode', 'shippingFeeMad',
+          'isFreeShipping', 'totalMad', 'customerName', 'customerPhone', 'customerEmail',
+          'cityId', 'cityLabel', 'address', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.status == 'pending'
+        && isValidOrderBase(data);
+    }
+
+    function isValidOrderUpdate(data, prev) {
+      return isValidOrderBase(data)
+        && data.orderNumber == prev.orderNumber
+        && data.trackingToken == prev.trackingToken
+        && data.clientOrderKey == prev.clientOrderKey
+        && data.createdAt == prev.createdAt;
+    }
+
+    function isValidStorefront(data) {
+      return data.keys().hasAll(['storeName', 'priceMad', 'compareAtMad', 'payload', 'updatedAt'])
+        && data.keys().hasOnly(['storeName', 'priceMad', 'compareAtMad', 'payload', 'updatedAt'])
+        && data.storeName is string
+        && data.storeName.size() >= 1
+        && data.storeName.size() <= 80
+        && data.priceMad is number
+        && data.priceMad >= 1
+        && data.priceMad <= 50000
+        && data.compareAtMad is number
+        && data.compareAtMad >= 1
+        && data.compareAtMad <= 50000
+        && data.payload is map
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 120
+        && data.role in ['owner', 'manager', 'support']
+        && data.createdAt is timestamp;
+    }
+
+    // Connection health document used on startup
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Orders collection: guest checkout creation with strict validation; PII read/list/update/delete strictly Admin-only
+    match /orders/{orderId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(orderId)
+        && isValidOrderCreate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrderUpdate(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Storefront public configuration (catalog, delivery cities, theme, policies)
+    match /storefront/{docId} {
+      allow get: if isValidId(docId) && docId == 'public';
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(docId)
+        && docId == 'public'
+        && isValidStorefront(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(docId)
+        && docId == 'public'
+        && isValidStorefront(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'priceMad', 'compareAtMad', 'payload', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Admin RBAC records
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email']);
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+  }
+}

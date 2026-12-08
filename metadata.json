@@ -1,0 +1,8 @@
+{
+  "name": "Remix MIPS STORE",
+  "description": "MIPS STORE — Moroccan handmade suede cork clogs (sabots) with Cash on Delivery across Morocco.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

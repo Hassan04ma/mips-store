@@ -1,0 +1,46 @@
+import {tr} from './content'
+
+export const checkoutCopy={
+  delivery:tr('Livraison gratuite partout au Maroc','توصيل مجاني في جميع أنحاء المغرب','Free delivery throughout Morocco'),
+  place:tr('Confirmer ma commande','تأكيد الطلب','Place order'),
+  chooseCity:tr('Choisir une ville','اختر المدينة','Choose a city'),
+  other:tr('Autre localité','مدينة أو جماعة أخرى','Other locality'),
+  phoneHint:tr('Ex. 0612345678','مثال: \u20660612345678\u2069','E.g. 0612345678'),
+  receipt:tr('Merci pour votre commande !','شكراً على طلبك!','Thank you for your order!'),
+  recorded:tr('Votre commande est enregistrée. Notre équipe vous contactera pour la confirmer.','تم تسجيل طلبك. سيتواصل معك فريقنا لتأكيده.','Your order is recorded. Our team will contact you to confirm it.'),
+  continue:tr('Continuer mes achats','مواصلة التسوق','Continue shopping'),
+  stock_unavailable:tr('Ce coloris ou cette pointure n’est plus disponible dans la quantité demandée.','اللون أو المقاس غير متوفر بالكمية المطلوبة.','The selected colour or size no longer has enough stock.'),
+  price_changed:tr('Le prix a changé. Actualisez la page pour consulter le nouveau montant.','تغيّر الثمن. حدّث الصفحة للاطلاع على المبلغ الجديد.','The price changed. Refresh to see the updated total.'),
+  rate_limited:tr('Patientez quelques minutes avant de réessayer.','يرجى الانتظار بضع دقائق قبل المحاولة مجدداً.','Wait a few minutes before trying again.'),
+}
+
+const cities: [string,string][]=[
+  ['Agadir','أكادير'],['Agdz','أكدز'],['Aïn Aouda','عين عودة'],['Aïn Beni Mathar','عين بني مطهر'],
+  ['Aïn Harrouda','عين حرودة'],['Aïn Taoujdate','عين تاوجطات'],['Aït Melloul','أيت ملول'],['Aït Ourir','أيت أورير'],
+  ['Al Hoceïma','الحسيمة'],['Amizmiz','أمزميز'],['Arfoud','أرفود'],['Asilah','أصيلة'],['Azemmour','أزمور'],
+  ['Azilal','أزيلال'],['Azrou','أزرو'],['Ben Guerir','ابن جرير'],['Beni Mellal','بني ملال'],['Ben Slimane','بن سليمان'],
+  ['Berkane','بركان'],['Berrechid','برشيد'],['Biougra','بيوكرى'],['Bouarfa','بوعرفة'],['Boujdour','بوجدور'],
+  ['Boujniba','بوجنيبة'],['Boulemane','بولمان'],['Boumalne Dadès','بومالن دادس'],['Bouskoura','بوسكورة'],
+  ['Bouznika','بوزنيقة'],['Casablanca','الدار البيضاء'],['Chefchaouen','شفشاون'],['Chichaoua','شيشاوة'],
+  ['Dakhla','الداخلة'],['Dar Bouazza','دار بوعزة'],['Demnate','دمنات'],['Driouch','الدريوش'],
+  ['El Hajeb','الحاجب'],['El Jadida','الجديدة'],['El Kelaâ des Sraghna','قلعة السراغنة'],['Errachidia','الرشيدية'],
+  ['Essaouira','الصويرة'],['Es-Semara','السمارة'],['Fès','فاس'],['Figuig','فجيج'],['Fnideq','الفنيدق'],
+  ['Fquih Ben Salah','الفقيه بن صالح'],['Guelmim','كلميم'],['Guercif','جرسيف'],['Had Soualem','حد السوالم'],
+  ['Harhoura','هرهورة'],['Ifrane','إفران'],['Imintanoute','إمنتانوت'],['Imzouren','إمزورن'],['Inezgane','إنزكان'],
+  ['Jerada','جرادة'],['Kénitra','القنيطرة'],['Khemisset','الخميسات'],['Khenifra','خنيفرة'],['Khouribga','خريبكة'],
+  ['Ksar El Kebir','القصر الكبير'],['Ksar Sghir','القصر الصغير'],['Laâyoune','العيون'],['Larache','العرائش'],
+  ['Lqliaa','القليعة'],['Marrakech','مراكش'],['Martil','مرتيل'],['M’diq','المضيق'],['Médiouna','مديونة'],
+  ['Mehdia','المهدية'],['Meknès','مكناس'],['Midar','ميضار'],['Midelt','ميدلت'],['Missour','ميسور'],
+  ['Mohammedia','المحمدية'],['Moulay Bousselham','مولاي بوسلهام'],['Moulay Yacoub','مولاي يعقوب'],
+  ['Mrirt','مريرت'],['Nador','الناظور'],['Nouaceur','النواصر'],['Ouarzazate','ورزازات'],['Ouazzane','وزان'],
+  ['Oued Zem','وادي زم'],['Oujda','وجدة'],['Oulad Teima','أولاد تايمة'],['Rabat','الرباط'],['Rissani','الريصاني'],
+  ['Safi','آسفي'],['Saïdia','السعيدية'],['Salé','سلا'],['Sefrou','صفرو'],['Settat','سطات'],['Sidi Bennour','سيدي بنور'],
+  ['Sidi Ifni','سيدي إفني'],['Sidi Kacem','سيدي قاسم'],['Sidi Slimane','سيدي سليمان'],
+  ['Sidi Yahya El Gharb','سيدي يحيى الغرب'],['Skhirat','الصخيرات'],['Souk El Arbaa','سوق الأربعاء'],
+  ['Tafraout','تافراوت'],['Tahla','تاهلة'],['Tamesna','تامسنا'],['Tan-Tan','طانطان'],['Tanger','طنجة'],
+  ['Taounate','تاونات'],['Taourirt','تاوريرت'],['Taroudant','تارودانت'],['Tata','طاطا'],['Taza','تازة'],
+  ['Témara','تمارة'],['Tétouan','تطوان'],['Tiflet','تيفلت'],['Tinghir','تنغير'],['Tissa','تيسة'],
+  ['Tit Mellil','تيط مليل'],['Tiznit','تيزنيت'],['Youssoufia','اليوسفية'],['Zagora','زاكورة'],
+  ['Zaïo','زايو'],['Zaouiat Cheikh','زاوية الشيخ'],['Zemamra','الزمامرة'],
+]
+export const moroccanCities=cities.map(([name,arabic])=>tr(name,arabic,({Tanger:'Tangier',Tétouan:'Tetouan',Marrakech:'Marrakesh',Fès:'Fez',Meknès:'Meknes'} as Record<string,string>)[name]??name))

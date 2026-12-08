@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "Cash-on-Delivery customer order submitted from MIPS STORE checkout",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trackingToken": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientOrderKey": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "shipped", "delivered", "cancelled"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["COD"]
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["MAD"]
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of ordered clog variants (1..20)"
+        },
+        "subtotalMad": {
+          "type": "number"
+        },
+        "discountMad": {
+          "type": "number"
+        },
+        "couponCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "shippingFeeMad": {
+          "type": "number"
+        },
+        "isFreeShipping": {
+          "type": "boolean"
+        },
+        "totalMad": {
+          "type": "number"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 24
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "cityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "cityLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 260
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderNumber",
+        "trackingToken",
+        "clientOrderKey",
+        "status",
+        "paymentMethod",
+        "currency",
+        "items",
+        "subtotalMad",
+        "discountMad",
+        "shippingFeeMad",
+        "isFreeShipping",
+        "totalMad",
+        "customerName",
+        "customerPhone",
+        "cityId",
+        "cityLabel",
+        "address",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StorefrontPublic": {
+      "title": "StorefrontPublic",
+      "description": "Public storefront catalog, shipping rules, coupons, slides, policies, and theme settings managed by Admin",
+      "type": "object",
+      "properties": {
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "priceMad": {
+          "type": "number"
+        },
+        "compareAtMad": {
+          "type": "number"
+        },
+        "payload": {
+          "type": "object",
+          "description": "Structured storefront configuration map"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storeName", "priceMad", "compareAtMad", "payload", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized store administrator record keyed by Firebase Auth UID",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "manager", "support"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer COD orders; strict write-only creation for guests and admin-only read/list/status updates"
+    },
+    "/storefront/{docId}": {
+      "schema": { "$ref": "#/entities/StorefrontPublic" },
+      "description": "Public storefront catalog & config document (`public`) readable by shoppers and writable only by verified admins"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified store administrator records for RBAC authorization"
+    }
+  }
+}

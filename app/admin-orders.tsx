@@ -1,0 +1,124 @@
+import Link from 'next/link'
+import {changeStatus,setDelivery} from '@/app/actions'
+import {money,tr,words,type Lang,type Translation} from '@/lib/content'
+import {orderLabel,orderStatuses,orderTransitions,type Order} from '@/lib/orders'
+import type {OrderCustomer,OrderMetrics} from '@/lib/admin-orders'
+
+const copy={
+  carrier:tr('Transporteur','شركة التوصيل','Carrier'),
+  tracking:tr('Numéro de suivi','رقم التتبع','Tracking number'),
+  note:tr('Note interne','ملاحظة داخلية','Internal note'),
+  status:tr('Statut','الحالة','Status'),
+  all:tr('Tous les statuts','كل الحالات','All statuses'),
+  search:tr('Référence, nom, téléphone, ville ou suivi','رقم الطلب أو الاسم أو الهاتف أو المدينة أو التتبع','Reference, name, phone, city or tracking'),
+  export:tr('Exporter en CSV','تصدير CSV','Export CSV'),
+  days:tr('jours','أيام','days'),
+  orders:tr('Commandes reçues','الطلبات الواردة','Orders received'),
+  revenue:tr('Chiffre d’affaires livré','إيرادات الطلبات المسلّمة','Delivered revenue'),
+  daily:tr('Évolution par date de commande','التطور حسب تاريخ الطلب','Performance by order date'),
+  recent:tr('Dernières commandes','أحدث الطلبات','Latest orders'),
+  view:tr('Voir toutes les commandes','عرض كل الطلبات','View all orders'),
+  previous:tr('Précédent','السابق','Previous'),
+  next:tr('Suivant','التالي','Next'),
+}
+
+export function Pager({url,page,more,lang}:{url:string;page:number;more:boolean;lang:Lang}){
+  if(page===1&&!more)return null
+  return <nav className="admin-pages" aria-label={tr('Pages de résultats','صفحات النتائج','Result pages')[lang]}>
+    {page>1&&<Link href={url+'&page='+(page-1)}>{copy.previous[lang]}</Link>}
+    <span>{page}</span>
+    {more&&<Link href={url+'&page='+(page+1)}>{copy.next[lang]}</Link>}
+  </nav>
+}
+
+export function Orders({lang,orders,filter,page,count}:{lang:Lang;orders:Order[];filter:{q:string;status:string};page:number;count:number}){
+  const base='/'+lang+'/admin'
+  const params=new URLSearchParams({q:filter.q,status:filter.status})
+  return <>
+    <form className="admin-panel order-filters" action={base}>
+      <input type="hidden" name="tab" value="orders"/>
+      <label>{words.search[lang]}<input type="search" name="q" defaultValue={filter.q} maxLength={100} placeholder={copy.search[lang]}/></label>
+      <label>{copy.status[lang]}<select name="status" defaultValue={filter.status}>
+        <option value="">{copy.all[lang]}</option>{orderStatuses.map(s=><option key={s} value={s}>{orderLabel(s)[lang]}</option>)}
+      </select></label>
+      <button className="admin-primary-button">{words.search[lang]}</button>
+      <a href={'/api/admin/orders/export?lang='+lang+'&'+params}>{copy.export[lang]}</a>
+    </form>
+    {!orders.length&&<p className="admin-empty-state">{words.empty[lang]}</p>}
+    <div className="admin-orders-grid">{orders.map(o=><article className="admin-order-card" key={o.id}>
+      <div className="admin-order-heading"><small><bdi>#{o.id}</bdi></small><span className={'admin-status status-'+o.status}>{orderLabel(o.status)[lang]}</span></div>
+      <h3>{o.customer}</h3><p className="admin-order-total">{money(o.total,lang)}</p>
+      <time dateTime={o.created_at}>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})}</time>
+      <a href={'tel:'+o.phone}><bdi>{o.phone}</bdi></a><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
+      <ul>{o.order_items.map(item=><li key={item.sku}>{item.sku} × {item.quantity}</li>)}</ul>
+      {orderTransitions[o.status]?.length>0&&<form className="admin-order-action" action={changeStatus.bind(null,lang,o.id)}>
+        <select aria-label={copy.status[lang]} name="status">{orderTransitions[o.status].map(s=><option key={s} value={s}>{orderLabel(s)[lang]}</option>)}</select>
+        <button className="admin-primary-button">{words.save[lang]}</button>
+      </form>}
+      <details className="admin-delivery-fields"><summary>{words.delivery[lang]}</summary>
+        <form className="stack" action={setDelivery.bind(null,lang,o.id)}>
+          <label>{copy.carrier[lang]}<input name="carrier" maxLength={100} defaultValue={o.carrier_name??''}/></label>
+          <label>{copy.tracking[lang]}<input name="tracking" maxLength={120} defaultValue={o.tracking_number??''}/></label>
+          <label>{copy.note[lang]}<textarea name="note" maxLength={500} defaultValue={o.fulfillment_note??''}/></label>
+          <button className="admin-primary-button">{words.save[lang]}</button>
+        </form>
+      </details>
+    </article>)}</div>
+    <Pager url={base+'?tab=orders&'+params} page={page} more={page*30<count} lang={lang}/>
+  </>
+}
+
+export function Customers({lang,customers,page,count}:{lang:Lang;customers:OrderCustomer[];page:number;count:number}){
+  return <>
+    {!customers.length&&<p className="admin-empty-state">{words.empty[lang]}</p>}
+    <div className="admin-customers-grid">{customers.map(c=><article className="admin-customer-card" key={c.phone}>
+      <span className="admin-customer-avatar">{c.customer.charAt(0).toUpperCase()}</span>
+      <div><h3>{c.customer}</h3><a href={'tel:'+c.phone}><bdi>{c.phone}</bdi></a><p>{c.city}</p>
+        <p>{copy.orders[lang]} · {c.orders}</p><small>{copy.revenue[lang]} · {money(c.delivered_revenue,lang)}</small>
+        <p><Link href={'/'+lang+'/admin?tab=orders&q='+encodeURIComponent(c.phone)}>{copy.view[lang]}</Link></p>
+      </div>
+    </article>)}</div>
+    <Pager url={'/'+lang+'/admin?tab=customers'} page={page} more={page*30<count} lang={lang}/>
+  </>
+}
+
+export function SalesOverview({lang,metrics,orders,days}:{lang:Lang;metrics:OrderMetrics;orders:Order[];days:number}){
+  const base='/'+lang+'/admin'
+  const sum=(key:'orders'|'revenue')=>metrics.daily.reduce((total,day)=>total+day[key],0)
+  return <>
+    <section aria-label={copy.status[lang]} className="admin-stats-grid">
+      {orderStatuses.map(s=><Link className="admin-stat-card" key={s} href={base+'?tab=orders&status='+s}>
+        <span>{orderLabel(s)[lang]}</span><strong>{metrics.statuses[s]??0}</strong>
+      </Link>)}
+    </section>
+    <section className="admin-panel admin-analytics">
+      <div className="admin-panel-heading"><h2>{copy.daily[lang]}</h2>
+        <nav aria-label={copy.days[lang]} className="admin-pages">{[7,30,90].map(n=><Link key={n} href={base+'?days='+n} aria-current={n===days?'page':undefined}>{n} {copy.days[lang]}</Link>)}</nav>
+      </div>
+      <div className="admin-chart-grid">
+        <Chart lang={lang} daily={metrics.daily} metric="orders" title={copy.orders} total={String(sum('orders'))}/>
+        <Chart lang={lang} daily={metrics.daily} metric="revenue" title={copy.revenue} total={money(sum('revenue'),lang)}/>
+      </div>
+    </section>
+    <section className="admin-panel admin-recent-panel">
+      <div className="admin-panel-heading"><h2>{copy.recent[lang]}</h2><Link href={base+'?tab=orders'}>{copy.view[lang]}</Link></div>
+      {!orders.length?<p className="admin-empty-state">{words.empty[lang]}</p>:<div className="admin-table-scroll"><table className="admin-data-table">
+        <thead><tr><th>{words.ref[lang]}</th><th>{words.name[lang]}</th><th>{copy.status[lang]}</th><th>{words.total[lang]}</th></tr></thead>
+        <tbody>{orders.map(o=><tr key={o.id}><td><Link href={base+'?tab=orders&q='+o.id}><bdi>#{o.id.slice(0,8)}</bdi></Link></td>
+          <td>{o.customer}</td><td><span className={'admin-status status-'+o.status}>{orderLabel(o.status)[lang]}</span></td><td>{money(o.total,lang)}</td></tr>)}</tbody>
+      </table></div>}
+    </section>
+  </>
+}
+
+function Chart({lang,daily,metric,title,total}:{lang:Lang;daily:OrderMetrics['daily'];metric:'orders'|'revenue';title:Translation;total:string}){
+  const peak=Math.max(1,...daily.map(d=>d[metric]))
+  const date=(day:string)=>new Intl.DateTimeFormat(lang,{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(day))
+  const value=(n:number)=>metric==='revenue'?money(n,lang):String(n)
+  return <article>
+    <h3>{title[lang]} <strong>{total}</strong></h3>
+    <div className="admin-chart" aria-hidden="true">{daily.map(d=><span key={d.day} title={date(d.day)+' · '+value(d[metric])} style={{height:Math.max(2,d[metric]/peak*100)+'%'}}/>)}</div>
+    <div className="admin-chart-dates"><span>{daily[0]&&date(daily[0].day)}</span><span>{daily.at(-1)&&date(daily.at(-1)!.day)}</span></div>
+    <details><summary>{tr('Données quotidiennes','البيانات اليومية','Daily data')[lang]}</summary><dl>{daily.map(d=><div key={d.day}><dt>{date(d.day)}</dt><dd>{value(d[metric])}</dd></div>)}</dl></details>
+  </article>
+}

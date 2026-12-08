@@ -1,17 +1,24 @@
 import {expect,test} from '@playwright/test'
-test('home, carousel, original catalog and locale routes',async({page},info)=>{
+
+test.skip(process.env.MIPS_TEST_DB==='1','Fallback checks run without a configured database')
+test('home, carousel, original catalog and locale routes',async({page,request},info)=>{
   const errors:string[]=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto('/fr')
   await expect(page.getByRole('heading',{level:1})).toHaveText('L’allure au quotidien.')
+  const originalVideo='/assets/aistudio/WhatsApp_Video_2026-12-06_at_16.25.00_52228903.mp4'
+  await expect(page.locator('video')).toHaveAttribute('src',originalVideo)
+  const clip=await request.get(originalVideo,{headers:{range:'bytes=0-1023'}})
+  expect(clip.status()).toBe(206)
+  expect(clip.headers()['content-type']).toBe('video/mp4')
   await page.getByRole('button',{name:'Le soin du détail'}).click()
   await expect(page.getByRole('heading',{level:1})).toHaveText('Le soin du détail')
   await page.getByRole('button',{name:'L’allure au quotidien.'}).click()
   await page.screenshot({path:'screenshots/home-'+info.project.name+'.png',fullPage:true})
-  await page.getByRole('link',{name:'Signature · Olive',exact:false}).click()
-  await expect(page.getByRole('heading',{level:1})).toHaveText('Signature · Olive')
+  await page.getByRole('link',{name:'Signature · Vert olive',exact:false}).click()
+  await expect(page.getByRole('heading',{level:1})).toHaveText('Signature · Vert olive')
   await expect(page.getByRole('button',{name:'Ajouter au panier'})).toBeDisabled()
-  await page.getByRole('button',{name:'Signature · Olive 2'}).click()
+  await page.getByRole('button',{name:'Signature · Vert olive 2'}).click()
   await expect(page.locator('.gallery .zoom-photo img')).toHaveAttribute('src','/assets/olive-cote.jpg')
   await page.screenshot({path:'screenshots/product-'+info.project.name+'.png',fullPage:true})
   await page.getByRole('link',{name:'ع',exact:true}).click()
@@ -19,6 +26,7 @@ test('home, carousel, original catalog and locale routes',async({page},info)=>{
   await expect(page.getByRole('heading',{level:1})).toContainText('زيتوني')
   await page.getByRole('link',{name:'EN',exact:true}).click()
   await expect(page.locator('html')).toHaveAttribute('lang','en')
+  await expect(page.locator('.floating-whatsapp')).toHaveAttribute('href','https://wa.me/212624529737')
   expect(errors).toEqual([])
 })
 test('search, distinct routes, preview checkout and admin fail closed',async({page,request})=>{
@@ -34,6 +42,8 @@ test('search, distinct routes, preview checkout and admin fail closed',async({pa
   await expect(page.getByRole('heading',{level:1})).toHaveText('Panier')
   await page.goto('/fr/checkout')
   await expect(page.getByText('Commande momentanément indisponible.')).toBeVisible()
+  await page.goto('/fr/thank-you')
+  await expect(page).toHaveURL(/\/fr\/shop$/)
   await page.goto('/fr/admin')
   await expect(page.getByRole('heading',{level:1})).toHaveText('Administration')
   const res=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',id:'8265b8ec-006f-4da6-9a5e-126935fe2376'}})
@@ -73,7 +83,7 @@ test('premium homepage, automatic carousel, responsive grid and FAQ',async({page
   expect(await columns()).toBe(2)
   const shipping=page.locator('summary').filter({hasText:'How does delivery work?'})
   await shipping.click()
-  await expect(page.getByText('Choose your city at checkout',{exact:false})).toBeVisible()
+  await expect(page.getByRole('region',{name:'Frequently asked questions'}).getByText('Free delivery throughout Morocco')).toBeVisible()
   const legal=page.locator('.footer-mobile').filter({hasText:'Legal'})
   await expect(legal.getByText('Privacy Policy',{exact:true})).toBeHidden()
   await legal.locator('summary').click()

@@ -1,3 +1,4 @@
+import {orderLabel} from '@/lib/orders'
 import {refinements} from '@/lib/refinement'
 import Link from 'next/link'
 import {cookies} from 'next/headers'
@@ -51,7 +52,7 @@ export async function Account({lang,query,products}:{lang:Lang;query:Record<stri
       <section className="panel stack"><h2>{labels.orders[lang]}</h2>
         {orders.data?.length?orders.data.map(o=><div className="basket-row" key={o.id}>
           <time>{new Date(o.created_at).toLocaleDateString(lang)}</time><bdi>{o.id}</bdi>
-          <strong>{money(o.total,lang)}</strong><span>{words[o.status as keyof typeof words]?.[lang]}</span>{o.status==='new'&&<form action={change}><input type="hidden" name="id" value={o.id}/><button name="action" value="cancel-order">{tr('Annuler','إلغاء الطلب','Cancel order')[lang]}</button></form>}</div>):<p>{words.empty[lang]}</p>}
+          <strong>{money(o.total,lang)}</strong><span>{orderLabel(o.status)[lang]}</span>{o.status==='new'&&<form action={change}><input type="hidden" name="id" value={o.id}/><button name="action" value="cancel-order">{tr('Annuler','إلغاء الطلب','Cancel order')[lang]}</button></form>}</div>):<p>{words.empty[lang]}</p>}
         <Link href={'/'+lang+'/tracking'}>{words.track[lang]}</Link>
       </section>
       <section className="panel stack"><h2>{labels.wishlist[lang]}</h2>

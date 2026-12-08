@@ -57,7 +57,7 @@ test('Postgres checkout, RLS, idempotency, last-unit protection and inventory re
     ])
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
     await db.exec('set role authenticated')
-    for(const status of ['confirmed','shipped','delivered']){
+    for(const status of ['no_answer','confirmed','preparing','collected','shipped','out_for_delivery','delivered']){
       assert.equal((await db.query('select public.change_order_status($1,$2) result',[delivered,status])).rows[0].result,true)
     }
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[outsider])
@@ -72,5 +72,46 @@ test('Postgres checkout, RLS, idempotency, last-unit protection and inventory re
     assert.equal((await db.query('update public.product_reviews set approved=true where id=$1 returning approved',[review.id])).rows[0].approved,true)
     await db.exec('reset role')
     assert.equal((await db.query("select public from storage.buckets where id='mips-review-photos'")).rows[0].public,false)
+    const launchId=randomUUID(),freshSku='MIPS-NOIR-40'
+    const place=(key,qty,expected,hash='launch-qa')=>db.query('select public.checkout_mips($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) result',[
+      key,hash,'MIPS QA launch','0700000000','أيت بوعياش','QA address in Morocco','QA only',JSON.stringify([{sku:freshSku,qty}]),expected,null
+    ])
+    await db.query('update public.variants set stock=2 where sku=$1',[freshSku])
+    await assert.rejects(place(launchId,2,460),/price_changed/)
+    await assert.rejects(place(launchId,0,220),/invalid/)
+    await db.exec('set role service_role')
+    assert.deepEqual((await place(launchId,2,440)).rows[0].result,{id:launchId,total:440,shipping:0})
+    assert.equal((await place(launchId,2,440)).rows[0].result.id,launchId)
+    await assert.rejects(place(launchId,2,440,'changed'),/idempotency_conflict/)
+    await assert.rejects(place(randomUUID(),1,220),/stock_unavailable/)
+    assert.equal((await db.query('select stock from public.variants where sku=$1',[freshSku])).rows[0].stock,0)
+    const item=(await db.query('select quantity,product_snapshot from public.order_items where order_id=$1',[launchId])).rows[0]
+    assert.equal(item.quantity,2)
+    assert.equal(item.product_snapshot.size,40)
+    assert.equal(item.product_snapshot.image,'/assets/noir-main.jpg')
+    await db.exec('reset role')
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[outsider])
+    await db.exec('set role authenticated')
+    assert.equal((await db.query("select * from public.mips_order_search('MIPS QA','new')")).rows.length,0)
+    assert.equal((await db.query('select public.mips_order_metrics(7) result')).rows[0].result,null)
+    await assert.rejects(db.query("select public.set_order_delivery($1,'QA','123','')",[launchId]),/forbidden/)
+    await assert.rejects(place(randomUUID(),1,220),/permission denied/)
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+    assert.equal((await db.query("select * from public.mips_order_search('أيت','new')")).rows[0].id,launchId)
+    assert.equal((await db.query("select * from public.mips_customers() where phone='0700000000'")).rows[0].orders,1)
+    for(const days of [7,30,90]){
+      const metrics=(await db.query('select public.mips_order_metrics($1) result',[days])).rows[0].result
+      assert.equal(metrics.daily.length,days)
+      assert.equal(metrics.statuses.new,1)
+      assert.equal(metrics.daily.at(-1).revenue,240)
+    }
+    assert.equal((await db.query("select public.change_order_status($1,'delivered') result",[launchId])).rows[0].result,false)
+    assert.equal((await db.query("select public.set_order_delivery($1,'QA carrier','QA123','Test') result",[launchId])).rows[0].result,true)
+    for(const status of ['cancelled','cancelled']){
+      assert.equal((await db.query('select public.change_order_status($1,$2) result',[launchId,status])).rows[0].result,true)
+    }
+    await db.exec('reset role')
+    assert.equal((await db.query('select stock from public.variants where sku=$1',[freshSku])).rows[0].stock,2)
+
   }finally{await db.close()}
 })

@@ -5,6 +5,8 @@ import {isLang,locales,words,money,isVideo,type Lang,type Product,type Variant} 
 import {storefront,service,session} from '@/lib/db'
 import {AddProduct,Basket,CartLink,Gallery,Hero,Tracking} from '@/app/components'
 import {Admin} from '@/app/admin'
+import {Receipt} from '@/app/receipt'
+import {checkoutCopy} from '@/lib/checkout'
 import {Benefits,Faq,Footer,ReviewSection} from '@/app/store-sections'
 import {defaultFaq,refinements} from '@/lib/refinement'
 import {Account} from '@/app/account'
@@ -19,6 +21,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
   if(!isLang(lang))return {}
   const path=route.length?'/'+route.join('/'):''
   const key=sectionKeys[route[0] as keyof typeof sectionKeys]??'home'
+  if(['admin','thank-you','account','checkout','cart'].includes(route[0]))return {title:route[0]==='thank-you'?checkoutCopy.receipt[lang]:words[key][lang],robots:{index:false,follow:false}}
   const data=await storefront()
   const title=route[0]==='product'?data.products.find(p=>p.slug===route[1])?.title[lang]??words.shop[lang]:
     route[0]==='pages'?pages.find(p=>p.slug===route[1])?.title[lang]??labels.policies[lang]:
@@ -51,16 +54,17 @@ export default async function Page({params,searchParams}:Props){
   const {lang,route=[]}=await params
   if(!isLang(lang))notFound()
   const [section,slug]=route
-  if(route.length>2||section&&!['shop','categories','offers','cart','checkout','tracking','admin','product','account','wishlist','pages'].includes(section))notFound()
+  if(route.length>2||section&&!['shop','categories','offers','cart','checkout','tracking','admin','product','account','wishlist','pages','thank-you'].includes(section))notFound()
   if(slug&&!['categories','product','pages'].includes(section))notFound()
   const query=await searchParams
-  if(section==='admin')return <Admin lang={lang} tab={query.tab} error={query.error} saved={query.saved}/>
+  if(section==='admin')return <Admin lang={lang} query={query}/>
   const data=await storefront(),base='/'+lang
   const product=section==='product'?data.products.find(p=>p.slug===slug):undefined
   const category=section==='categories'&&slug?data.categories.find(c=>c.slug===slug):undefined
   if(section==='product'&&!product||section==='categories'&&slug&&!category)notFound()
   const draft=section==='pages'?pages.find(p=>p.slug===slug):undefined
   if(section==='pages'&&!draft)notFound()
+  const estimate=data.shipping.find(option=>option.code==='morocco')?.estimate
   const db=service()
   const [editable,reviewRows,logged]=await Promise.all([
     draft&&db?db.from('store_pages').select('*').eq('slug',draft.slug).maybeSingle():null,
@@ -69,9 +73,10 @@ export default async function Page({params,searchParams}:Props){
   ])
   const identity=logged?await logged.auth.getUser():null
   const wish=product&&identity?.data.user?await logged!.from('customer_wishlist').select('product').eq('product',product.slug).eq('user_id',identity.data.user.id).maybeSingle():null
-  const savedAddresses=section==='checkout'&&identity?.data.user?await logged!.from('customer_addresses').select('id,city,address').eq('user_id',identity.data.user.id).limit(50):null
-  const storedPage=(editable?.data as StorePage|null)??draft
-  const title=storedPage?.title[lang]??extras[section as keyof typeof extras]?.[lang]??product?.title[lang]??category?.title[lang]??words[sectionKeys[section as keyof typeof sectionKeys]??'home'][lang]
+  const savedAddresses=(product||section==='checkout')&&identity?.data.user?await logged!.from('customer_addresses').select('id,city,address').eq('user_id',identity.data.user.id).limit(50):null
+  const customPage=editable?.data as StorePage|null
+  const storedPage=customPage?.approved?customPage:draft
+  const title=section==='thank-you'?checkoutCopy.receipt[lang]:storedPage?.title[lang]??extras[section as keyof typeof extras]?.[lang]??product?.title[lang]??category?.title[lang]??words[sectionKeys[section as keyof typeof sectionKeys]??'home'][lang]
   const nav=(['shop','categories','offers'] as const).map(k=><Link key={k} href={base+'/'+k}>{words[k][lang]}</Link>)
   const products=category?data.products.filter(p=>p.category===category.slug):section==='offers'?data.products.filter(p=>data.variants.some(v=>v.product===p.slug&&v.old_price)):data.products
   const term=(typeof query.q==='string'?query.q:'').trim().slice(0,100).toLocaleLowerCase(lang)
@@ -104,19 +109,18 @@ export default async function Page({params,searchParams}:Props){
         <section className="wrap block"><div className="section-head"><h2>{labels.featured[lang]}</h2><Link href={base+'/shop'}>{words.discover[lang]}</Link></div><List products={products.some(p=>p.featured)?products.filter(p=>p.featured):products} variants={data.variants} lang={lang}/></section>
         <section className="wrap feature">
           <div><p className="eyebrow">MIPS STORE</p><h2>{words.finish[lang]}</h2><p>{data.home.story[lang]}</p><Link href={base+'/categories'}>{words.categories[lang]}</Link></div>
-          {data.home.video?<video controls muted playsInline preload="none" poster="/assets/olive-pierre.jpg" src={data.home.video} aria-label={words.finish[lang]}/>:<img src="/assets/olive-pierre.jpg" width="960" height="640" loading="lazy" alt={words.finish[lang]}/>}
+          {data.home.video?<video controls muted playsInline preload="none" poster={data.home.videoPoster??"/assets/olive-pierre.jpg"} src={data.home.video} aria-label={words.finish[lang]}/>:<img src="/assets/olive-pierre.jpg" width="960" height="640" loading="lazy" alt={words.finish[lang]}/>}
         </section>
         <div className="wrap home-extras"><Benefits lang={lang}/><ReviewSection lang={lang} items={reviewRows?.data??[]}/><Faq lang={lang} items={data.home.faq??defaultFaq}/></div>
         </>:<div className="wrap block">
         <p className="breadcrumbs"><Link href={base}>{words.home[lang]}</Link> / {title}</p>
-        {product?<section className="product-view"><Gallery media={product.media} title={title} lang={lang}/><div className="stack">
+        {product?<section className="product-view"><Gallery key={product.slug} media={product.media} title={title} lang={lang}/><div className="stack">
           <h1>{title}</h1><p>{product.description[lang]}</p>
-          <div className="swatches">{data.products.filter(p=>p.category===product.category).map(p=><Link key={p.slug} href={base+'/product/'+p.slug} aria-current={p.slug===product.slug?'page':undefined}><span className="swatch-dot" data-color={p.slug}/>{p.title[lang].split(' · ').at(-1)}</Link>)}</div>
+          <div className="swatches">{data.products.filter(p=>p.category===product.category).map(p=><Link key={p.slug} href={base+'/product/'+p.slug} aria-current={p.slug===product.slug?'page':undefined}><span className="swatch-dot" data-color={p.slug}/>{(data.variants.find(v=>v.product===p.slug)?.color[lang]??p.title[lang])}</Link>)}</div>
           <div className="product-links"><Link href={base+'/pages/size-guide'}>{pages.find(p=>p.slug==='size-guide')!.title[lang]}</Link><WishButton lang={lang} product={product.slug} saved={wish?Boolean(wish.data):undefined}/></div>
-          <AddProduct variants={variants} lang={lang}/>
-<p>{words.cod[lang]}</p><a href={'https://wa.me/'+data.contact.whatsapp+'?text='+encodeURIComponent(title)}>WhatsApp</a>
+          <AddProduct key={product.slug} variants={variants} lang={lang} configured={data.configured} savedAddresses={savedAddresses?.data??[]} estimate={estimate}/>
         </div></section>:<>
-          <h1>{title}</h1>
+          {section==='thank-you'?<Receipt lang={lang} contact={data.contact}/>:<h1>{title}</h1>}
           {section==='shop'&&<form className="search filters" action={base+'/shop'}><label>{words.search[lang]}<input type="search" name="q" defaultValue={term}/></label><label>{words.categories[lang]}<select name="category" defaultValue={query.category??''}><option value="">{words.categories[lang]}</option>{data.categories.map(c=><option key={c.slug} value={c.slug}>{c.title[lang]}</option>)}</select></label>
           <label>{words.size[lang]}<select name="size" defaultValue={query.size??''}><option value="">{words.size[lang]}</option>{[...new Set(data.variants.map(v=>v.size))].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}</option>)}</select></label>
           <label>{labels.sort[lang]}<select name="sort" defaultValue={query.sort??''}><option value="">{labels.recommended[lang]}</option><option value="asc">{labels.ascending[lang]}</option><option value="desc">{labels.descending[lang]}</option></select></label>
@@ -127,11 +131,11 @@ export default async function Page({params,searchParams}:Props){
           {storedPage&&<article className="legal stack">
             {!storedPage.approved&&<p className="draft">{labels.draft[lang]}</p>}
             {storedPage.slug==='faq'?<Faq lang={lang} items={data.home.faq??defaultFaq} heading={false}/>:<p>{storedPage.body[lang]}</p>}
-            {storedPage.slug==='shipping'&&data.shipping.filter(z=>!z.code.startsWith('preview-')).map(z=><p key={z.code}>{z.city[lang]} · {money(z.fee,lang)} {z.estimate?.[lang]&&' · '+z.estimate[lang]} {z.free_from!==null&&' · '+labels.freeFrom[lang]+' '+money(z.free_from,lang)}</p>)}
+            {storedPage.slug==='shipping'&&estimate?.[lang]&&<p>{labels.estimate[lang]} · {estimate[lang]}</p>}
             {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp}>WhatsApp</a></>}
           </article>}
           {section==='categories'&&!slug?<div className="category-links">{data.categories.map(c=><Link className="button secondary" key={c.slug} href={base+'/categories/'+c.slug}>{c.title[lang]}</Link>)}</div>:['shop','categories','offers'].includes(section)&&<List products={filtered} variants={data.variants} lang={lang}/>}
-          {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} shipping={data.shipping} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} contact={data.contact} savedAddresses={savedAddresses?.data??[]}/>}
+          {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} configured={data.configured} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} savedAddresses={savedAddresses?.data??[]} estimate={estimate}/>}
           {section==='tracking'&&<Tracking lang={lang}/>}
         </>}
         {product&&<ReviewSection lang={lang} items={reviewRows?.data??[]} product={product.slug}/>}

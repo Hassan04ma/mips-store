@@ -33,3 +33,5 @@ The database suite applies every tracked migration in a fresh PostgreSQL engine 
 - [Vercel preview](docs/deployment.md)
 
 <!-- Trigger Cloudflare staging deployment -->
+
+<!-- Trigger AI Studio storefront staging deployment -->

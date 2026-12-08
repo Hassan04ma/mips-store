@@ -15,7 +15,6 @@
   "env": {
     "staging": {
       "name": "mips-store-staging",
-      "keep_vars": true,
       "vars": {"STORE_EDGE": "cloudflare", "STORE_INDEXING": "0"}
     }
   }

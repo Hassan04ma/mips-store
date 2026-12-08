@@ -60,6 +60,8 @@ export interface HeroSlide {
   subtitle: LocalizedText;
   ctaLabel: LocalizedText;
   targetColor?: ColorKey;
+  mobileImage?: string;
+  mobilePosition?: string;
 }
 
 export interface VideoSettings {

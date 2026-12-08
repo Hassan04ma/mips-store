@@ -26,7 +26,7 @@ test('home, carousel, original catalog and locale routes',async({page,request},i
   await expect(page.getByRole('heading',{level:1})).toContainText('زيتوني')
   await page.getByRole('link',{name:'EN',exact:true}).click()
   await expect(page.locator('html')).toHaveAttribute('lang','en')
-  await expect(page.locator('.floating-whatsapp')).toHaveAttribute('href','https://wa.me/212624529737')
+  await expect(page.locator('.floating-whatsapp')).toHaveAttribute('href','https://wa.me/212663368805')
   expect(errors).toEqual([])
 })
 test('search, distinct routes, preview checkout and admin fail closed',async({page,request})=>{
@@ -37,7 +37,7 @@ test('search, distinct routes, preview checkout and admin fail closed',async({pa
   await page.goto('/fr/categories/sabots')
   await expect(page.locator('.product-card')).toHaveCount(5)
   await page.goto('/fr/offers')
-  await expect(page.getByText('Aucun article pour le moment.')).toBeVisible()
+  await expect(page.locator('.product-card')).toHaveCount(5)
   await page.goto('/fr/cart')
   await expect(page.getByRole('heading',{level:1})).toHaveText('Panier')
   await page.goto('/fr/checkout')

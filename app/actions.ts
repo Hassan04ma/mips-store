@@ -10,26 +10,28 @@ import {session,staff} from '@/lib/db'
 const localized=z.object({fr:z.string().trim().min(1).max(1500),ar:z.string().trim().min(1).max(1500),en:z.string().trim().min(1).max(1500)})
 const slug=z.string().regex(/^[a-z0-9-]{1,80}$/)
 const price=z.number().int().min(1).max(100000)
-const photoAsset=z.string().max(600).refine(value=>imagePath.test(value)&&(/^[\/]assets\/[a-zA-Z0-9-]+\./.test(value)||Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL&&value.startsWith(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin+'/storage/v1/object/public/mips-media/'))))
-const imagePath=/\.(jpg|webp|png)$/
+const imagePath=/\.(jpe?g|webp|png)$/i
 const asset=z.string().max(600).refine(value=>{
-  if(/^\/assets\/[a-zA-Z0-9-]+\.(jpg|webp|png|mp4|webm)$/.test(value))return true
+  if(/^\/assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(jpe?g|webp|png|mp4|webm)$/i.test(value))return true
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL
   if(!url)return false
-  return value.startsWith(new URL(url).origin+'/storage/v1/object/public/mips-media/')&&/\.(jpg|webp|png|mp4|webm)$/.test(value)
+  return value.startsWith(new URL(url).origin+'/storage/v1/object/public/mips-media/')&&/\.(jpe?g|webp|png|mp4|webm)$/i.test(value)
 })
-const definitions={
+const photoAsset=asset.refine(value=>imagePath.test(value))
+const phone=z.string().regex(/^\+212[567]\d{8}$/)
+const recordSchemas={
   products:z.object({slug,category:slug,title:localized,description:localized,media:z.array(asset).max(16),active:z.boolean(),featured:z.boolean().optional(),new_arrival:z.boolean().optional()}),
   categories:z.object({slug,title:localized,active:z.boolean()}),
   variants:z.object({sku:z.string().regex(/^[A-Za-z0-9-]{1,80}$/),product:slug,color:localized,size:z.number().int().min(15).max(60),price,old_price:price.nullable(),stock:z.number().int().min(0).max(1000000),active:z.boolean()}).refine(v=>v.old_price===null||v.old_price>v.price),
-  shipping:z.object({estimate:z.object({fr:z.string().trim().max(150),ar:z.string().trim().max(150),en:z.string().trim().max(150)})}),
+  shipping:z.object({fee:z.number().int().min(0).max(1000),free_from:z.number().int().positive().nullable(),active:z.boolean(),estimate:z.object({fr:z.string().trim().max(150),ar:z.string().trim().max(150),en:z.string().trim().max(150)})}),
   coupons:z.object({code:z.string().regex(/^[A-Z0-9-]{3,32}$/),percent:z.number().int().min(1).max(90),active:z.boolean()}),
   staff:z.object({id:z.uuid(),role:z.enum(['catalog','fulfillment'])}),
-  contact:z.object({whatsapp:z.string().regex(/^212[67]\d{8}$/),email:z.email().max(254),instagram:z.url().regex(/^https:\/\/(?:www\.)?instagram\.com\//),tiktok:z.url().regex(/^https:\/\/(?:www\.)?tiktok\.com\//)}),
+  contact:z.object({brandName:z.literal('MIPS STORE'),phone,whatsapp:z.string().regex(/^212[67]\d{8}$/),email:z.email().max(254),instagram:z.url().regex(/^https:\/\/(?:www\.)?instagram\.com\//),tiktok:z.url().regex(/^https:\/\/(?:www\.)?tiktok\.com\//)}),
   store_pages:z.object({slug:z.enum(pages.map(p=>p.slug)),title:localized,body:z.object({fr:z.string().trim().min(1).max(8000),ar:z.string().trim().min(1).max(8000),en:z.string().trim().min(1).max(8000)}),approved:z.boolean()}),
   seo:z.object({title:localized,description:localized}),
   home:z.object({announcement:localized,announcements:z.array(localized).max(6).optional(),slides:z.array(z.object({image:photoAsset,mobileImage:z.union([photoAsset,z.literal('')]).optional(),mobilePosition:z.enum(['top','center','bottom']).optional(),title:localized,text:localized,cta:z.object({fr:z.string().max(80),ar:z.string().max(80),en:z.string().max(80)}).optional(),href:z.string().regex(/^\/(shop|offers|categories(\/[a-z0-9-]+)?|product\/[a-z0-9-]+)$/).optional()})).min(1).max(8),faq:z.array(z.object({question:localized,answer:localized})).min(1).max(12).optional(),video:z.union([asset,z.literal('')]),story:localized})
 }
+const definitions={...recordSchemas,studio_home:recordSchemas.home}
 const prefix=(lang:string)=>'/'+(isLang(lang)?lang:'fr')+'/admin'
 export async function signIn(lang:string,form:FormData){
   const email=z.email().max(254).safeParse(form.get('email'))
@@ -53,13 +55,13 @@ export async function updateRecord(lang:string,section:string,form:FormData){
   try{const raw=String(form.get('payload'));if(raw.length<=32000)value=JSON.parse(raw)}catch{}
   const parsed=definitions[target].safeParse(value)
   const url=prefix(lang)+'?tab='+target
-  const allowed=user?.role==='owner'||user?.role==='catalog'&&['products','categories','variants','coupons','home'].includes(target)||user?.role==='fulfillment'&&target==='shipping'
+  const allowed=user?.role==='owner'||user?.role==='catalog'&&['products','categories','variants','coupons','home','studio_home'].includes(target)||user?.role==='fulfillment'&&target==='shipping'
   if(!user||!allowed||!parsed.success)redirect(url+'&error=1')
   if(target==='staff'&&'id' in parsed.data&&parsed.data.id===user.id)redirect(url+'&error=1')
-  const result=target==='contact'||target==='home'||target==='seo'
+  const result=target==='contact'||target==='home'||target==='studio_home'||target==='seo'
     ?await user.client.from('settings').upsert({key:target,value:parsed.data})
     :target==='shipping'
-      ?await user.client.from('shipping').upsert({code:'morocco',city:tr('Maroc','المغرب','Morocco'),fee:0,free_from:null,active:true,...parsed.data})
+      ?await user.client.from('shipping').upsert({code:'morocco',city:tr('Maroc','المغرب','Morocco'),...parsed.data})
       :await user.client.from(target).upsert<Record<string,unknown>>(parsed.data)
   redirect(url+(result.error?'&error=1':'&saved=1'))
 }
@@ -96,4 +98,34 @@ export async function removeStaff(lang:string,id:string){
   if(!user||user.role!=='owner'||!z.uuid().safeParse(id).success||id===user.id)redirect(url+'&error=1')
   const result=await user.client.from('staff').delete().eq('id',id).neq('role','owner').select('id').maybeSingle()
   redirect(url+(!result.error&&result.data?'&saved=1':'&error=1'))
+}
+
+export async function saveDeliveryCompany(lang:string,form:FormData){
+  const url=prefix(lang)+'?tab=carriers'
+  const user=await staff()
+  const input=z.object({code:slug,name:z.string().trim().min(1).max(100),active:z.boolean()})
+    .safeParse({code:form.get('code'),name:form.get('name'),active:form.get('active')==='on'})
+  if(!user||!canManageOrders(user.role)||!input.success)redirect(url+'&error=1')
+  const result=await user.client.from('delivery_companies').upsert(input.data)
+  redirect(url+(result.error?'&error=1':'&saved=1'))
+}
+
+export async function addStoreExpense(lang:string,form:FormData){
+  const url=prefix(lang)+'?tab=finance'
+  const user=await staff()
+  const input=z.object({incurred_on:z.iso.date(),description:z.string().trim().min(1).max(200),amount_mad:z.coerce.number().int().min(1).max(100000000)})
+    .safeParse({incurred_on:form.get('incurred_on'),description:form.get('description'),amount_mad:form.get('amount_mad')})
+  if(!user||user.role!=='owner'||!input.success)redirect(url+'&error=1')
+  const result=await user.client.from('store_expenses').insert(input.data)
+  redirect(url+(result.error?'&error=1':'&saved=1'))
+}
+
+export async function settleOrder(lang:string,form:FormData){
+  const url=prefix(lang)+'?tab=finance'
+  const user=await staff()
+  const input=z.object({order:z.uuid(),amount:z.coerce.number().int().min(1).max(25001000),reference:z.string().trim().min(1).max(120)})
+    .safeParse({order:form.get('order'),amount:form.get('amount'),reference:form.get('reference')})
+  if(!user||user.role!=='owner'||!input.success)redirect(url+'&error=1')
+  const result=await user.client.rpc('record_cod_settlement',{p_order:input.data.order,p_amount:input.data.amount,p_reference:input.data.reference})
+  redirect(url+(result.error||result.data!==true?'&error=1':'&saved=1'))
 }

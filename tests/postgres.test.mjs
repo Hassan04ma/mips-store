@@ -113,5 +113,51 @@ test('Postgres checkout, RLS, idempotency, last-unit protection and inventory re
     await db.exec('reset role')
     assert.equal((await db.query('select stock from public.variants where sku=$1',[freshSku])).rows[0].stock,2)
 
+    const codId=randomUUID(),newItems=JSON.stringify([{sku:freshSku,qty:1}])
+    const discounted=(key,expected)=>db.query('select public.checkout_mips_order($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) result',[
+      key,'ops-qa','MIPS QA operations','0700000001','Agadir','Isolated test address','QA only',newItems,expected,null,'MIPS10'
+    ])
+    const quote=(coupon)=>db.query('select public.mips_quote($1,$2) result',[newItems,coupon])
+    await db.exec('set role service_role')
+    assert.deepEqual((await quote('MIPS10')).rows[0].result,{subtotal:220,discount:22,shipping:0,total:198})
+    await assert.rejects(quote('INVALID'),/coupon_invalid/)
+    await assert.rejects(discounted(codId,220),/price_changed/)
+    assert.equal((await discounted(codId,198)).rows[0].result.total,198)
+    assert.equal((await discounted(codId,198)).rows[0].result.id,codId)
+    assert.equal((await db.query('select stock from public.variants where sku=$1',[freshSku])).rows[0].stock,1)
+    await db.exec('reset role')
+    await db.exec("update public.shipping set fee=20,free_from=250 where code='morocco'")
+    assert.equal((await quote('MIPS10')).rows[0].result.total,218)
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[outsider])
+    await db.exec('set role authenticated')
+    await assert.rejects(db.query("select public.record_cod_settlement($1,198,'QA')",[codId]),/forbidden/)
+    await assert.rejects(db.exec("insert into public.store_expenses(description,amount_mad) values ('Denied',5)"),/row-level security/)
+    assert.equal((await db.query('select * from public.store_audit')).rows.length,0)
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+    assert.equal((await db.query("select public.record_cod_settlement($1,198,'QA') result",[codId])).rows[0].result,false)
+    await db.exec("insert into public.delivery_companies values('qa-carrier','QA Carrier',true)")
+    for(const status of ['confirmed','preparing','collected','shipped','out_for_delivery','delivered']){
+      assert.equal((await db.query('select public.change_order_status($1,$2) result',[codId,status])).rows[0].result,true)
+    }
+    assert.equal((await db.query("select public.record_cod_settlement($1,197,'QA') result",[codId])).rows[0].result,false)
+    assert.equal((await db.query("select public.record_cod_settlement($1,198,'QA') result",[codId])).rows[0].result,true)
+    assert.equal((await db.query("select public.record_cod_settlement($1,198,'QA retry') result",[codId])).rows[0].result,false)
+    await db.exec("insert into public.store_expenses(description,amount_mad) values ('QA delivery expense',35)")
+    const finance=(await db.query("select public.mips_finance(30) result")).rows[0].result
+    assert.equal(finance.settled,198)
+    assert.equal(finance.expenses,35)
+    assert.equal(finance.profit,finance.revenue-35)
+    assert.ok((await db.query("select * from public.store_audit where entity='cod_settlements' and record_key=$1",[codId])).rows.length)
+    await db.exec('reset role')
+    const refusedId=randomUUID()
+    await discounted(refusedId,218)
+    await db.exec('set role authenticated')
+    for(const status of ['confirmed','preparing','collected','shipped','refused','refused']){
+      assert.equal((await db.query('select public.change_order_status($1,$2) result',[refusedId,status])).rows[0].result,true)
+    }
+    await db.exec('reset role')
+    assert.equal((await db.query('select stock from public.variants where sku=$1',[freshSku])).rows[0].stock,1)
+
+
   }finally{await db.close()}
 })

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type {Carrier} from './admin-operations'
 import {changeStatus,setDelivery} from '@/app/actions'
 import {money,tr,words,type Lang,type Translation} from '@/lib/content'
 import {orderLabel,orderStatuses,orderTransitions,type Order} from '@/lib/orders'
@@ -31,7 +32,7 @@ export function Pager({url,page,more,lang}:{url:string;page:number;more:boolean;
   </nav>
 }
 
-export function Orders({lang,orders,filter,page,count}:{lang:Lang;orders:Order[];filter:{q:string;status:string};page:number;count:number}){
+export function Orders({lang,orders,filter,carriers,page,count}:{lang:Lang;orders:Order[];filter:{q:string;status:string};page:number;count:number;carriers:Carrier[]}){
   const base='/'+lang+'/admin'
   const params=new URLSearchParams({q:filter.q,status:filter.status})
   return <>
@@ -57,7 +58,11 @@ export function Orders({lang,orders,filter,page,count}:{lang:Lang;orders:Order[]
       </form>}
       <details className="admin-delivery-fields"><summary>{words.delivery[lang]}</summary>
         <form className="stack" action={setDelivery.bind(null,lang,o.id)}>
-          <label>{copy.carrier[lang]}<input name="carrier" maxLength={100} defaultValue={o.carrier_name??''}/></label>
+          <label>{copy.carrier[lang]}<select name="carrier" defaultValue={o.carrier_name??''}>
+            <option value="">—</option>
+            {o.carrier_name&&!carriers.some(carrier=>carrier.name===o.carrier_name)&&<option value={o.carrier_name}>{o.carrier_name}</option>}
+            {carriers.map(carrier=><option key={carrier.code} value={carrier.name}>{carrier.name}</option>)}
+          </select></label>
           <label>{copy.tracking[lang]}<input name="tracking" maxLength={120} defaultValue={o.tracking_number??''}/></label>
           <label>{copy.note[lang]}<textarea name="note" maxLength={500} defaultValue={o.fulfillment_note??''}/></label>
           <button className="admin-primary-button">{words.save[lang]}</button>

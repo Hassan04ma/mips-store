@@ -173,14 +173,14 @@ export function Basket({lang,variants,checkout,direct,configured,savedAddresses=
     {checkout&&configured&&!!lines.length&&!invalid&&<CheckoutForm lang={lang} items={lines} total={total} savedAddresses={savedAddresses} estimate={estimate} afterOrder={()=>{if(direct)sessionStorage.removeItem('mips-direct');else store([])}}/>}
   </div>
 }
-export function Tracking({lang}:{lang:Lang}){
+export function Tracking({lang,initialId}:{lang:Lang;initialId?:string}){
   const [status,set]=useState('')
   return <form className="panel stack" onSubmit={async e=>{
     e.preventDefault()
     const id=String(new FormData(e.currentTarget).get('id')).trim()
     try{const v=await commerce({action:'track',id});set(orderLabel(v.status)[lang])}catch{set(words.error[lang])}
   }}>
-    <label>{words.ref[lang]}<input name="id" maxLength={36} required/></label>
+    <label>{words.ref[lang]}<input name="id" defaultValue={initialId} maxLength={36} required/></label>
     <button className="button">{words.track[lang]}</button><p role="status">{status}</p>
   </form>
 }

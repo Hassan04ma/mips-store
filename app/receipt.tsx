@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import {redirect} from 'next/navigation'
 import {checkoutCopy} from '@/lib/checkout'
-import {money,words,type Contact,type Lang} from '@/lib/content'
+import {Tracking} from './components'
+import {orderLabel} from '@/lib/orders'
+import {money,tr,words,type Contact,type Lang} from '@/lib/content'
 import {readReceipt} from '@/lib/receipt'
 
 export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
@@ -21,9 +23,15 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
       </li>)}
     </ul>
     <strong>{words.total[lang]} · {money(receipt.total,lang)}</strong>
-    <p>{checkoutCopy.delivery[lang]}<br/>{words.cod[lang]}</p>
+    {receipt.discount>0&&<p>{tr('Réduction','الخصم','Discount')[lang]} · {money(receipt.discount,lang)}</p>}
+    <p>{words.delivery[lang]} · {money(receipt.shipping,lang)}<br/>{words.cod[lang]}</p>
+    <section className="stack" aria-label={words.track[lang]}>
+      <h2>{words.track[lang]}</h2>
+      <p>{orderLabel(receipt.status)[lang]}</p>
+      <Tracking lang={lang} initialId={receipt.id}/>
+    </section>
     <div className="receipt-actions">
-      <Link className="button" href={'/'+lang+'/shop'}>{checkoutCopy.continue[lang]}</Link>
+      <Link className="button" href={'/'+lang}>{checkoutCopy.continue[lang]}</Link>
       <a className="button secondary" href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+receipt.id)}>WhatsApp</a>
     </div>
   </section>

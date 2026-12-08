@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Minus, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {getColorVariant,getEffectiveMaxQuantity,pickText,sortCitiesForLocale,type CartItemInput,type ColorKey,type CustomerPublicProfile,type DeliverySettings,type Locale,type ProductConfig} from '../shared/commerce';
 import {commerce,orderId} from '@/lib/commerce-client';
@@ -31,11 +31,36 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
   const [address,setAddress]=useState(saved?.address??'');
   const [note,setNote]=useState('');
   const [errorMsg,setErrorMsg]=useState('');
+  const [couponInput,setCouponInput]=useState('');
+  const [coupon,setCoupon]=useState('');
+  const [revision,refreshQuote]=useState(0);
+  const [priced,setPriced]=useState<{key:string;subtotal:number;discount:number;shipping:number;total:number}|null>(null);
+  const [quoteError,setQuoteError]=useState<{key:string;code:string}|null>(null);
   const [submitting,setSubmitting]=useState(false);
   const inFlight=useRef(false);
   const isRtl=locale==='ar';
   const sortedCities=sortCitiesForLocale(delivery.cities,locale);
+  const lines=items.map(item=>({sku:studioVariant(product,item.colorKey,item.size)?.sku??'',qty:item.quantity}))
+    .sort((a,b)=>a.sku.localeCompare(b.sku));
+  const quoteKey=JSON.stringify({action:'quote',items:lines,coupon});
+  const currentQuote=priced?.key===quoteKey?priced:null;
+  const currentError=quoteError?.key===quoteKey?quoteError.code:null;
+  const hasItems=items.length>0;
   const subtotal=items.reduce((total,item)=>total+item.quantity*studioPrice(product,item.colorKey,item.size),0);
+
+  useEffect(()=>{
+    if(!configured||!hasItems)return;
+    let active=true;
+    commerce(JSON.parse(quoteKey)).then(data=>{
+      if(active){
+        setQuoteError(null);
+        setPriced({key:quoteKey,...data});
+      }
+    }).catch(error=>{
+      if(active)setQuoteError({key:quoteKey,code:error instanceof Error?error.message:''});
+    });
+    return ()=>{active=false;};
+  },[configured,hasItems,quoteKey,revision]);
 
   const handleSelectSavedAddress=(id:string)=>{
     const selected=customer?.addresses.find(item=>item.id===id);
@@ -50,13 +75,8 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
     event.preventDefault();
     if(!configured||inFlight.current)return;
     const city=cityId==='other'?customCity:delivery.cities.find(item=>item.id===cityId)?.city[locale]??'';
-    const orderItems=items.map(item=>({sku:studioVariant(product,item.colorKey,item.size)?.sku??'',qty:item.quantity}))
-      .sort((a,b)=>a.sku.localeCompare(b.sku));
-    if(!orderItems.length||orderItems.some(item=>!item.sku)){
-      setErrorMsg(t.checkout.errors.outOfStock);
-      return;
-    }
-    const payload={action:'order',customer:fullName,phone,city,address,notes:note,items:orderItems,expected:subtotal};
+    if(!currentQuote||!lines.length||lines.some(item=>!item.sku))return;
+    const payload={action:'order',customer:fullName,phone,city,address,notes:note,items:lines,expected:currentQuote.total,coupon};
     setErrorMsg('');
     inFlight.current=true;
     setSubmitting(true);
@@ -68,7 +88,11 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
     }catch(error){
       const code=error instanceof Error?error.message:'';
       const messages:Record<string,string>={stock_unavailable:checkoutCopy.stock_unavailable[locale],price_changed:checkoutCopy.price_changed[locale],rate_limited:checkoutCopy.rate_limited[locale]};
-      setErrorMsg(messages[code]??t.checkout.errors.generic);
+      setErrorMsg(code==='coupon_invalid'?t.checkout.couponInvalid:messages[code]??t.checkout.errors.generic);
+      if(['price_changed','stock_unavailable','coupon_invalid','delivery_unavailable'].includes(code)){
+        setPriced(null);
+        refreshQuote(previous=>previous+1);
+      }
     }finally{
       inFlight.current=false;
       setSubmitting(false);
@@ -242,12 +266,12 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
 
             <button
               type="submit"
-              disabled={submitting||!configured}
+              disabled={submitting||!configured||!currentQuote}
               className="w-full py-3.5 px-6 bg-[#111111] text-white text-sm font-semibold rounded-md hover:bg-[#2A2825] disabled:bg-[#8A8277] transition-colors cursor-pointer"
             >
               {submitting
                 ? t.checkout.submitting
-                : `${t.checkout.confirmOrder} · ${subtotal} ${t.catalog.mad}`}
+                : `${t.checkout.confirmOrder} · ${currentQuote?.total??subtotal} ${t.catalog.mad}`}
             </button>
           </form>
 
@@ -334,18 +358,31 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
             </div>
 
             {/* Promo Code Input */}
+            <form className="space-y-2" onSubmit={event=>{event.preventDefault();setCoupon(couponInput.trim().toUpperCase());}}>
+              <label htmlFor="checkout-coupon" className="text-xs font-semibold">{t.checkout.couponLabel}</label>
+              <div className="flex gap-2">
+                <input id="checkout-coupon" value={couponInput} onChange={event=>setCouponInput(event.target.value)} maxLength={32}
+                  placeholder="MIPS10" className="min-w-0 flex-1 h-9 px-3 text-xs bg-white border border-[#DED4C4] rounded-md uppercase"/>
+                <button className="h-9 px-3 bg-[#111111] text-white text-xs font-semibold rounded-md">{t.checkout.applyCoupon}</button>
+                {coupon&&<button type="button" className="text-xs underline" onClick={()=>{setCoupon('');setCouponInput('');}}>{t.checkout.removeCoupon}</button>}
+              </div>
+              {currentError&&<p role="alert" className="text-xs text-red-700">{currentError==='coupon_invalid'?t.checkout.couponInvalid:currentError==='stock_unavailable'?t.checkout.errors.outOfStock:t.checkout.errors.generic}</p>}
+            </form>
             <div className="space-y-3">
               <div className="flex items-center justify-between text-[#5C574F]">
                 <span>{t.checkout.subtotal}</span>
                 <span className="font-semibold text-[#111111] tabular-nums">
-                  {subtotal} {t.catalog.mad}
+                  {currentQuote?.subtotal??subtotal} {t.catalog.mad}
                 </span>
               </div>
 
+              {Boolean(currentQuote?.discount)&&<div className="flex justify-between text-[#5C574F]">
+                <span>{t.checkout.discountLabel}</span><span dir="ltr">-{currentQuote!.discount} {t.catalog.mad}</span>
+              </div>}
               <div className="flex items-center justify-between text-[#5C574F]">
                 <span>{t.checkout.shipping}</span>
                 <span className="font-semibold text-[#111111] tabular-nums">
-                  {t.checkout.free}
+                  {currentQuote?currentQuote.shipping===0?t.checkout.free:`${currentQuote.shipping} ${t.catalog.mad}`:'—'}
                 </span>
               </div>
 
@@ -355,7 +392,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
                   data-testid="checkout-total"
                   className="text-xl font-bold text-[#111111] tabular-nums"
                 >
-                  {subtotal} {t.catalog.mad}
+                  {currentQuote?`${currentQuote.total} ${t.catalog.mad}`:'—'}
                 </span>
               </div>
             </div>

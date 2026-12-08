@@ -120,7 +120,8 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
                   }`}
                 >
                   <img
-                    src={slide.image}
+                    src={slide.mobileImage||slide.image}
+                    style={slide.mobilePosition?{objectPosition:slide.mobilePosition}:undefined}
                     alt={pickText(slide.title, locale)}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-center"

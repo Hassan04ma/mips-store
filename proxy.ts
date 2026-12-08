@@ -1,5 +1,6 @@
 import {createServerClient} from '@supabase/ssr'
 import {studioColor} from '@/app/studio-ui/catalog'
+import {authCookieOptions} from '@/lib/auth-cookies'
 import {NextResponse,type NextRequest} from 'next/server'
 export async function proxy(request:NextRequest){
   const [,lang,section,slug]=request.nextUrl.pathname.split('/')
@@ -16,7 +17,7 @@ export async function proxy(request:NextRequest){
   if(!['admin','account','checkout','product'].includes(section))return response
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   if(!url||!key)return response
-  const client=createServerClient(url,key,{cookies:{
+  const client=createServerClient(url,key,{cookieOptions:authCookieOptions(),cookies:{
     getAll:()=>request.cookies.getAll(),
     setAll(items){
       items.forEach(({name,value})=>request.cookies.set(name,value))

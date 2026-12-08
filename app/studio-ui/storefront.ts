@@ -8,9 +8,19 @@ export async function loadStudioStorefront(locale:Locale){
   const data=await storefront()
   const db=service()
   const published=db?await db.from('product_reviews').select('id,product,rating,body,created_at').eq('approved',true).order('created_at',{ascending:false}).limit(30):null
-  const design=designData.design as StoreDesignConfig
+  const baseline=designData.design as StoreDesignConfig
+  const configuredHome=data.studioHome
+  const design=configuredHome?{...baseline,copy:{
+    ...baseline.copy,detailsDesc:configuredHome.story,
+    ...(configuredHome.faq?{faqItems:configuredHome.faq.map((item,index)=>({id:String(index),q:item.question,a:item.answer}))}:{}),
+  }}:baseline
+  const slides:HeroSlide[]=configuredHome?.slides.map((slide,index)=>({
+    id:String(index),image:slide.image,mobileImage:slide.mobileImage,mobilePosition:slide.mobilePosition,title:slide.title,subtitle:slide.text,
+    ctaLabel:slide.cta??(designData.slides as HeroSlide[])[0].ctaLabel,
+    targetColor:studioColor(slide.href?.split('/').at(-1)??''),
+  }))??designData.slides as HeroSlide[]
   const delivery=designData.delivery as DeliverySettings
-  const estimate=data.shipping.find(option=>option.code==='morocco')?.estimate
+  const nationwide=data.shipping.find(option=>option.code==='morocco')
   const product=designData.product as ProductConfig
   const available=data.variants.filter(variant=>studioColor(variant.product))
   const lead=[...available].sort((a,b)=>a.price-b.price)[0]
@@ -40,14 +50,15 @@ export async function loadStudioStorefront(locale:Locale){
   return {
     product:productConfig,
     design,
-    slides:designData.slides as HeroSlide[],
-    video:designData.video as VideoSettings,
+    slides,
+    video:{...designData.video,...(configuredHome?{videoUrl:configuredHome.video,enabled:Boolean(configuredHome.video)}:{})} as VideoSettings,
     delivery:{
       defaultFeeMad:0,
       freeThresholdMad:0,
-      cities:delivery.cities.map(city=>({...city,feeMad:0,freeDelivery:true,estimatedDays:estimate?.[locale]??''})),
+      cities:delivery.cities.map(city=>({...city,feeMad:nationwide?.fee??0,freeDelivery:!nationwide?.fee,estimatedDays:nationwide?.estimate?.[locale]??''})),
     },
-    contact:{...(designData.contact as ContactInfo),...data.contact},
+    contact:{...(designData.contact as ContactInfo),...data.contact,
+      ...(configuredHome?{announcements:[configuredHome.announcement,...(configuredHome.announcements??[])]}:{})},
     seo:designData.seo as SeoSettings,
     reviews,
     configured:data.configured,

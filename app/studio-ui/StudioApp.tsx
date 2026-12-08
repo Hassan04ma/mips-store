@@ -63,6 +63,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
   const [route,setRoute]=useState<AppRoute>(initialPage as AppRoute);
   const [selectedColor,setSelectedColor]=useState<ColorKey>(initialColor??storefront.product.colors.find(color=>color.enabled)?.key??'beige');
   const [cart,setCart]=useState<CartItemInput[]>([]);
+  const [directItems,setDirectItems]=useState<CartItemInput[]|null>(null);
   const [wishlist,setWishlist]=useState<ColorKey[]>(customer?.wishlist??[]);
   const [ready,setReady]=useState(false);
   const [cartOpen,setCartOpen]=useState(false);
@@ -96,7 +97,20 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
       }
       setReady(true);
     });
+    const loadDirect=()=>{
+      if(!new URLSearchParams(window.location.search).has('direct')){
+        setDirectItems(null);
+        return;
+      }
+      try{
+        const raw=JSON.parse(sessionStorage.getItem('mips-studio-direct')??'[]');
+        const rows=Array.isArray(raw)?raw.filter(item=>item&&Number.isInteger(item.quantity)&&item.quantity>0&&item.quantity<=10&&studioVariant(storefront.product,item.colorKey,item.size)):[];
+        setDirectItems(rows);
+      }catch{setDirectItems([]);}
+    };
+    queueMicrotask(()=>{if(active)loadDirect();});
     const onPop=()=>{
+      loadDirect();
       const [, ,screen,color]=window.location.pathname.split('/');
       const selection=studioColor(color??'');
       setRoute((screen||'home') as AppRoute);
@@ -164,8 +178,12 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
   };
 
   const handleOrderSuccess=()=>{
-    try{storeCart(nonStudioCart());window.localStorage.removeItem('mips_cart_v1')}catch{}
-    setCart([]);
+    if(directItems){
+      try{sessionStorage.removeItem('mips-studio-direct')}catch{}
+    }else{
+      try{storeCart(nonStudioCart());window.localStorage.removeItem('mips_cart_v1')}catch{}
+      setCart([]);
+    }
     // Use the existing receipt layout and its server-owned cookie.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign(`/${locale}/thank-you`);
@@ -208,9 +226,12 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
     );
     if (maxAllowed <= 0) return;
 
-    setCart([{ ...incoming, quantity: clampQuantity(incoming.quantity, maxAllowed) }]);
+    const items=[{...incoming,quantity:clampQuantity(incoming.quantity,maxAllowed)}];
+    setDirectItems(items);
+    try{sessionStorage.setItem('mips-studio-direct',JSON.stringify(items))}catch{}
     setCartOpen(false);
     navigateTo('checkout');
+    window.history.replaceState(null,'',`/${locale}/checkout?direct=1`);
   };
 
   const updateCartItemQty = (colorKey: ColorKey, size: string, nextQty: number) => {
@@ -228,6 +249,11 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
 
   const removeCartItem = (colorKey: ColorKey, size: string) => {
     setCart((prev) => prev.filter((it) => !(it.colorKey === colorKey && it.size === size)));
+  };
+
+  const updateDirectItems=(items:CartItemInput[])=>{
+    setDirectItems(items);
+    try{sessionStorage.setItem('mips-studio-direct',JSON.stringify(items))}catch{}
   };
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -434,15 +460,20 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
 
         {route === 'checkout' && (
           <CheckoutView
-            items={cart}
+            items={directItems??cart}
             product={storefront.product}
             delivery={storefront.delivery}
             locale={locale}
             t={t}
             customer={customer}
             configured={storefront.configured}
-            onUpdateQty={updateCartItemQty}
-            onRemoveItem={removeCartItem}
+            onUpdateQty={(color,size,qty)=>directItems?
+              updateDirectItems(directItems.map(item=>item.colorKey===color&&item.size===size?
+                {...item,quantity:clampQuantity(qty,getEffectiveMaxQuantity(storefront.product,color,size))}:item)):
+              updateCartItemQty(color,size,qty)}
+            onRemoveItem={(color,size)=>directItems?
+              updateDirectItems(directItems.filter(item=>item.colorKey!==color||item.size!==size)):
+              removeCartItem(color,size)}
             onBackToStore={() => navigateTo('home', '/')}
             onOrderSuccess={handleOrderSuccess}
           />
@@ -487,6 +518,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
         onRemoveItem={removeCartItem}
         onProceedCheckout={() => {
           setCartOpen(false);
+          setDirectItems(null);
           navigateTo('checkout', '/checkout');
         }}
       />

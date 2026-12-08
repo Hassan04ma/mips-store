@@ -22,14 +22,14 @@ The app runs as a Cloudflare Worker through the pinned OpenNext adapter. Supabas
    supabase migration list --linked
    ```
 
-5. Check that the five Signature colors have sizes 40 to 44, the selling price is 220 MAD, individual stock levels match physical inventory, and the catalog is active. The migration preserves stock counts and historic order totals. Record counts against the backup or staging baseline. Checkout uses zero shipping and zero discount. The nationwide delivery setting supplies an optional estimate.
+5. Check that the five Signature colors have sizes 40 to 44, the selling price is 220 MAD, individual stock levels match physical inventory, and the catalog is active. The migration preserves stock counts and historic order totals. Record counts against the backup or staging baseline. Checkout defaults to free nationwide delivery and supports the active MIPS10 coupon. The nationwide delivery rule supplies the fee, free-delivery threshold and optional estimate. Verify both quote and order totals before launch.
 6. Confirm staff users in Supabase Auth and grant access by verified Auth UUID. Use the Admin staff section for catalog and fulfillment grants and revocations. On an installation with no existing owner, an authorized database administrator can bootstrap a verified Auth user.
 
    ```sql
    insert into public.staff(id, role) values ('<verified-auth-user-uuid>', 'owner');
    ```
 
-7. Complete and approve the localized privacy, terms, and returns texts in **Website settings → Pages and policies**. Confirm the legal identity and contact details of the seller, retention and recipients of personal data, and the applicable return and refund terms. Confirm that the configured WhatsApp contact is `+212624529737`.
+7. Complete and approve the localized privacy, terms, and returns texts in **Website settings → Pages and policies**. Confirm the legal identity and contact details of the seller, retention and recipients of personal data, and the applicable return and refund terms. Confirm that the configured WhatsApp contact is `+212663368805`.
 
 ## 2. Build and deploy a staging Worker
 

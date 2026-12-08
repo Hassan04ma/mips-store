@@ -1,6 +1,6 @@
 import {words} from './content'
 
-export const orderStatuses=['new','no_answer','confirmed','preparing','collected','shipped','out_for_delivery','delivered','returned','cancelled'] as const
+export const orderStatuses=['new','no_answer','confirmed','preparing','collected','shipped','out_for_delivery','delivered','returned','cancelled','refused'] as const
 export type OrderStatus=typeof orderStatuses[number]
 export const orderTransitions:Record<OrderStatus,OrderStatus[]>={
   new:['no_answer','confirmed','cancelled'],
@@ -8,11 +8,12 @@ export const orderTransitions:Record<OrderStatus,OrderStatus[]>={
   confirmed:['preparing','cancelled'],
   preparing:['collected','cancelled'],
   collected:['shipped','returned'],
-  shipped:['out_for_delivery','returned'],
-  out_for_delivery:['delivered','returned'],
+  shipped:['out_for_delivery','returned','refused'],
+  out_for_delivery:['delivered','returned','refused'],
   delivered:['returned'],
   returned:[],
   cancelled:[],
+  refused:[],
 }
 export const isOrderStatus=(value:unknown):value is OrderStatus=>orderStatuses.some(status=>status===value)
 export const orderLabel=(status:string)=>isOrderStatus(status)?words[status]:words.error

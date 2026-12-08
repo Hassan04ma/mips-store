@@ -239,6 +239,9 @@ export const LegalAndInfoView: React.FC<LegalAndInfoViewProps> = ({
                   <p className="text-sm font-medium text-[#111111]">
                     {pickText(contact.hours, locale)}
                   </p>
+                  <a href={`tel:${contact.phone}`} dir="ltr" className="inline-block text-sm font-semibold underline-offset-4 hover:underline">
+                    {contact.phone}
+                  </a>
                 </div>
               </div>
 

@@ -18,7 +18,18 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({
   t,
   onOpenProduct,
 }) => {
-  if (!reviews.length) return null;
+  const demo = !reviews.length && process.env.NEXT_PUBLIC_SITE_URL === 'https://mips-store-staging.mipsstore-ma.workers.dev';
+  if (!reviews.length && !demo) return null;
+  const examples = [
+    ['Youssef · Casablanca',5,'جودة زوينة والصابو مريح بزاف، عجبني الفينيش ديالو.'],
+    ['Mohamed · Agadir',5,'المنتوج زوين والخياطة متقونة، شكراً على الخدمة.'],
+    ['Salma · Rabat',5,'Très belle qualité, confortable et élégant.'],
+    ['Amine · Marrakech',4,'المقاس مناسب والتصميم زوين بزاف.'],
+    ['Hamza · Tanger',5,'صابو خفيف ومريح فاللبسة اليومية.'],
+    ['Sara · Fès',5,'Très satisfaite du modèle et de la finition.'],
+  ] as const;
+  const displayed = demo ? examples.map(([authorName,rating,comment],i)=>({id:'demo-'+i,authorName,rating,comment,colorKey:undefined})) : reviews;
+  const demoLabel = locale === 'ar' ? 'نماذج افتراضية للمعاينة فقط — ليست تقييمات حقيقية' : locale === 'fr' ? 'Exemples fictifs pour la démonstration — pas de vrais avis clients' : 'Fictional preview examples — not actual customer reviews';
 
   return (
     <section className="py-12 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto">
@@ -26,11 +37,11 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({
         <h2 className="font-condensed text-3xl sm:text-4xl font-extrabold uppercase text-[#141413]">
           {t.reviews.heading}
         </h2>
-        <p className="text-sm text-[#5C574F] mt-1">{t.reviews.subheading}</p>
+        <p className="text-sm text-[#5C574F] mt-1">{demo ? demoLabel : t.reviews.subheading}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-        {reviews.slice(0, 6).map((rev) => {
+        {displayed.slice(0, 6).map((rev) => {
           const color = product.colors.find((c) => c.key === rev.colorKey);
           return (
             <article
@@ -57,6 +68,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({
                 <p className="text-sm text-[#111111] leading-relaxed">{rev.comment}</p>
               </div>
               <div className="flex items-center gap-3 border-t border-[#E6DFCE] pt-4"><span aria-hidden="true" className="w-10 h-10 rounded-full bg-[#F1EBDF] flex items-center justify-center font-bold text-[#141413]">{rev.authorName.trim().charAt(0).toUpperCase()}</span><p className="text-sm font-semibold text-[#141413]">{rev.authorName}</p></div>
+              {demo && <p className="text-xs text-[#5C574F]">{demoLabel}</p>}
             </article>
           );
         })}

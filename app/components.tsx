@@ -6,7 +6,7 @@ import {labels} from '@/lib/experience'
 import {checkoutCopy,moroccanCities} from '@/lib/checkout'
 import {loadCart,storeCart as store,type Line} from '@/lib/browser-cart'
 import {commerce,orderId} from '@/lib/commerce-client'
-import {orderLabel} from '@/lib/orders'
+import {orderLabel,isOrderStatus} from '@/lib/orders'
 import {isVideo,money,words,type Lang,type Slide,type Translation,type Variant} from '@/lib/content'
 
 const emptyLines:Line[]=[]
@@ -174,19 +174,21 @@ export function Basket({lang,variants,checkout,direct,configured,savedAddresses=
   </div>
 }
 export function Tracking({lang,initialId}:{lang:Lang;initialId?:string}){
-  const [status,set]=useState(''),[carrier,setCarrier]=useState(''),[reference,setReference]=useState(''),[busy,setBusy]=useState(false)
+  const [status,set]=useState(''),[carrier,setCarrier]=useState(''),[reference,setReference]=useState(''),[busy,setBusy]=useState(false),[rawStatus,setRawStatus]=useState('')
+  const stages=['new','confirmed','preparing','collected','shipped','out_for_delivery','delivered']
+  const current=rawStatus==='no_answer'?0:stages.indexOf(rawStatus)
   const labels={fr:{phone:'Numéro de téléphone',carrier:'Transporteur',reference:'Numéro de suivi colis',hint:'Saisissez le numéro de commande et le téléphone utilisé lors de l’achat.'},ar:{phone:'رقم الهاتف',carrier:'شركة التوصيل',reference:'رقم تتبع الشحنة',hint:'أدخل رقم الطلب ورقم الهاتف الذي استعملته عند الشراء.'},en:{phone:'Phone number',carrier:'Carrier',reference:'Shipment tracking number',hint:'Enter your order number and the phone number used at checkout.'}}[lang]
   return <form className="panel stack order-tracking" onSubmit={async e=>{
     e.preventDefault()
     const form=new FormData(e.currentTarget)
-    setBusy(true);set('');setCarrier('');setReference('')
-    try{const v=await commerce({action:'track',id:String(form.get('id')).trim(),phone:String(form.get('phone')).trim()});set(orderLabel(v.status)[lang]);setCarrier(v.carrier_name??'');setReference(v.tracking_number??'')}catch{set(words.error[lang])}finally{setBusy(false)}
+    setBusy(true);setRawStatus('');set('');setCarrier('');setReference('')
+    try{const v=await commerce({action:'track',id:String(form.get('id')).trim(),phone:String(form.get('phone')).trim()});if(isOrderStatus(v.status))setRawStatus(v.status);set(orderLabel(v.status)[lang]);setCarrier(v.carrier_name??'');setReference(v.tracking_number??'')}catch{set(words.error[lang])}finally{setBusy(false)}
   }}>
     <p className="tracking-hint">{labels.hint}</p>
     <label>{words.ref[lang]}<input name="id" defaultValue={initialId} maxLength={36} autoComplete="off" required/></label>
     <label>{labels.phone}<input name="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" maxLength={25} placeholder="+212 6 00 00 00 00" required/></label>
     <button className="button tracking-submit" disabled={busy}>{busy?(lang==='ar'?'جارٍ البحث…':lang==='fr'?'Recherche…':'Searching…'):words.track[lang]}</button>
-    <div className="tracking-result" role="status" aria-live="polite">{status&&<strong>{status}</strong>}{carrier&&<p>{labels.carrier}: {carrier}</p>}{reference&&<p>{labels.reference}: <bdi>{reference}</bdi></p>}</div>
+    <div className="tracking-result" role="status" aria-live="polite">{status&&<strong>{status}</strong>}{current>=0&&<ol aria-label={words.track[lang]} style={{listStyle:'none',padding:0,margin:'1rem 0',display:'grid',gap:12}}>{stages.map((stage,index)=><li key={stage} aria-current={index===current?'step':undefined} style={{display:'flex',alignItems:'center',gap:12,color:index<=current?'#166534':'#64748b',fontWeight:index===current?700:400}}><span aria-hidden="true" style={{display:'grid',placeItems:'center',width:28,height:28,borderRadius:'50%',flexShrink:0,background:index<=current?'#166534':'#e2e8f0',color:index<=current?'white':'#475569'}}>{index<current?'✓':index+1}</span>{orderLabel(stage)[lang]}</li>)}</ol>}{carrier&&<p>{labels.carrier}: {carrier}</p>}{reference&&<p>{labels.reference}: <bdi>{reference}</bdi></p>}</div>
   </form>
 }
 

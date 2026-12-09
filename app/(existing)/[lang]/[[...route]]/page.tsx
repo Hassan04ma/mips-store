@@ -65,8 +65,7 @@ export default async function Page({params,searchParams}:Props){
     <section style={{width:'100%',maxWidth:520,background:'#fff',border:'1px solid #e5e7eb',borderRadius:20,padding:'24px',boxSizing:'border-box'}}>
       <img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="132" height="44" style={{objectFit:'contain',display:'block',margin:'0 auto 24px'}}/>
       <h1 style={{textAlign:'center',fontSize:24}}>{words.track[lang]}</h1>
-      <Tracking lang={lang}/>
-      <a href={'https://wa.me/'+data.contact.whatsapp} target="_blank" rel="noopener noreferrer" style={{display:'block',textAlign:'center',marginTop:20,color:'#166534',fontWeight:600}}>{lang==='fr'?'Contacter le support · WhatsApp':lang==='ar'?'تواصل مع الدعم عبر واتساب':'Contact support · WhatsApp'}</a>
+      <Tracking lang={lang} support={data.contact.whatsapp}/>
     </section>
   </main>
   const product=section==='product'?data.products.find(p=>p.slug===slug):undefined

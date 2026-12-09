@@ -182,7 +182,7 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
     key==='products'?client.from('categories').select('slug,title').order('slug'):key==='variants'?client.from('products').select('slug,title').order('slug'):null,
   ])
   const choices=(links?.data??[]).map(row=>({value:String(row.slug),label:String(row.title?.[lang]||row.slug)+' · '+row.slug}))
-  const options=key==='products'?{category:choices}:key==='variants'?{product:choices}:undefined
+  const options:Record<string,{value:string;label:string}[]>|undefined=key==='products'?{category:choices}:key==='variants'?{product:choices}:undefined
   return <section className="admin-editor-list">
     <details className="admin-add-record"><summary>{tr('Ajouter un élément','إضافة عنصر','Add new item')[lang]} +</summary>{key==='products'?<ProductEditor lang={lang} value={templates.products} action={edit} categories={choices}/>:<RecordEditor lang={lang} value={templates[key]} kind={key} action={edit} options={options}/>}</details>
     {(r.data??[]).filter(row=>key!=='staff'||row.role!=='owner').map((row,index)=><details key={String(row.slug??row.sku??row.code??row.id??index)}>

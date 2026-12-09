@@ -187,3 +187,38 @@ html[dir=rtl] .admin-shell{font-family:Tahoma,Arial,sans-serif}.admin-shell [dir
 .admin-product-submit{min-height:45px;border:0;border-radius:8px;background:#282c30;color:#fff;font-weight:750}
 .admin-product-submit:disabled{opacity:.6}
 @media(max-width:900px){.admin-product-editor{grid-template-columns:1fr}.admin-product-card{padding:16px}}
+
+/* Admin workspace V3 — scoped to administration only */
+.admin-shell{--admin-orange:#8a603e;--admin-ink:#202522;--admin-muted:#626b65;--admin-line:#dce1dd;--admin-canvas:#f5f6f4;grid-template-columns:240px minmax(0,1fr);font-size:14px}
+.admin-shell .admin-sidebar{background:#edf0ed;color:#26332c;padding:18px 12px;min-height:0;border-inline-end:1px solid var(--admin-line)}
+.admin-shell .admin-sidebar-brand{border-color:var(--admin-line);padding:4px 12px 18px}
+.admin-shell .admin-sidebar .admin-logo{background:transparent;padding:0}
+.admin-shell .admin-sidebar-caption,.admin-shell .admin-nav-group>p{color:#626b65;opacity:1;font-size:11px;letter-spacing:.04em}
+.admin-shell .admin-sidebar-nav{gap:14px}
+.admin-shell .admin-side-link{color:#26332c;font-size:13px;min-height:42px}
+.admin-shell .admin-side-link:hover{background:#e0e6e0}
+.admin-shell .admin-side-link[aria-current=page]{background:#fff;color:#24523e;box-shadow:0 1px 3px #00000012}
+.admin-shell .admin-sidebar-bottom{border-color:var(--admin-line)}
+.admin-shell .admin-store-link{color:#24523e;font-size:13px}
+.admin-shell .admin-role-chip{font-size:12px}
+.admin-shell .admin-online-dot{background:#278253}
+.admin-shell .admin-topbar{position:sticky;top:0;z-index:9;height:64px}
+.admin-shell .admin-content{max-width:1440px}
+.admin-shell .admin-breadcrumb,.admin-shell .admin-logout{font-size:13px}
+.admin-shell .admin-language-switch a{font-size:11px}
+.admin-shell .admin-page-heading h1{font-size:clamp(24px,3vw,32px)}
+.admin-shell .admin-stat-card{padding:20px;border-radius:12px}
+.admin-shell .admin-stat-card>span,.admin-shell .admin-stat-card small{font-size:12px;color:#626b65}
+.admin-shell .admin-data-table th{font-size:11px;color:#626b65}
+.admin-shell .admin-data-table td,.admin-shell .admin-order-card p,.admin-shell .admin-order-card ul{font-size:13px}
+.admin-shell .admin-status{font-size:11px}
+.admin-shell .admin-primary-button,.admin-login-page .admin-primary-button{background:#24523e;border-color:#24523e;color:#fff;min-height:42px;font-size:13px}
+.admin-shell .admin-primary-button:hover,.admin-login-page .admin-primary-button:hover{background:#183c2c}
+.admin-shell .admin-editor-list>details>summary{font-size:14px;padding:18px 4px}
+.admin-shell .admin-editor-list label,.admin-shell .admin-product-card label{font-size:13px}
+.admin-shell input:not([type=checkbox]):not([type=radio]):not([type=file]),.admin-shell select,.admin-shell textarea{font-size:14px;min-height:40px}
+.admin-shell .admin-quick-links a{font-size:13px;min-height:54px}
+.admin-shell .admin-order-card,.admin-shell .admin-customer-card{padding:20px}
+.admin-shell :focus-visible,.admin-login-page :focus-visible{outline:2px solid #24523e;outline-offset:3px}
+@media(max-width:850px){.admin-shell{grid-template-columns:minmax(0,1fr)}.admin-shell .admin-sidebar{border-inline-end:0;border-bottom:1px solid var(--admin-line)}.admin-shell .admin-side-link{background:#e2e7e2;min-height:42px}.admin-shell .admin-topbar{position:relative}.admin-shell .admin-sidebar-nav{gap:8px}}
+@media(max-width:600px){.admin-shell .admin-topbar{height:auto;min-height:64px;flex-wrap:wrap;padding-block:10px}.admin-shell .admin-stat-card{padding:14px}.admin-shell input:not([type=checkbox]):not([type=radio]):not([type=file]),.admin-shell select,.admin-shell textarea{font-size:16px}.admin-shell .admin-product-card{padding:14px}}

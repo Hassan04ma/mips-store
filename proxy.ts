@@ -11,7 +11,7 @@ export async function proxy(request:NextRequest){
     target.pathname='/'+(['fr','ar','en'].includes(lang)?lang:'fr')+'/admin'
     return NextResponse.redirect(target)
   }
-  if(adminHost && host!==adminHost && section==='admin'){
+  if(adminHost && ['mipsstore.com','www.mipsstore.com'].includes(host) && section==='admin'){
     const target=new URL(request.nextUrl.pathname,'https://'+adminHost)
     target.search=request.nextUrl.search
     return NextResponse.redirect(target)

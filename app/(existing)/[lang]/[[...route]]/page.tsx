@@ -23,11 +23,13 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
   const key=sectionKeys[route[0] as keyof typeof sectionKeys]??'home'
   if(['admin','thank-you','account','checkout','cart'].includes(route[0]))return {title:route[0]==='thank-you'?checkoutCopy.receipt[lang]:words[key][lang],robots:{index:false,follow:false}}
   const data=await storefront()
-  const title=route[0]==='product'?data.products.find(p=>p.slug===route[1])?.title[lang]??words.shop[lang]:
+  const selected=route[0]==='product'?data.products.find(p=>p.slug===route[1]):undefined
+  const title=route[0]==='product'?(selected?.seo_title?.[lang]||selected?.title[lang]||words.shop[lang]):
     route[0]==='pages'?pages.find(p=>p.slug===route[1])?.title[lang]??labels.policies[lang]:
     extras[route[0] as keyof typeof extras]?.[lang]??(route.length?words[key][lang]:data.seo.title[lang])
   const canonical='/'+lang+path
-  return {title,alternates:{canonical,languages:Object.fromEntries(locales.map(l=>[l,'/'+l+path]))},openGraph:{title,description:data.seo.description[lang],images:['/assets/hero.jpg']}}
+  const description=selected?.seo_description?.[lang]||selected?.description[lang]||data.seo.description[lang]
+  return {title,description,keywords:selected?.tags,alternates:{canonical,languages:Object.fromEntries(locales.map(l=>[l,'/'+l+path]))},openGraph:{title,description,images:selected?.media.filter(m=>!isVideo(m)).slice(0,4)??['/assets/hero.jpg']}}
 }
 function List({products,variants,lang}:{products:Product[];variants:Variant[];lang:Lang}){
   if(!products.length)return <p>{words.empty[lang]}</p>
@@ -82,7 +84,7 @@ export default async function Page({params,searchParams}:Props){
   const term=(typeof query.q==='string'?query.q:'').trim().slice(0,100).toLocaleLowerCase(lang)
   const byProduct=(p:Product)=>data.variants.filter(v=>v.product===p.slug)
   const lowest=(p:Product)=>Math.min(...byProduct(p).map(v=>v.price),Number.MAX_SAFE_INTEGER)
-  const filtered=products.filter(p=>(p.title[lang]+' '+p.description[lang]).toLocaleLowerCase(lang).includes(term)
+  const filtered=products.filter(p=>(p.title[lang]+' '+p.description[lang]+' '+(p.tags??[]).join(' ')).toLocaleLowerCase(lang).includes(term)
     &&(!query.category||p.category===query.category)
     &&(!query.size||byProduct(p).some(v=>v.size===Number(query.size)&&v.stock>0))
     &&(query.stock!=='1'||byProduct(p).some(v=>v.stock>0)))

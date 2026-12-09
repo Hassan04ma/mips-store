@@ -44,7 +44,7 @@ const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','categorie
 const groupLabels={catalog:tr('Catalogue','الكتالوغ','Catalog'),sales:tr('Ventes','المبيعات','Sales'),store:tr('Paramètres du site','إعدادات المتجر','Website settings'),system:tr('Administration','الإدارة','Administration')}
 export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|undefined>}){
   const {tab,error,saved}=query
-  const user=await staff(),base='/'+lang
+  const user=await staff(),base='/'+lang,storeUrl=(process.env.NEXT_PUBLIC_SITE_URL??'').replace(/\/$/,'')+ '/'+lang
   if(!user)return <main className="admin-login-page">
     <div className="admin-login-brand"><img className="admin-logo" src="/assets/mips-logo-transparent.png" width="180" alt="MIPS STORE"/></div>
     <section className="admin-login-card">
@@ -55,7 +55,7 @@ export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|u
         <label>{tr('Mot de passe','كلمة المرور','Password')[lang]}<input name="password" type="password" autoComplete="current-password" required minLength={8}/></label>
         {error&&<p role="alert">{words.error[lang]}</p>}<button className="admin-primary-button">{tr('Se connecter','تسجيل الدخول','Sign in')[lang]}</button>
       </form>}
-      <Link href={base} className="admin-back-store">{tr('Retour à la boutique','العودة إلى المتجر','Back to storefront')[lang]}</Link>
+      <Link href={storeUrl} className="admin-back-store">{tr('Retour à la boutique','العودة إلى المتجر','Back to storefront')[lang]}</Link>
     </section>
   </main>
   const allowed=access[user.role],section=allowed.includes(tab as Tab)?tab as Tab:'dashboard'
@@ -86,7 +86,7 @@ export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|u
       </nav>
       <div className="admin-sidebar-bottom">
         <div className="admin-role-chip"><span className="admin-online-dot"/><span>{user.role==='owner'?'Owner':user.role==='catalog'?'Catalog':'Fulfillment'}</span></div>
-        <Link href={base} className="admin-store-link">↗ {tr('Voir la boutique','عرض المتجر','View storefront')[lang]}</Link>
+        <Link href={storeUrl} className="admin-store-link">↗ {tr('Voir la boutique','عرض المتجر','View storefront')[lang]}</Link>
       </div>
     </aside>
     <div className="admin-main-column">

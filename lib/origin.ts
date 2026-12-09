@@ -7,7 +7,9 @@ export function sameOrigin(req:Request){
     const configured=process.env.NEXT_PUBLIC_SITE_URL
     // The Workers adapter may omit Host when converting a request.
     if(process.env.STORE_EDGE==='cloudflare'){
-      return Boolean(configured)&&origin.protocol==='https:'&&new URL(configured!).origin===source
+      const allowed=[configured,process.env.ADMIN_HOST?'https://'+process.env.ADMIN_HOST:undefined]
+        .filter((value):value is string=>Boolean(value))
+      return origin.protocol==='https:'&&allowed.some(value=>new URL(value).origin===source)
     }
     if(!host)return false
     if(process.env.VERCEL)return origin.protocol==='https:'&&origin.host===host

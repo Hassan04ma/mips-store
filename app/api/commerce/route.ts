@@ -8,22 +8,21 @@ import {NextResponse} from 'next/server'
 const sku=z.string().regex(/^[A-Za-z0-9-]{1,80}$/)
 const lines=z.array(z.object({sku,qty:z.number().int().min(1).max(10)})).min(1).max(25)
   .refine(items=>new Set(items.map(item=>item.sku)).size===items.length)
-const coupon=z.string().trim().toUpperCase().regex(/^(?:[A-Z0-9-]{3,32})?$/).default('')
-const quote=z.object({action:z.literal('quote'),items:lines,coupon})
+const quote=z.object({action:z.literal('quote'),items:lines})
 const normalizePhone=(value:string)=>value.replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit<'۰'?0x660:0x6f0))).replace(/[\s().-]/g,'').replace(/^(?:\+212|00212)/,'0')
 const input=z.object({
   action:z.literal('order'),id:z.uuid(),customer:z.string().trim().min(2).max(120).regex(/\p{L}/u),
   phone:z.string().max(25).transform(normalizePhone).pipe(z.string().regex(/^0[5-7]\d{8}$/)),
   city:z.string().trim().min(2).max(80).regex(/^[\p{L}\p{M}\p{N} .’'\-]+$/u).regex(/\p{L}/u),
   address:z.string().trim().min(5).max(240),notes:z.string().trim().max(400).default(''),
-  items:lines,expected:z.number().int().min(1).max(25001000),coupon
+  items:lines,expected:z.number().int().min(1).max(25001000)
 })
 const track=z.object({action:z.literal('track'),id:z.uuid(),phone:z.string().max(25).transform(normalizePhone).pipe(z.string().regex(/^0[5-7]\d{8}$/)).optional(),firstName:z.string().trim().min(1).max(120).optional()})
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}})
 
 function checkoutError(code:string){
   if(code==='rate_limited')return reply({error:code},429)
-  if(['idempotency_conflict','price_changed','stock_unavailable','coupon_invalid','delivery_unavailable'].includes(code))return reply({error:code},409)
+  if(['idempotency_conflict','price_changed','stock_unavailable','delivery_unavailable'].includes(code))return reply({error:code},409)
   return reply({error:'unavailable'},503)
 }
 
@@ -61,7 +60,7 @@ export async function POST(req:Request){
     return reply({status:row.status,carrier_name:row.carrier_name,tracking_number:row.tracking_number})
   }
   if(quotation.success){
-    const result=await db.rpc('mips_quote',{p_items:quotation.data.items,p_coupon:quotation.data.coupon})
+    const result=await db.rpc('mips_quote',{p_items:quotation.data.items,p_coupon:''})
     if(result.error)return checkoutError(result.error.message)
     return reply(result.data)
   }
@@ -71,10 +70,9 @@ export async function POST(req:Request){
   const authClient=await session()
   const identity=authClient?await authClient.auth.getUser():null
   const user=identity?.data.user?.id??null
-  const {coupon:code,...orderData}=o
-  const hash=createHash('sha256').update(JSON.stringify({...orderData,items,user,...(code?{coupon:code}:{})})).digest('hex')
+  const hash=createHash('sha256').update(JSON.stringify({...o,items,user})).digest('hex')
   const result=await db.rpc('checkout_mips_order',{p_id:o.id,p_hash:hash,p_customer:o.customer,p_phone:o.phone,p_city:o.city,
-    p_address:o.address,p_notes:o.notes,p_items:items,p_expected:o.expected,p_user:user,p_coupon:code})
+    p_address:o.address,p_notes:o.notes,p_items:items,p_expected:o.expected,p_user:user,p_coupon:''})
   if(result.error)return checkoutError(result.error.message)
   const response=reply(result.data,201)
   response.cookies.set(receiptCookie,signReceipt(o.id,secret),{

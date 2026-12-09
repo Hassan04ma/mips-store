@@ -9,9 +9,9 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
   const receipt=await readReceipt()
   if(!receipt)redirect('/'+lang+'/shop')
 
-  return <section className="panel stack order-thanks" aria-labelledby="receipt-title">
-    <img className="receipt-logo" src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="220"/>
-    <span className="thanks-check" aria-hidden="true">✓</span>
+  return <main style={{minHeight:"100dvh",display:"grid",placeItems:"center",padding:"24px 16px",background:"#f0f7f2"}}><section className="stack" style={{width:"100%",maxWidth:560,boxSizing:"border-box",background:"white",borderRadius:24,padding:"28px 20px",textAlign:"center",boxShadow:"0 12px 40px #163c2020"}} aria-labelledby="receipt-title">
+    <img style={{margin:"0 auto",maxWidth:"65%",height:"auto"}} className="receipt-logo" src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="220"/>
+    <div aria-hidden="true" style={{position:"relative",margin:"12px auto",width:150,height:90,display:"grid",placeItems:"center"}}>{Array.from({length:18},(_,i)=><span key={i} style={{position:"absolute",left:75+Math.cos(i*2.4)*(42+i%3*12),top:45+Math.sin(i*2.4)*(28+i%3*7),width:6,height:10,borderRadius:2,background:["#22c55e","#fbbf24","#60a5fa","#f472b6"][i%4],transform:`rotate(${i*37}deg)`}}/>)}<span style={{zIndex:1,background:"#dcfce7",color:"#15803d",borderRadius:"50%",width:64,height:64,display:"grid",placeItems:"center",fontSize:38}}>✓</span></div>
     <h1 id="receipt-title">{checkoutCopy.receipt[lang]}</h1>
     <p>{checkoutCopy.recorded[lang]}</p>
     <section className="panel stack" aria-label={tr('Informations de commande','معلومات الطلب','Order details')[lang]}>
@@ -31,7 +31,7 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
     <p>{words.delivery[lang]} · {money(receipt.shipping,lang)}<br/>{words.cod[lang]}</p>
     <div className="receipt-actions">
       <Link className="button" href={'/'+lang}>{checkoutCopy.continue[lang]}</Link>
-      <a className="button secondary" href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+receipt.id+'\nhttps://mipsstore.com/'+lang+'/tracking')}>WhatsApp</a>
+      <a className="button" style={{background:"#15803d",color:"white"}} href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+receipt.id+'\nhttps://mipsstore.com/'+lang+'/tracking')}>WhatsApp</a>
     </div>
-  </section>
+  </section></main>
 }

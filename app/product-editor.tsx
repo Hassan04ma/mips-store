@@ -14,6 +14,7 @@ const empty:Translation={fr:'',ar:'',en:''}
 export function ProductEditor({lang,value,action}:{lang:Lang;value:ProductDraft;action:(form:FormData)=>void}){
  const [draft,setDraft]=useState<ProductDraft>({...value,seo_title:value.seo_title??{...empty},seo_description:value.seo_description??{...empty},tags:value.tags??[],media:value.media??[]})
  const [locale,setLocale]=useState<Lang>(lang),[pending,setPending]=useState(false),[error,setError]=useState('')
+ const [tagText,setTagText]=useState((value.tags??[]).join(', '))
  const label=captions[lang],media=draft.media.filter(Boolean)
  const setField=<K extends keyof ProductDraft>(key:K,value:ProductDraft[K])=>setDraft(prev=>({...prev,[key]:value}))
  const setTranslation=(key:'title'|'description'|'seo_title'|'seo_description',value:string)=>setDraft(prev=>({...prev,[key]:{...prev[key],[locale]:value}}))
@@ -49,7 +50,7 @@ export function ProductEditor({lang,value,action}:{lang:Lang;value:ProductDraft;
      <label>{label.seoTitle}<input maxLength={160} dir={locale==='ar'?'rtl':'ltr'} value={draft.seo_title[locale]} onChange={e=>setTranslation('seo_title',e.target.value)}/></label>
      <p className="admin-product-help">{draft.seo_title[locale].length}/160</p>
      <label>{label.seoDesc}<textarea rows={3} maxLength={320} dir={locale==='ar'?'rtl':'ltr'} value={draft.seo_description[locale]} onChange={e=>setTranslation('seo_description',e.target.value)}/></label>
-     <label>{label.tags}<input value={draft.tags.join(', ')} onChange={e=>setField('tags',e.target.value.split(',').map(x=>x.trim()).filter(Boolean))}/></label>
+     <label>{label.tags}<input value={tagText} onChange={e=>{setTagText(e.target.value);setField('tags',e.target.value.split(',').map(x=>x.trim()).filter(Boolean))}}/></label>
      <div className="admin-product-seo-preview"><small>mipsstore.com / {locale} / product / {draft.slug||'…'}</small><strong>{draft.seo_title[locale]||draft.title[locale]||'MIPS STORE'}</strong><p>{draft.seo_description[locale]||draft.description[locale]}</p></div>
    </section>
   </div>

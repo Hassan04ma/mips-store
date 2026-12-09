@@ -37,7 +37,15 @@ export async function loadStudioStorefront(locale:Locale){
         ...color,
         enabled:Boolean(row&&variants.length),
         name:variants[0]?.color??color.name,
-        images:[...color.images,...(row?.media??[]).filter(url=>!color.images.some(image=>image.url===url)&&!url.match(/\.(mp4|webm)(\?|$)/i)).map(url=>({url,label:color.name}))],
+        images:(()=>{
+          const images=(row?.media??[]).filter(url=>!url.match(/\.(mp4|webm)(\?|$)/i))
+          const uploads=images.filter(url=>url.includes('/storage/v1/object/public/mips-media/'))
+          return [
+            ...uploads.map(url=>({url,label:color.name})),
+            ...color.images.filter(image=>!uploads.includes(image.url)),
+            ...images.filter(url=>!uploads.includes(url)&&!color.images.some(image=>image.url===url)).map(url=>({url,label:color.name})),
+          ]
+        })(),
         stockBySize:Object.fromEntries(variants.map(variant=>[variant.size,data.configured?variant.stock:0])),
         variants:Object.fromEntries(variants.map(variant=>[variant.size,{sku:variant.sku,price:variant.price,compareAt:variant.old_price??0}])),
       }

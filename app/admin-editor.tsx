@@ -76,7 +76,7 @@ async function normalizePhoto(file:File):Promise<File>{
 export async function uploadMedia(original:File):Promise<string>{
   if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(original.type)||original.size>50*1024*1024)throw new Error('Invalid file')
   const file=await normalizePhoto(original)
-  if(file.size>50*1024*1024)throw new Error('File too large')
+  if(file.size>30000000)throw new Error('File exceeds storage bucket limit')
   const response=await fetch('/api/media',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mime:file.type})})
   if(!response.ok)throw new Error('Unable to create media upload')
   const {url,publicUrl}=await response.json()

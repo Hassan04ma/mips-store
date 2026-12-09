@@ -53,8 +53,9 @@ export function RecordEditor({lang,value,action,kind}:{lang:Lang;value:RecordDat
   const normalized=kind==='products'?{...data,media:(data.media as Data[]).filter(Boolean)}:data
   return <form className="panel stack" action={action}>
     <input type="hidden" name="payload" value={JSON.stringify(normalized)}/>
+    <button type="submit" className="admin-primary-button" style={{width:"100%",minHeight:48}}>{words.save[lang]}</button>
     {Object.entries(data).map(([key,v])=><div key={key}>{editor(key,v,next=>set({...data,[key]:next}))}</div>)}
-    <button className="button">{words.save[lang]}</button><span role="status">{notice}</span>
+    <button type="submit" className="admin-primary-button" style={{width:"100%",minHeight:48}}>{words.save[lang]}</button><span role="status">{notice}</span>
   </form>
 }
 

@@ -27,7 +27,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
   const saved=customer?.addresses[0];
   const [fullName,setFullName]=useState(customer?.fullName??'');
   const [phone,setPhone]=useState(customer?.phone??'');
-  const [cityId,setCityId]=useState(saved?'other':delivery.cities.find(city=>city.id==='casablanca')?.id??'other');
+  const [cityId,setCityId]=useState('');
   const [customCity,setCustomCity]=useState(saved?.cityId??'');
   const [address,setAddress]=useState(saved?.address??'');
   const [note,setNote]=useState('');
@@ -205,9 +205,11 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
                   id="checkout-city"
                   value={cityId}
                   onChange={(e) => setCityId(e.target.value)}
+                  required
                   className="w-full h-[42px] px-3.5 text-sm bg-white border border-[#DED4C4] rounded-md text-[#111111] focus:outline-none focus:border-[#111111]"
                 >
-                  {sortedCities.map((c) => (
+                  <option value="" disabled>{locale==='ar'?'اختر المدينة':locale==='fr'?'Choisir une ville':'Select your city'}</option>
+                  {sortedCities.filter(c=>c.id!=='other').map((c) => (
                     <option key={c.id} value={c.id}>
                       {pickText(c.city, locale)} —{' '}
                       {c.freeDelivery ? t.checkout.free : `${c.feeMad} ${t.catalog.mad}`}

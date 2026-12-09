@@ -174,14 +174,18 @@ export function Basket({lang,variants,checkout,direct,configured,savedAddresses=
   </div>
 }
 export function Tracking({lang,initialId}:{lang:Lang;initialId?:string}){
-  const [status,set]=useState('')
+  const [status,set]=useState(''),[carrier,setCarrier]=useState(''),[reference,setReference]=useState(''),[busy,setBusy]=useState(false)
+  const labels={fr:{name:'Prénom',phone:'Numéro de téléphone',carrier:'Transporteur',reference:'Numéro de suivi colis'},ar:{name:'الاسم الأول',phone:'رقم الهاتف',carrier:'شركة التوصيل',reference:'رقم تتبع الشحنة'},en:{name:'First name',phone:'Phone number',carrier:'Carrier',reference:'Shipment tracking number'}}[lang]
   return <form className="panel stack" onSubmit={async e=>{
     e.preventDefault()
-    const id=String(new FormData(e.currentTarget).get('id')).trim()
-    try{const v=await commerce({action:'track',id});set(orderLabel(v.status)[lang])}catch{set(words.error[lang])}
+    const form=new FormData(e.currentTarget)
+    setBusy(true);set('');setCarrier('');setReference('')
+    try{const v=await commerce({action:'track',id:String(form.get('id')).trim(),phone:String(form.get('phone')),firstName:String(form.get('firstName')).trim()});set(orderLabel(v.status)[lang]);setCarrier(v.carrier_name??'');setReference(v.tracking_number??'')}catch{set(words.error[lang])}finally{setBusy(false)}
   }}>
     <label>{words.ref[lang]}<input name="id" defaultValue={initialId} maxLength={36} required/></label>
-    <button className="button">{words.track[lang]}</button><p role="status">{status}</p>
+    <label>{labels.name}<input name="firstName" autoComplete="given-name" maxLength={120} required/></label>
+    <label>{labels.phone}<input name="phone" type="tel" autoComplete="tel" dir="ltr" maxLength={25} required/></label>
+    <button className="button" disabled={busy}>{words.track[lang]}</button><div role="status"><strong>{status}</strong>{carrier&&<p>{labels.carrier}: {carrier}</p>}{reference&&<p>{labels.reference}: <bdi>{reference}</bdi></p>}</div>
   </form>
 }
 

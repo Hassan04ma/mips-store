@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
+import { Heart, Menu, PackageSearch, Search, ShoppingBag, User, X } from 'lucide-react';
 import { pickText, type ContactInfo, type Locale, type StoreDesignConfig } from '../shared/commerce';
 import type { Translations } from '../shared/i18n';
 
@@ -253,6 +253,18 @@ export const Header: React.FC<HeaderProps> = ({
               <option value="fr">FR</option>
               <option value="en">EN</option>
             </select>
+
+            <button
+              type="button"
+              onClick={() => handleNavClick('track', '/track')}
+              aria-label={t.nav.track}
+              title={t.nav.track}
+              aria-current={activeRoute === 'track' ? 'page' : undefined}
+              className="inline-flex items-center gap-1 p-1.5 text-xs font-semibold text-[#141413] hover:bg-[#EFE9DA] rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <PackageSearch className="w-4 h-4" />
+              <span className="hidden xl:inline">{t.nav.track}</span>
+            </button>
 
             <button
               type="button"

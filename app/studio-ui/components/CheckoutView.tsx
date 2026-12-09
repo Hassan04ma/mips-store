@@ -32,8 +32,6 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
   const [address,setAddress]=useState(saved?.address??'');
   const [note,setNote]=useState('');
   const [errorMsg,setErrorMsg]=useState('');
-  const [couponInput,setCouponInput]=useState('');
-  const [coupon,setCoupon]=useState('');
   const [revision,refreshQuote]=useState(0);
   const [priced,setPriced]=useState<{key:string;subtotal:number;discount:number;shipping:number;total:number}|null>(null);
   const [quoteError,setQuoteError]=useState<{key:string;code:string}|null>(null);
@@ -43,7 +41,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
   const sortedCities=sortCitiesForLocale(delivery.cities,locale);
   const lines=items.map(item=>({sku:studioVariant(product,item.colorKey,item.size)?.sku??'',qty:item.quantity}))
     .sort((a,b)=>a.sku.localeCompare(b.sku));
-  const quoteKey=JSON.stringify({action:'quote',items:lines,coupon});
+  const quoteKey=JSON.stringify({action:'quote',items:lines});
   const currentQuote=priced?.key===quoteKey&&quoteError?.key!==quoteKey?priced:null;
   const currentError=quoteError?.key===quoteKey?quoteError.code:null;
   const hasItems=items.length>0;
@@ -77,7 +75,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
     if(!configured||inFlight.current)return;
     const city=cityId==='other'?customCity:delivery.cities.find(item=>item.id===cityId)?.city[locale]??'';
     if(!currentQuote||!lines.length||lines.some(item=>!item.sku))return;
-    const payload={action:'order',customer:fullName,phone,city,address,notes:note,items:lines,expected:currentQuote.total,coupon};
+    const payload={action:'order',customer:fullName,phone,city,address,notes:note,items:lines,expected:currentQuote.total};
     setErrorMsg('');
     inFlight.current=true;
     setSubmitting(true);
@@ -89,8 +87,8 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
     }catch(error){
       const code=error instanceof Error?error.message:'';
       const messages:Record<string,string>={stock_unavailable:checkoutCopy.stock_unavailable[locale],price_changed:checkoutCopy.price_changed[locale],rate_limited:checkoutCopy.rate_limited[locale]};
-      setErrorMsg(code==='coupon_invalid'?t.checkout.couponInvalid:messages[code]??t.checkout.errors.generic);
-      if(['price_changed','stock_unavailable','coupon_invalid','delivery_unavailable'].includes(code)){
+      setErrorMsg(messages[code]??t.checkout.errors.generic);
+      if(['price_changed','stock_unavailable','delivery_unavailable'].includes(code)){
         setPriced(null);
         refreshQuote(previous=>previous+1);
       }
@@ -280,7 +278,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
             </button>
           </form>
 
-          {/* Summary with Product Image, Coupon Box & Live Editable Quantity */}
+          {/* Summary with Product Image & Live Editable Quantity */}
           <aside className="lg:col-span-5 bg-[#F7F4EF] border border-[#EAE2D6] rounded-lg p-5 sm:p-6 space-y-5">
             <h2 className="text-base font-bold text-[#111111]">{t.checkout.summaryTitle}</h2>
 
@@ -362,17 +360,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
               })}
             </div>
 
-            {/* Promo Code Input */}
-            <form className="space-y-2" onSubmit={event=>{event.preventDefault();setCoupon(couponInput.trim().toUpperCase());}}>
-              <label htmlFor="checkout-coupon" className="text-xs font-semibold">{t.checkout.couponLabel}</label>
-              <div className="flex gap-2">
-                <input id="checkout-coupon" value={couponInput} onChange={event=>setCouponInput(event.target.value)} maxLength={32}
-                  placeholder="MIPS10" className="min-w-0 flex-1 h-9 px-3 text-xs bg-white border border-[#DED4C4] rounded-md uppercase"/>
-                <button className="h-9 px-3 bg-[#111111] text-white text-xs font-semibold rounded-md">{t.checkout.applyCoupon}</button>
-                {coupon&&<button type="button" className="text-xs underline" onClick={()=>{setCoupon('');setCouponInput('');}}>{t.checkout.removeCoupon}</button>}
-              </div>
-              {currentError&&<div role="alert" className="space-y-2 text-xs text-red-700"><p>{currentError==='coupon_invalid'?t.checkout.couponInvalid:currentError==='stock_unavailable'?t.checkout.errors.outOfStock:t.checkout.errors.generic}</p><button type="button" className="underline" onClick={()=>{setPriced(null);refreshQuote(previous=>previous+1);}}>{retryQuote[locale]}</button></div>}
-            </form>
+            {currentError&&<div role="alert" className="space-y-2 text-xs text-red-700"><p>{currentError==='stock_unavailable'?t.checkout.errors.outOfStock:t.checkout.errors.generic}</p><button type="button" className="underline" onClick={()=>{setPriced(null);refreshQuote(previous=>previous+1);}}>{retryQuote[locale]}</button></div>}
             <div className="space-y-3">
               <div className="flex items-center justify-between text-[#5C574F]">
                 <span>{t.checkout.subtotal}</span>
@@ -381,9 +369,6 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
                 </span>
               </div>
 
-              {Boolean(currentQuote?.discount)&&<div className="flex justify-between text-[#5C574F]">
-                <span>{t.checkout.discountLabel}</span><span dir="ltr">-{currentQuote!.discount} {t.catalog.mad}</span>
-              </div>}
               <div className="flex items-center justify-between text-[#5C574F]">
                 <span>{t.checkout.shipping}</span>
                 <span className="font-semibold text-[#111111] tabular-nums">

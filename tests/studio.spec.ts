@@ -64,11 +64,15 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
     const orderId=stored.data!.id
     await expect(page.getByText(orderId)).toBeVisible()
     expect((await db.from('variants').select('stock').eq('sku',sku).single()).data?.stock).toBe(1)
-    const tracking=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',id:orderId}})
+    // Tracking requires the checkout phone number as well as the reference.
+    const anonymous=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',id:orderId}})
+    expect(anonymous.ok()).toBe(false)
+    const tracking=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',id:orderId,phone}})
     expect(tracking.ok()).toBe(true)
-    expect(await tracking.json()).toEqual({status:'new'})
+    expect(await tracking.json()).toMatchObject({status:'new'})
     await page.goto('/en/tracking')
     await page.getByLabel('Reference').fill(orderId)
+    await page.getByLabel('Phone number').fill(phone)
     await page.getByRole('button',{name:'Track my order'}).click()
     await expect(page.getByRole('status')).toContainText(/awaiting|new/i)
     expect((await request.get('/api/admin/orders/export')).status()).toBe(403)

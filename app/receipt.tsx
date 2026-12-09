@@ -29,7 +29,6 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
       </li>)}
     </ul>
     <strong>{words.total[lang]} · {money(receipt.total,lang)}</strong>
-    {receipt.discount>0&&<p>{tr('Réduction','الخصم','Discount')[lang]} · {money(receipt.discount,lang)}</p>}
     <p>{words.delivery[lang]} · {money(receipt.shipping,lang)}<br/>{words.cod[lang]}</p>
     <section className="stack" aria-label={words.track[lang]}>
       <h2>{words.track[lang]}</h2>

@@ -20,6 +20,7 @@ interface CheckoutViewProps {
   onOrderSuccess:()=>void;
 }
 
+const retryQuote={en:'Retry price calculation',fr:'Recalculer le total',ar:'إعادة حساب المجموع'};
 const otherCity={en:'Other locality',fr:'Autre localité',ar:'مدينة أو منطقة أخرى'};
 
 export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,locale,t,customer,configured,onUpdateQty,onRemoveItem,onBackToStore,onOrderSuccess})=>{
@@ -43,7 +44,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
   const lines=items.map(item=>({sku:studioVariant(product,item.colorKey,item.size)?.sku??'',qty:item.quantity}))
     .sort((a,b)=>a.sku.localeCompare(b.sku));
   const quoteKey=JSON.stringify({action:'quote',items:lines,coupon});
-  const currentQuote=priced?.key===quoteKey?priced:null;
+  const currentQuote=priced?.key===quoteKey&&quoteError?.key!==quoteKey?priced:null;
   const currentError=quoteError?.key===quoteKey?quoteError.code:null;
   const hasItems=items.length>0;
   const subtotal=items.reduce((total,item)=>total+item.quantity*studioPrice(product,item.colorKey,item.size),0);
@@ -166,6 +167,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
                 </label>
                 <input
                   id="checkout-name"
+                  autoComplete="name"
                   type="text"
                   required
                   value={fullName}
@@ -185,6 +187,8 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
                 </label>
                 <input
                   id="checkout-phone"
+                  autoComplete="tel"
+                  inputMode="tel"
                   type="tel"
                   required
                   dir="ltr"
@@ -226,6 +230,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
               </label>
               <textarea
                 id="checkout-address"
+                autoComplete="street-address"
                 required
                 rows={2}
                 value={address}
@@ -266,7 +271,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
 
             <button
               type="submit"
-              disabled={submitting||!configured||!currentQuote}
+              disabled={submitting||!configured||!currentQuote||!hasItems}
               className="w-full py-3.5 px-6 bg-[#111111] text-white text-sm font-semibold rounded-md hover:bg-[#2A2825] disabled:bg-[#8A8277] transition-colors cursor-pointer"
             >
               {submitting
@@ -366,7 +371,7 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
                 <button className="h-9 px-3 bg-[#111111] text-white text-xs font-semibold rounded-md">{t.checkout.applyCoupon}</button>
                 {coupon&&<button type="button" className="text-xs underline" onClick={()=>{setCoupon('');setCouponInput('');}}>{t.checkout.removeCoupon}</button>}
               </div>
-              {currentError&&<p role="alert" className="text-xs text-red-700">{currentError==='coupon_invalid'?t.checkout.couponInvalid:currentError==='stock_unavailable'?t.checkout.errors.outOfStock:t.checkout.errors.generic}</p>}
+              {currentError&&<div role="alert" className="space-y-2 text-xs text-red-700"><p>{currentError==='coupon_invalid'?t.checkout.couponInvalid:currentError==='stock_unavailable'?t.checkout.errors.outOfStock:t.checkout.errors.generic}</p><button type="button" className="underline" onClick={()=>{setPriced(null);refreshQuote(previous=>previous+1);}}>{retryQuote[locale]}</button></div>}
             </form>
             <div className="space-y-3">
               <div className="flex items-center justify-between text-[#5C574F]">

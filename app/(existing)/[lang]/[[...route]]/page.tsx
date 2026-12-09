@@ -61,6 +61,7 @@ export default async function Page({params,searchParams}:Props){
   const query=await searchParams
   if(section==='admin')return <Admin lang={lang} query={query}/>
   const data=await storefront(),base='/'+lang
+  if(section==='thank-you')return <Receipt lang={lang} contact={data.contact}/>
   if(section==='tracking')return <main style={{minHeight:'100dvh',background:'#f7f7f5',display:'grid',placeItems:'center',padding:'24px 16px'}}>
     <section style={{width:'100%',maxWidth:520,background:'#fff',border:'1px solid #e5e7eb',borderRadius:20,padding:'24px',boxSizing:'border-box'}}>
       <img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="132" height="44" style={{objectFit:'contain',display:'block',margin:'0 auto 24px'}}/>
@@ -85,7 +86,7 @@ export default async function Page({params,searchParams}:Props){
   const savedAddresses=(product||section==='checkout')&&identity?.data.user?await logged!.from('customer_addresses').select('id,city,address').eq('user_id',identity.data.user.id).limit(50):null
   const customPage=editable?.data as StorePage|null
   const storedPage=customPage?.approved?customPage:draft
-  const title=section==='thank-you'?checkoutCopy.receipt[lang]:storedPage?.title[lang]??extras[section as keyof typeof extras]?.[lang]??product?.title[lang]??category?.title[lang]??words[sectionKeys[section as keyof typeof sectionKeys]??'home'][lang]
+  const title=storedPage?.title[lang]??extras[section as keyof typeof extras]?.[lang]??product?.title[lang]??category?.title[lang]??words[sectionKeys[section as keyof typeof sectionKeys]??'home'][lang]
   const nav=(['shop','categories','offers'] as const).map(k=><Link key={k} href={base+'/'+k}>{words[k][lang]}</Link>)
   const products=category?data.products.filter(p=>p.category===category.slug):section==='offers'?data.products.filter(p=>data.variants.some(v=>v.product===p.slug&&v.old_price)):data.products
   const term=(typeof query.q==='string'?query.q:'').trim().slice(0,100).toLocaleLowerCase(lang)
@@ -129,7 +130,7 @@ export default async function Page({params,searchParams}:Props){
           <div className="product-links"><Link href={base+'/pages/size-guide'}>{pages.find(p=>p.slug==='size-guide')!.title[lang]}</Link><WishButton lang={lang} product={product.slug} saved={wish?Boolean(wish.data):undefined}/></div>
           <AddProduct key={product.slug} variants={variants} lang={lang} configured={data.configured} savedAddresses={savedAddresses?.data??[]} estimate={estimate}/>
         </div></section>:<>
-          {section==='thank-you'?<Receipt lang={lang} contact={data.contact}/>:<h1>{title}</h1>}
+          <h1>{title}</h1>
           {section==='shop'&&<form className="search filters" action={base+'/shop'}><label>{words.search[lang]}<input type="search" name="q" defaultValue={term}/></label><label>{words.categories[lang]}<select name="category" defaultValue={query.category??''}><option value="">{words.categories[lang]}</option>{data.categories.map(c=><option key={c.slug} value={c.slug}>{c.title[lang]}</option>)}</select></label>
           <label>{words.size[lang]}<select name="size" defaultValue={query.size??''}><option value="">{words.size[lang]}</option>{[...new Set(data.variants.map(v=>v.size))].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}</option>)}</select></label>
           <label>{labels.sort[lang]}<select name="sort" defaultValue={query.sort??''}><option value="">{labels.recommended[lang]}</option><option value="asc">{labels.ascending[lang]}</option><option value="desc">{labels.descending[lang]}</option></select></label>

@@ -9,20 +9,20 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
   const receipt=await readReceipt()
   if(!receipt)redirect('/'+lang+'/shop')
 
-  return <main style={{minHeight:"100dvh",display:"grid",placeItems:"center",padding:"24px 16px",background:"#f0f7f2"}}><section className="stack" style={{width:"100%",maxWidth:560,boxSizing:"border-box",background:"white",borderRadius:24,padding:"28px 20px",textAlign:"center",boxShadow:"0 12px 40px #163c2020"}} aria-labelledby="receipt-title">
+  return <main style={{minHeight:"100dvh",display:"grid",placeItems:"center",padding:"24px 16px",background:"#faf9f6",color:"#171717",fontFamily:"Arial, sans-serif"}}><section style={{display:"grid",gap:16,width:"100%",maxWidth:560,boxSizing:"border-box",background:"white",borderRadius:24,padding:"28px 20px",textAlign:"center",border:"1px solid #e7e5e4",boxShadow:"0 12px 40px #00000008"}} aria-labelledby="receipt-title">
     <img style={{margin:"0 auto",maxWidth:"65%",height:"auto"}} className="receipt-logo" src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="220"/>
     <div aria-hidden="true" style={{position:"relative",margin:"12px auto",width:150,height:90,display:"grid",placeItems:"center"}}>{Array.from({length:18},(_,i)=><span key={i} style={{position:"absolute",left:75+Math.cos(i*2.4)*(42+i%3*12),top:45+Math.sin(i*2.4)*(28+i%3*7),width:6,height:10,borderRadius:2,background:["#22c55e","#fbbf24","#60a5fa","#f472b6"][i%4],transform:`rotate(${i*37}deg)`}}/>)}<span style={{zIndex:1,background:"#dcfce7",color:"#15803d",borderRadius:"50%",width:64,height:64,display:"grid",placeItems:"center",fontSize:38}}>✓</span></div>
     <h1 id="receipt-title">{checkoutCopy.receipt[lang]}</h1>
     <p>{checkoutCopy.recorded[lang]}</p>
-    <section className="panel stack" aria-label={tr('Informations de commande','معلومات الطلب','Order details')[lang]}>
+    <section style={{display:"grid",gap:12,padding:16,border:"1px solid #e7e5e4",borderRadius:16,background:"#fafaf9"}} aria-label={tr('Informations de commande','معلومات الطلب','Order details')[lang]}>
       <p><strong>{words.ref[lang]}</strong><br/><bdi style={{overflowWrap:'anywhere'}}>{receipt.id}</bdi><CopyOrderReference id={receipt.id} lang={lang}/></p>
       <p>{tr('Client','الزبون','Customer')[lang]} : <strong>{receipt.customer}</strong></p>
       <p>{tr('Téléphone','الهاتف','Phone')[lang]} : <bdi>{receipt.phone}</bdi></p>
       <p>{tr('Conservez votre référence et votre téléphone pour suivre votre commande.','احتفظ برقم الطلب ورقم الهاتف لتتبع طلبك.','Keep your order reference and phone number to track your order.')[lang]}</p>
       <Link className="button secondary" href={'/'+lang+'/tracking'}>{words.track[lang]}</Link>
     </section>
-    <ul className="receipt-items">
-      {receipt.order_items.map(({quantity,product_snapshot:item},index)=><li key={index}>
+    <ul style={{listStyle:"none",padding:0,margin:0,display:"grid",gap:12,textAlign:"start"}}>
+      {receipt.order_items.map(({quantity,product_snapshot:item},index)=><li key={index} style={{display:"flex",alignItems:"center",gap:12,padding:12,border:"1px solid #e7e5e4",borderRadius:12}}>
         {item.image&&<img src={item.image} width="88" height="88" alt={item.title[lang]}/>}
         <span><strong>{item.title[lang]}</strong><br/>{item.color[lang]} · {words.size[lang]} {item.size} · {words.qty[lang]} {quantity}</span>
       </li>)}

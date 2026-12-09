@@ -60,5 +60,5 @@ jobs:
           } >> "$GITHUB_ENV"
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm test -- --workers=1
-      - run: STORE_FRONTEND=legacy npm test -- --workers=1
+      - run: npm test -- --workers=1 --reporter=list
+      - run: STORE_FRONTEND=legacy npm test -- --workers=1 --reporter=list

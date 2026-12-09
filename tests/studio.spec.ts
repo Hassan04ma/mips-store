@@ -31,7 +31,7 @@ test('AI Studio art, language direction, responsive layout and carousel',async({
   await page.screenshot({path:`screenshots/studio-${info.project.name}.png`})
 })
 
-test('Studio COD verifies live price, MIPS10, signed receipt and private tracking',async({page,request},info)=>{
+test('Studio COD verifies live price, signed receipt and private tracking',async({page,request},info)=>{
   test.skip(!connected||info.project.name!=='mobile','Uses synthetic inventory in isolated local Postgres')
   const db=testDatabase()
   const sku='MIPS-BEIGE-42'
@@ -46,13 +46,8 @@ test('Studio COD verifies live price, MIPS10, signed receipt and private trackin
     await page.getByRole('button',{name:/order now/i}).filter({visible:true}).last().click()
     await expect(page).toHaveURL(/\/en\/checkout\?direct=1$/)
     await expect(page.getByTestId('checkout-total')).toContainText('462')
-    await page.getByLabel('Promo Code').fill('INVALID')
-    await page.getByRole('button',{name:'Apply',exact:true}).click()
-    await expect(page.getByRole('alert').filter({hasText:'Invalid or ineligible'})).toBeVisible()
-    await expect(page.getByRole('button',{name:/Confirm Order/i})).toBeDisabled()
-    await page.getByLabel('Promo Code').fill('mips10')
-    await page.getByRole('button',{name:'Apply',exact:true}).click()
-    await expect(page.getByTestId('checkout-total')).toContainText('416')
+    // Promo code entry was removed from the Studio checkout (3ce9c65): the live price is charged as quoted.
+    await expect(page.getByLabel('Promo Code')).toHaveCount(0)
     await page.getByLabel(/full name/i).fill('MIPS Studio QA')
     await page.getByLabel(/phone number/i).fill(phone)
     await page.getByLabel('City',{exact:false}).first().selectOption('other')
@@ -65,7 +60,7 @@ test('Studio COD verifies live price, MIPS10, signed receipt and private trackin
     await expect(page).toHaveURL(/\/en\/thank-you$/)
     const stored=await db.from('orders').select('id,total,shipping,discount,coupon_code,city,order_items(sku,quantity)').eq('phone',phone).single()
     expect(stored.error).toBeNull()
-    expect(stored.data).toMatchObject({total:416,shipping:0,discount:46,coupon_code:'MIPS10',city:'Aït Baha',order_items:[{sku,quantity:2}]})
+    expect(stored.data).toMatchObject({total:462,shipping:0,discount:0,coupon_code:null,city:'Aït Baha',order_items:[{sku,quantity:2}]})
     const orderId=stored.data!.id
     await expect(page.getByText(orderId)).toBeVisible()
     expect((await db.from('variants').select('stock').eq('sku',sku).single()).data?.stock).toBe(1)

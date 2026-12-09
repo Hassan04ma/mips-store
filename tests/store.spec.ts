@@ -47,7 +47,9 @@ test('search, distinct routes, preview checkout and admin fail closed',async({pa
   await page.goto('/fr/admin')
   await expect(page.getByRole('heading',{level:1})).toHaveText('Administration')
   const res=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',id:'8265b8ec-006f-4da6-9a5e-126935fe2376'}})
-  expect(res.status()).toBe(503)
+  expect(res.status()).toBe(400)
+  const validTrack=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',id:'8265b8ec-006f-4da6-9a5e-126935fe2376',phone:'+212600000000'}})
+  expect(validTrack.status()).toBe(503)
   expect((await request.post('/api/media',{data:{mime:'image/jpeg'}})).status()).toBe(403)
 })
 

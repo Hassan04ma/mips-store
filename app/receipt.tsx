@@ -1,8 +1,7 @@
 import Link from 'next/link'
 import {redirect} from 'next/navigation'
 import {checkoutCopy} from '@/lib/checkout'
-import {Tracking} from './components'
-import {orderLabel} from '@/lib/orders'
+import {CopyOrderReference} from './components'
 import {money,tr,words,type Contact,type Lang} from '@/lib/content'
 import {readReceipt} from '@/lib/receipt'
 
@@ -16,7 +15,7 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
     <h1 id="receipt-title">{checkoutCopy.receipt[lang]}</h1>
     <p>{checkoutCopy.recorded[lang]}</p>
     <section className="panel stack" aria-label={tr('Informations de commande','معلومات الطلب','Order details')[lang]}>
-      <p><strong>{words.ref[lang]}</strong><br/><bdi style={{overflowWrap:'anywhere'}}>{receipt.id}</bdi></p>
+      <p><strong>{words.ref[lang]}</strong><br/><bdi style={{overflowWrap:'anywhere'}}>{receipt.id}</bdi><CopyOrderReference id={receipt.id} lang={lang}/></p>
       <p>{tr('Client','الزبون','Customer')[lang]} : <strong>{receipt.customer}</strong></p>
       <p>{tr('Téléphone','الهاتف','Phone')[lang]} : <bdi>{receipt.phone}</bdi></p>
       <p>{tr('Conservez votre référence et votre téléphone pour suivre votre commande.','احتفظ برقم الطلب ورقم الهاتف لتتبع طلبك.','Keep your order reference and phone number to track your order.')[lang]}</p>
@@ -30,14 +29,9 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
     </ul>
     <strong>{words.total[lang]} · {money(receipt.total,lang)}</strong>
     <p>{words.delivery[lang]} · {money(receipt.shipping,lang)}<br/>{words.cod[lang]}</p>
-    <section className="stack" aria-label={words.track[lang]}>
-      <h2>{words.track[lang]}</h2>
-      <p>{orderLabel(receipt.status)[lang]}</p>
-      <Tracking lang={lang} initialId={receipt.id}/>
-    </section>
     <div className="receipt-actions">
       <Link className="button" href={'/'+lang}>{checkoutCopy.continue[lang]}</Link>
-      <a className="button secondary" href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+receipt.id)}>WhatsApp</a>
+      <a className="button secondary" href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+receipt.id+'\nhttps://mipsstore.com/'+lang+'/tracking')}>WhatsApp</a>
     </div>
   </section>
 }

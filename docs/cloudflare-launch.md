@@ -77,3 +77,5 @@ The storefront is hosted at `https://mipsstore.com`; staff can use `https://admi
 For catalog SEO, the additive migration `20261209005451_product_seo_fields.sql` must be applied to the staging project before the new editor can save SEO data. Apply to production only after its backup and migration ledger have been reviewed.
 
 The preview Supabase project's migration ledger contains `20261209005451 product_seo_fields` and the columns were verified. The repository migration has the matching version. Production migration remains pending and requires a verified backup and target review.
+
+Preview security review: the `public.rls_auto_enable()` event-trigger function no longer grants EXECUTE to `anon` or `authenticated` after `20261209005625_secure_rls_event_trigger.sql`. Other SECURITY DEFINER functions are used by application authorization and require an individual review before privileges are changed.

@@ -15,7 +15,13 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
     <span className="thanks-check" aria-hidden="true">✓</span>
     <h1 id="receipt-title">{checkoutCopy.receipt[lang]}</h1>
     <p>{checkoutCopy.recorded[lang]}</p>
-    <p>{words.ref[lang]} <bdi>{receipt.id}</bdi></p>
+    <section className="panel stack" aria-label={tr('Informations de commande','معلومات الطلب','Order details')[lang]}>
+      <p><strong>{words.ref[lang]}</strong><br/><bdi style={{overflowWrap:'anywhere'}}>{receipt.id}</bdi></p>
+      <p>{tr('Client','الزبون','Customer')[lang]} : <strong>{receipt.customer}</strong></p>
+      <p>{tr('Téléphone','الهاتف','Phone')[lang]} : <bdi>{receipt.phone}</bdi></p>
+      <p>{tr('Conservez votre référence et votre téléphone pour suivre votre commande.','احتفظ برقم الطلب ورقم الهاتف لتتبع طلبك.','Keep your order reference and phone number to track your order.')[lang]}</p>
+      <Link className="button secondary" href={'/'+lang+'/tracking'}>{words.track[lang]}</Link>
+    </section>
     <ul className="receipt-items">
       {receipt.order_items.map(({quantity,product_snapshot:item},index)=><li key={index}>
         {item.image&&<img src={item.image} width="88" height="88" alt={item.title[lang]}/>}

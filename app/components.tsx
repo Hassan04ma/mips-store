@@ -217,3 +217,8 @@ export function Icon({name}:{name:'search'|'account'|'heart'|'bag'|'chat'|'truck
   }
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path[name]}/></svg>
 }
+
+export function CopyOrderReference({id,lang}:{id:string;lang:Lang}){
+  const [copied,setCopied]=useState(false)
+  return <button type="button" className="button secondary" onClick={async()=>{try{await navigator.clipboard.writeText(id);setCopied(true)}catch{setCopied(false)}}}>{copied?({fr:'Copié',ar:'تم النسخ',en:'Copied'}[lang]):({fr:'Copier le numéro',ar:'نسخ رقم الطلب',en:'Copy order number'}[lang])}</button>
+}

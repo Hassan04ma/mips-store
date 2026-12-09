@@ -61,6 +61,14 @@ export default async function Page({params,searchParams}:Props){
   const query=await searchParams
   if(section==='admin')return <Admin lang={lang} query={query}/>
   const data=await storefront(),base='/'+lang
+  if(section==='tracking')return <main style={{minHeight:'100dvh',background:'#f7f7f5',display:'grid',placeItems:'center',padding:'24px 16px'}}>
+    <section style={{width:'100%',maxWidth:520,background:'#fff',border:'1px solid #e5e7eb',borderRadius:20,padding:'24px',boxSizing:'border-box'}}>
+      <img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="132" height="44" style={{objectFit:'contain',display:'block',margin:'0 auto 24px'}}/>
+      <h1 style={{textAlign:'center',fontSize:24}}>{words.track[lang]}</h1>
+      <Tracking lang={lang}/>
+      <a href={'https://wa.me/'+data.contact.whatsapp} target="_blank" rel="noopener noreferrer" style={{display:'block',textAlign:'center',marginTop:20,color:'#166534',fontWeight:600}}>{lang==='fr'?'Contacter le support · WhatsApp':lang==='ar'?'تواصل مع الدعم عبر واتساب':'Contact support · WhatsApp'}</a>
+    </section>
+  </main>
   const product=section==='product'?data.products.find(p=>p.slug===slug):undefined
   const category=section==='categories'&&slug?data.categories.find(c=>c.slug===slug):undefined
   if(section==='product'&&!product||section==='categories'&&slug&&!category)notFound()
@@ -138,7 +146,6 @@ export default async function Page({params,searchParams}:Props){
           </article>}
           {section==='categories'&&!slug?<div className="category-links">{data.categories.map(c=><Link className="button secondary" key={c.slug} href={base+'/categories/'+c.slug}>{c.title[lang]}</Link>)}</div>:['shop','categories','offers'].includes(section)&&<List products={filtered} variants={data.variants} lang={lang}/>}
           {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} configured={data.configured} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} savedAddresses={savedAddresses?.data??[]} estimate={estimate}/>}
-          {section==='tracking'&&<Tracking lang={lang}/>}
         </>}
         {product&&<ReviewSection lang={lang} items={reviewRows?.data??[]} product={product.slug}/>}
       </div>}

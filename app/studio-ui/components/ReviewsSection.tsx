@@ -22,26 +22,26 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({
 
   return (
     <section className="py-12 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto">
-      <div className="mb-8">
+      <div className="mb-10 text-center">
         <h2 className="font-condensed text-3xl sm:text-4xl font-extrabold uppercase text-[#141413]">
           {t.reviews.heading}
         </h2>
         <p className="text-sm text-[#5C574F] mt-1">{t.reviews.subheading}</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {reviews.slice(0, 6).map((rev) => {
           const color = product.colors.find((c) => c.key === rev.colorKey);
           return (
             <article
               key={rev.id}
-              className="p-5 bg-white border border-[#E6DFCE] rounded-2xl flex flex-col justify-between gap-4"
+              className="p-6 bg-white border border-[#E6DFCE] rounded-2xl shadow-sm flex flex-col justify-between gap-5"
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-0.5 text-[#111111]" aria-label={`${rev.rating}/5`}>
-                    {Array.from({ length: rev.rating }).map((_, idx) => (
-                      <Star key={idx} className="w-3.5 h-3.5 fill-[#111111]" />
+                    {Array.from({ length: 5 }).map((_, idx) => (
+                      <Star key={idx} className={`w-4 h-4 ${idx < rev.rating ? "fill-[#B58B43] text-[#B58B43]" : "text-[#D5CFC3]"}`} />
                     ))}
                   </div>
                   {color && (
@@ -56,7 +56,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({
                 </div>
                 <p className="text-sm text-[#111111] leading-relaxed">{rev.comment}</p>
               </div>
-              <p className="text-xs font-semibold text-[#5C574F]">{rev.authorName}</p>
+              <div className="flex items-center gap-3 border-t border-[#E6DFCE] pt-4"><span aria-hidden="true" className="w-10 h-10 rounded-full bg-[#F1EBDF] flex items-center justify-center font-bold text-[#141413]">{rev.authorName.trim().charAt(0).toUpperCase()}</span><p className="text-sm font-semibold text-[#141413]">{rev.authorName}</p></div>
             </article>
           );
         })}

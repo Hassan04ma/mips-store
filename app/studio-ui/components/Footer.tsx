@@ -156,15 +156,6 @@ export const Footer: React.FC<FooterProps> = ({ contact, design, locale, t, onNa
                   {t.nav.track}
                 </button>
               </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('admin', '/admin')}
-                  className="hover:text-white transition-colors cursor-pointer"
-                >
-                  {t.nav.admin}
-                </button>
-              </li>
             </ul>
           </div>
 

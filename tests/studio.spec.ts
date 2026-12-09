@@ -142,3 +142,77 @@ test('owner manages a carrier, expenses and audit from the dashboard',async({pag
   await page.getByRole('link',{name:'Audit log',exact:true}).click()
   await expect(page.getByText('delivery_companies',{exact:false}).filter({hasText:code})).toBeVisible()
 })
+
+test('owner saves catalog and homepage, deletes test orders with restock and moderates reviews',async({page},info)=>{
+  test.skip(!connected||info.project.name!=='desktop','Uses a synthetic owner in isolated local Postgres')
+  test.setTimeout(90000)
+  const db=testDatabase()
+  const code='qa'+randomInt(1000000,10000000)
+  const owner=await db.auth.admin.createUser({email:'mips-owner-'+code+'@example.com',password:code+'-Owner1',email_confirm:true,role:'authenticated'})
+  expect(owner.error).toBeNull()
+  expect((await db.from('staff').insert({id:owner.data.user!.id,role:'owner'})).error).toBeNull()
+  await page.goto('/en/admin')
+  await page.getByLabel('E-mail').fill('mips-owner-'+code+'@example.com')
+  await page.getByLabel('Password').fill(code+'-Owner1')
+  await page.getByRole('button',{name:'Sign in'}).click()
+  await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible()
+
+  // Stock edit is saved through the sticky bar, persists after reload and reaches the database.
+  await page.goto('/en/admin?tab=variants')
+  const variant=page.locator('details').filter({has:page.locator('summary',{hasText:/^MIPS-BEIGE-40$/})})
+  await variant.locator('summary').click()
+  await variant.getByLabel('Stock',{exact:true}).fill('17')
+  await expect(variant.locator('.admin-save-bar button')).toBeVisible()
+  await variant.locator('.admin-save-bar button').click()
+  await expect(page.getByText('Changes saved.')).toBeVisible()
+  expect((await db.from('variants').select('stock').eq('sku','MIPS-BEIGE-40').single()).data?.stock).toBe(17)
+  await page.reload()
+  await page.locator('details').filter({has:page.locator('summary',{hasText:/^MIPS-BEIGE-40$/})}).locator('summary').click()
+  await expect(page.locator('details[open]').getByLabel('Stock',{exact:true})).toHaveValue('17')
+
+  // The AI Studio homepage defaults (video filename with dots) now validate and save.
+  await page.goto('/en/admin?tab=studio_home')
+  await page.locator('.admin-save-bar button').click()
+  await expect(page.getByText('Changes saved.')).toBeVisible()
+  expect((await db.from('settings').select('key').eq('key','studio_home')).data?.length).toBe(1)
+
+  // Two QA orders reserve stock; bulk deletion restores it exactly once and keeps backups.
+  const sku='MIPS-NOIR-41'
+  expect((await db.from('variants').update({stock:3}).eq('sku',sku)).error).toBeNull()
+  const ids=[randomUUID(),randomUUID()]
+  for(const id of ids){
+    expect((await db.from('orders').insert({id,request_hash:'qa-'+id,customer:'MIPS QA delete '+code,phone:'0700000000',city:'Oujda',address:'QA only',notes:'QA ONLY',subtotal:220,shipping:0,discount:0,total:220})).error).toBeNull()
+    expect((await db.from('order_items').insert({order_id:id,sku,quantity:1,price:220})).error).toBeNull()
+  }
+  await page.goto('/en/admin?tab=orders&q='+encodeURIComponent('MIPS QA delete '+code))
+  await expect(page.locator('.admin-order-card')).toHaveCount(2)
+  await page.getByLabel('Select all on this page').check()
+  await expect(page.locator('.admin-bulk-bar')).toContainText('2 selected')
+  await page.getByRole('button',{name:'Delete selected'}).click()
+  await page.locator('.admin-bulk-bar').getByRole('button',{name:'Confirm deletion'}).click()
+  await expect(page.getByText('2 item(s) deleted.')).toBeVisible()
+  expect((await db.from('orders').select('id').in('id',ids)).data).toEqual([])
+  expect((await db.from('variants').select('stock').eq('sku',sku).single()).data?.stock).toBe(5)
+  expect((await db.from('deleted_orders').select('id,restocked').in('id',ids)).data?.every(row=>row.restocked)).toBe(true)
+
+  // Reviews: a delivered customer posts one, the owner approves it, then deletes it.
+  const customer=await db.auth.admin.createUser({email:'mips-customer-'+code+'@example.com',password:code+'-Buyer1',email_confirm:true,role:'authenticated'})
+  expect(customer.error).toBeNull()
+  const delivered=randomUUID()
+  expect((await db.from('orders').insert({id:delivered,request_hash:'qa-'+delivered,customer:'MIPS QA review '+code,phone:'0700000001',city:'Oujda',address:'QA only',notes:'QA ONLY',subtotal:220,shipping:0,discount:0,total:220,status:'delivered'})).error).toBeNull()
+  expect((await db.from('order_items').insert({order_id:delivered,sku:'MIPS-OLIVE-42',quantity:1,price:220})).error).toBeNull()
+  expect((await db.from('orders').update({customer_id:customer.data.user!.id}).eq('id',delivered)).error).toBeNull()
+  const shopper=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,{auth:{persistSession:false}})
+  expect((await shopper.auth.signInWithPassword({email:'mips-customer-'+code+'@example.com',password:code+'-Buyer1'})).error).toBeNull()
+  const posted=await shopper.from('product_reviews').insert({user_id:customer.data.user!.id,product:'olive',rating:5,body:'QA review '+code}).select('id').single()
+  expect(posted.error).toBeNull()
+  await page.goto('/en/admin?tab=reviews')
+  const card=page.locator('.admin-review-card').filter({hasText:'QA review '+code})
+  await card.getByRole('button',{name:'Approve'}).click()
+  await expect(page.getByText('Changes saved.')).toBeVisible()
+  expect((await db.from('product_reviews').select('approved').eq('id',posted.data!.id).single()).data?.approved).toBe(true)
+  await page.locator('.admin-review-card').filter({hasText:'QA review '+code}).getByRole('button',{name:'Delete',exact:true}).click()
+  await page.locator('.admin-review-card').filter({hasText:'QA review '+code}).getByRole('button',{name:'Confirm deletion'}).click()
+  await expect(page.getByText('1 item(s) deleted.')).toBeVisible()
+  expect((await db.from('product_reviews').select('id').eq('id',posted.data!.id)).data).toEqual([])
+})

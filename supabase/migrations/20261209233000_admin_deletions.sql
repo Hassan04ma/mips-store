@@ -75,3 +75,5 @@ drop policy if exists staff_delete_review on public.product_reviews;
 create policy staff_delete_review on public.product_reviews for delete to authenticated
   using ((select public.staff_role()) in ('owner','catalog'));
 grant delete on public.product_reviews to service_role;
+-- Lets server-side maintenance (and the isolated test suite) read the backups.
+grant select on public.deleted_orders to service_role;

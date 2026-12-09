@@ -35,7 +35,6 @@ export const Header: React.FC<HeaderProps> = ({
   locale,
   onChangeLocale,
   t,
-  contact,
   design,
   activeRoute,
   onNavigate,
@@ -50,9 +49,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [announcementIdx, setAnnouncementIdx] = useState(0);
 
-  const announcements = contact.announcements?.length
-    ? contact.announcements
-    : [{ ar: 'MIPS STORE', fr: 'MIPS STORE', en: 'MIPS STORE' }];
+  const announcements = [{ ar: 'توصيل مجاني في جميع أنحاء المغرب', fr: 'Livraison gratuite partout au Maroc', en: 'Free delivery throughout Morocco' }, { ar: 'الدفع عند الاستلام', fr: 'Paiement à la livraison', en: 'Cash on delivery' }];
 
   useEffect(() => {
     if (announcements.length <= 1) return;

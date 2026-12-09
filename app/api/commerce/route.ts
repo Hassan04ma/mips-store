@@ -18,7 +18,7 @@ const input=z.object({
   address:z.string().trim().min(5).max(240),notes:z.string().trim().max(400).default(''),
   items:lines,expected:z.number().int().min(1).max(25001000),coupon
 })
-const track=z.object({action:z.literal('track'),id:z.uuid()})
+const track=z.object({action:z.literal('track'),id:z.uuid(),phone:z.string().max(25).transform(normalizePhone).pipe(z.string().regex(/^0[5-7]\d{8}$/)).optional(),firstName:z.string().trim().min(1).max(120).optional()})
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}})
 
 function checkoutError(code:string){
@@ -51,8 +51,14 @@ export async function POST(req:Request){
   if(throttle.error)return reply({error:'unavailable'},503)
   if(!throttle.data)return reply({error:'rate_limited'},429)
   if(tracking.success){
-    const result=await db.from('orders').select('status').eq('id',tracking.data.id).maybeSingle()
-    return result.error?reply({error:'unavailable'},503):result.data?reply(result.data):reply({error:'missing'},404)
+    const {id,phone,firstName}=tracking.data
+    if(!phone||!firstName)return reply({error:'invalid'},400)
+    const result=await db.from('orders').select('status,customer,carrier_name,tracking_number').eq('id',id).eq('phone',phone).maybeSingle()
+    if(result.error)return reply({error:'unavailable'},503)
+    const row=result.data
+    const normalized=(s:string)=>s.trim().normalize('NFKC').toLocaleLowerCase().replace(/\s+/g,' ')
+    if(!row||normalized(row.customer).split(' ')[0]!==normalized(firstName))return reply({error:'missing'},404)
+    return reply({status:row.status,carrier_name:row.carrier_name,tracking_number:row.tracking_number})
   }
   if(quotation.success){
     const result=await db.rpc('mips_quote',{p_items:quotation.data.items,p_coupon:quotation.data.coupon})

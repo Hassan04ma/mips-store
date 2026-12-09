@@ -175,17 +175,18 @@ export function Basket({lang,variants,checkout,direct,configured,savedAddresses=
 }
 export function Tracking({lang,initialId}:{lang:Lang;initialId?:string}){
   const [status,set]=useState(''),[carrier,setCarrier]=useState(''),[reference,setReference]=useState(''),[busy,setBusy]=useState(false)
-  const labels={fr:{name:'Prénom',phone:'Numéro de téléphone',carrier:'Transporteur',reference:'Numéro de suivi colis'},ar:{name:'الاسم الأول',phone:'رقم الهاتف',carrier:'شركة التوصيل',reference:'رقم تتبع الشحنة'},en:{name:'First name',phone:'Phone number',carrier:'Carrier',reference:'Shipment tracking number'}}[lang]
-  return <form className="panel stack" onSubmit={async e=>{
+  const labels={fr:{phone:'Numéro de téléphone',carrier:'Transporteur',reference:'Numéro de suivi colis',hint:'Saisissez le numéro de commande et le téléphone utilisé lors de l’achat.'},ar:{phone:'رقم الهاتف',carrier:'شركة التوصيل',reference:'رقم تتبع الشحنة',hint:'أدخل رقم الطلب ورقم الهاتف الذي استعملته عند الشراء.'},en:{phone:'Phone number',carrier:'Carrier',reference:'Shipment tracking number',hint:'Enter your order number and the phone number used at checkout.'}}[lang]
+  return <form className="panel stack order-tracking" onSubmit={async e=>{
     e.preventDefault()
     const form=new FormData(e.currentTarget)
     setBusy(true);set('');setCarrier('');setReference('')
-    try{const v=await commerce({action:'track',id:String(form.get('id')).trim(),phone:String(form.get('phone')),firstName:String(form.get('firstName')).trim()});set(orderLabel(v.status)[lang]);setCarrier(v.carrier_name??'');setReference(v.tracking_number??'')}catch{set(words.error[lang])}finally{setBusy(false)}
+    try{const v=await commerce({action:'track',id:String(form.get('id')).trim(),phone:String(form.get('phone')).trim()});set(orderLabel(v.status)[lang]);setCarrier(v.carrier_name??'');setReference(v.tracking_number??'')}catch{set(words.error[lang])}finally{setBusy(false)}
   }}>
-    <label>{words.ref[lang]}<input name="id" defaultValue={initialId} maxLength={36} required/></label>
-    <label>{labels.name}<input name="firstName" autoComplete="given-name" maxLength={120} required/></label>
-    <label>{labels.phone}<input name="phone" type="tel" autoComplete="tel" dir="ltr" maxLength={25} required/></label>
-    <button className="button" disabled={busy}>{words.track[lang]}</button><div role="status"><strong>{status}</strong>{carrier&&<p>{labels.carrier}: {carrier}</p>}{reference&&<p>{labels.reference}: <bdi>{reference}</bdi></p>}</div>
+    <p className="tracking-hint">{labels.hint}</p>
+    <label>{words.ref[lang]}<input name="id" defaultValue={initialId} maxLength={36} autoComplete="off" required/></label>
+    <label>{labels.phone}<input name="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" maxLength={25} placeholder="+212 6 00 00 00 00" required/></label>
+    <button className="button tracking-submit" disabled={busy}>{busy?(lang==='ar'?'جارٍ البحث…':lang==='fr'?'Recherche…':'Searching…'):words.track[lang]}</button>
+    <div className="tracking-result" role="status" aria-live="polite">{status&&<strong>{status}</strong>}{carrier&&<p>{labels.carrier}: {carrier}</p>}{reference&&<p>{labels.reference}: <bdi>{reference}</bdi></p>}</div>
   </form>
 }
 

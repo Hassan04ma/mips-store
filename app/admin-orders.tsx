@@ -32,6 +32,18 @@ export function Pager({url,page,more,lang}:{url:string;page:number;more:boolean;
   </nav>
 }
 
+function OrderContact({order,lang}:{order:Order;lang:Lang}){
+  const raw=order.phone.replace(/[^\d]/g,'')
+  const phone=raw.startsWith('00')?raw.slice(2):raw.startsWith('0')?'212'+raw.slice(1):raw
+  const valid=/^[1-9]\d{7,14}$/.test(phone)
+  const message=tr('Bonjour, ici MIPS STORE. Pouvez-vous confirmer votre commande #'+order.id+' ?','السلام عليكم، معكم MIPS STORE. واش ممكن تأكدو الطلب رقم '+order.id+'؟','Hello, this is MIPS STORE. Could you confirm order #'+order.id+'?')[lang]
+  return <div style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',marginBlock:8}}>
+    <bdi>{order.phone}</bdi>
+    {valid&&<><a className="admin-primary-button" href={'tel:+'+phone} style={{textDecoration:'none'}}>☎ {tr('Appeler','اتصال','Call')[lang]}</a>
+    <a className="admin-primary-button" href={'https://wa.me/'+phone+'?text='+encodeURIComponent(message)} target="_blank" rel="noopener noreferrer" style={{background:'#08783e',color:'#fff',textDecoration:'none'}}>WhatsApp</a></>}
+  </div>
+}
+
 export function Orders({lang,orders,filter,carriers,page,count}:{lang:Lang;orders:Order[];filter:{q:string;status:string};page:number;count:number;carriers:Carrier[]}){
   const base='/'+lang+'/admin'
   const params=new URLSearchParams({q:filter.q,status:filter.status})
@@ -50,7 +62,7 @@ export function Orders({lang,orders,filter,carriers,page,count}:{lang:Lang;order
       <div className="admin-order-heading"><small><bdi>#{o.id}</bdi></small><span className={'admin-status status-'+o.status}>{orderLabel(o.status)[lang]}</span></div>
       <h3>{o.customer}</h3><p className="admin-order-total">{money(o.total,lang)}</p>
       <time dateTime={o.created_at}>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})}</time>
-      <a href={'tel:'+o.phone}><bdi>{o.phone}</bdi></a><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
+      <OrderContact order={o} lang={lang}/><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
       <ul>{o.order_items.map(item=><li key={item.sku}>{item.sku} × {item.quantity}</li>)}</ul>
       {orderTransitions[o.status]?.length>0&&<form className="admin-order-action" action={changeStatus.bind(null,lang,o.id)}>
         <select aria-label={copy.status[lang]} name="status">{orderTransitions[o.status].map(s=><option key={s} value={s}>{orderLabel(s)[lang]}</option>)}</select>

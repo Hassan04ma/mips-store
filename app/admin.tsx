@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import {staff,supaUrl} from '@/lib/db'
 import {defaultContact,defaultHome,resolveHome,tr,words,type Lang} from '@/lib/content'
-import {signIn,signOut,updateRecord,moderateReview,removeStaff} from '@/app/actions'
+import {signIn,signOut,updateRecord,moderateReviews,removeStaff} from '@/app/actions'
+import {ReviewModeration} from './admin-moderation'
 import {defaultFaq} from '@/lib/refinement'
 import {defaultSeo,labels,pages} from '@/lib/experience'
 import {MediaUpload,RecordEditor} from '@/app/admin-editor'
@@ -42,8 +43,24 @@ const templates={
 }
 const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','categories','variants'],sales:['orders','customers','finance','marketing','reviews'],store:['studio_home','home','store_pages','media','shipping','carriers','contact','seo'],system:['staff','audit']}
 const groupLabels={catalog:tr('Catalogue','الكتالوغ','Catalog'),sales:tr('Ventes','المبيعات','Sales'),store:tr('Paramètres du site','إعدادات المتجر','Website settings'),system:tr('Administration','الإدارة','Administration')}
+
+function deletedText(count:number,lang:Lang){
+  return tr(count+' élément(s) supprimé(s).','تم حذف '+count+' عنصر(اً).',count+' item(s) deleted.')[lang]
+}
+function errorText(error:string|undefined,field:string|undefined,code:string|undefined,lang:Lang){
+  const safe=(value:string|undefined)=>(value??'').replace(/[^\w., -]/g,'').slice(0,120)
+  switch(error){
+    case 'validation':return tr('Enregistrement refusé : vérifiez le champ ','لم يتم الحفظ: راجع الحقل ','Not saved: check the field ')[lang]+safe(field)+tr(' (texte requis en FR, AR et EN, prix et chemins de médias valides).',' (النص مطلوب بالفرنسية والعربية والإنجليزية، وأثمنة وروابط وسائط صحيحة).',' (text is required in FR, AR and EN, with valid prices and media paths).')[lang]
+    case 'forbidden':return tr('Action non autorisée pour votre rôle.','هذا الإجراء غير مسموح لصلاحيتك.','This action is not allowed for your role.')[lang]
+    case 'session':return tr('Session expirée. Reconnectez-vous puis réessayez.','انتهت الجلسة. سجّل الدخول من جديد ثم أعد المحاولة.','Session expired. Sign in again and retry.')[lang]
+    case 'selection':return tr('Sélectionnez au moins un élément.','اختر عنصراً واحداً على الأقل.','Select at least one item.')[lang]
+    case 'confirm':return tr('Suppression annulée : confirmation manquante.','تم إلغاء الحذف: لم يتم التأكيد.','Deletion cancelled: confirmation missing.')[lang]
+    case 'database':return tr('La base de données a refusé l’enregistrement','رفضت قاعدة البيانات الحفظ','The database rejected the change')[lang]+(code?' ('+safe(code)+')':'')+tr(' — vérifiez que la catégorie / le produit lié existe.',' — تأكد من وجود التصنيف أو المنتوج المرتبط.',' — check that the linked category / product exists.')[lang]
+    default:return words.error[lang]
+  }
+}
 export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|undefined>}){
-  const {tab,error,saved}=query
+  const {tab,error,saved,deleted}=query
   const user=await staff(),base='/'+lang,storeUrl=(process.env.NEXT_PUBLIC_SITE_URL??'').replace(/\/$/,'')+ '/'+lang
   if(!user)return <main className="admin-login-page">
     <div className="admin-login-brand"><img className="admin-logo" src="/assets/mips-logo-transparent.png" width="180" alt="MIPS STORE"/></div>
@@ -100,14 +117,16 @@ export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|u
       </header>
       <main className="admin-content">
         <div className="admin-page-heading"><div><p className="admin-eyebrow">MIPS STORE / {user.role.toUpperCase()}</p><h1>{tabs[section][lang]}</h1></div>{section==='dashboard'&&<span className="admin-date-label">{tr('Vue générale de la boutique','نظرة عامة على المتجر','Store overview')[lang]}</span>}</div>
-        {saved&&<p className="admin-alert success" role="status">{labels.saved[lang]}</p>}{(error||loadError)&&<p className="admin-alert error" role="alert">{words.error[lang]}</p>}
+        {saved&&<p className="admin-alert success" role="status">✓ {labels.saved[lang]}</p>}
+        {deleted&&/^\d+$/.test(deleted)&&<p className="admin-alert success" role="status">✓ {deletedText(Number(deleted),lang)}</p>}
+        {(error||loadError)&&<p className="admin-alert error" role="alert">{errorText(error,query.field,query.code,lang)}</p>}
         {section==='dashboard'&&<div className="admin-dashboard">
           <AdminRefresh/>
           {metrics?.data&&<SalesOverview lang={lang} orders={orders} metrics={metrics.data as OrderMetrics} days={days}/>}
           <section className="admin-quick-links"><h2>{tr('Accès rapides','وصول سريع','Quick access')[lang]}</h2><div>{allowed.filter(k=>!['dashboard','staff'].includes(k)).slice(0,8).map(k=><Link key={k} href={base+'/admin?tab='+k}><span>{tabs[k][lang]}</span><b>↗</b></Link>)}</div></section>
         </div>}
         {section==='dashboard'&&allowed.includes('variants')&&<LowStock lang={lang} client={user.client}/>}
-        {section==='orders'&&!loadError&&<Orders lang={lang} orders={orders} filter={filter} carriers={carriers?.data??[]} page={page} count={orderRows?.count??0}/>}
+        {section==='orders'&&!loadError&&<Orders lang={lang} orders={orders} filter={filter} carriers={carriers?.data??[]} page={page} count={orderRows?.count??0} canDelete={user.role==='owner'}/>}
         {section==='customers'&&!loadError&&<Customers lang={lang} customers={(customers?.data??[]) as OrderCustomer[]} page={page} count={customers?.count??0}/>}
         {!['dashboard','orders','customers'].includes(section)&&<Editor lang={lang} section={section} client={user.client}/>}
       </main>
@@ -145,7 +164,8 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
   }
   if(section==='reviews'){
     const {data,error}=await client.from('product_reviews').select('id,product,rating,body,approved,photo_path,created_at').order('created_at',{ascending:false}).limit(100)
-    return <section className="admin-reviews-grid">{data?.map(r=><form className="admin-review-card" key={r.id} action={moderateReview.bind(null,lang,r.id,!r.approved)}><div className="admin-review-top"><b>{r.product}</b><span className={'admin-status '+(r.approved?'status-delivered':'status-new')}>{r.approved?tr('Publié','منشور','Published')[lang]:tr('À modérer','بانتظار المراجعة','Pending review')[lang]}</span></div><h3>{r.rating}/5</h3><time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString(lang)}</time><p>{r.body}</p>{r.photo_path&&<a href={'/api/review-photo/'+r.id}><img src={'/api/review-photo/'+r.id} alt={labels.review[lang]} width="180" height="180"/></a>}<button className="admin-primary-button">{r.approved?tr('Masquer','إخفاء','Hide')[lang]:tr('Approuver','الموافقة','Approve')[lang]}</button></form>)}{!data?.length&&!error&&<p className="admin-empty-state">{words.empty[lang]}</p>}{error&&<p role="alert">{words.error[lang]}</p>}</section>
+    if(error)return <p role="alert">{words.error[lang]}</p>
+    return <ReviewModeration lang={lang} reviews={data??[]} action={moderateReviews.bind(null,lang)}/>
   }
   if(section==='media'){
     const {data,error}=await client.storage.from('mips-media').list('',{limit:100,sortBy:{column:'name',order:'asc'}})
@@ -153,16 +173,21 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
   }
   if(section==='contact'||section==='home'||section==='seo'){
     const r=await client.from('settings').select('value').eq('key',section).maybeSingle()
-    return <RecordEditor key={JSON.stringify(r.data?.value)} lang={lang} value={JSON.parse(JSON.stringify(section==='home'?{...resolveHome(r.data?.value),faq:r.data?.value.faq??defaultFaq,slides:resolveHome(r.data?.value).slides.map((slide:NonNullable<typeof defaultHome.slides>[number])=>({mobileImage:'',mobilePosition:'bottom',cta:{fr:'',ar:'',en:''},href:'/shop',...slide}))}:r.data?.value??(section==='seo'?defaultSeo:defaultContact)))} kind={section} action={edit}/>
+    return <RecordEditor key={JSON.stringify(r.data?.value)} lang={lang} value={JSON.parse(JSON.stringify(section==='home'?{...resolveHome(r.data?.value),faq:r.data?.value.faq??defaultFaq,slides:resolveHome(r.data?.value).slides.map((slide:NonNullable<typeof defaultHome.slides>[number])=>({mobileImage:'',mobilePosition:'bottom',cta:{fr:'',ar:'',en:''},href:'/shop',...slide}))}:section==='seo'?(r.data?.value??defaultSeo):{...defaultContact,...r.data?.value,brandName:'MIPS STORE'}))} kind={section} action={edit}/>
   }
   if(!Object.hasOwn(templates,section))return null
   const key=section as keyof typeof templates
-  const r=await client.from(key).select('*').limit(250)
+  const [r,links]=await Promise.all([
+    client.from(key).select('*').limit(250),
+    key==='products'?client.from('categories').select('slug,title').order('slug'):key==='variants'?client.from('products').select('slug,title').order('slug'):null,
+  ])
+  const choices=(links?.data??[]).map(row=>({value:String(row.slug),label:String(row.title?.[lang]||row.slug)+' · '+row.slug}))
+  const options=key==='products'?{category:choices}:key==='variants'?{product:choices}:undefined
   return <section className="admin-editor-list">
-    <details className="admin-add-record"><summary>{tr('Ajouter un élément','إضافة عنصر','Add new item')[lang]} +</summary>{key==='products'?<ProductEditor lang={lang} value={templates.products} action={edit}/>:<RecordEditor lang={lang} value={templates[key]} kind={key} action={edit}/>}</details>
+    <details className="admin-add-record"><summary>{tr('Ajouter un élément','إضافة عنصر','Add new item')[lang]} +</summary>{key==='products'?<ProductEditor lang={lang} value={templates.products} action={edit} categories={choices}/>:<RecordEditor lang={lang} value={templates[key]} kind={key} action={edit} options={options}/>}</details>
     {(r.data??[]).filter(row=>key!=='staff'||row.role!=='owner').map((row,index)=><details key={String(row.slug??row.sku??row.code??row.id??index)}>
       <summary>{String(row.title?.[lang]??row.city?.[lang]??row.sku??row.code??row.id)}</summary>
-      {key==='products'?<ProductEditor key={JSON.stringify(row)} lang={lang} value={{...templates.products,...row}} action={edit}/>:<RecordEditor key={JSON.stringify(row)} lang={lang} value={row} kind={key} action={edit}/>}
+      {key==='products'?<ProductEditor key={JSON.stringify(row)} lang={lang} value={{...templates.products,...row}} action={edit} categories={choices}/>:<RecordEditor key={JSON.stringify(row)} lang={lang} value={row} kind={key} action={edit} options={options}/>}
       {key==='staff'&&<form action={removeStaff.bind(null,lang,String(row.id))}><button>{words.remove[lang]}</button></form>}
     </details>)}
     {r.error&&<p role="alert">{words.error[lang]}</p>}

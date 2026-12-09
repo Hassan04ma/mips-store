@@ -1,18 +1,19 @@
 'use server'
 import {redirect} from 'next/navigation'
+import {revalidatePath} from 'next/cache'
 import {z} from 'zod'
 import {isLang,tr} from '@/lib/content'
 import {orderStatuses} from '@/lib/orders'
 import {canManageOrders} from '@/lib/admin-orders'
 import {pages} from '@/lib/experience'
-import {session,staff} from '@/lib/db'
+import {session,staff,service} from '@/lib/db'
 
 const localized=z.object({fr:z.string().trim().min(1).max(1500),ar:z.string().trim().min(1).max(1500),en:z.string().trim().min(1).max(1500)})
 const slug=z.string().regex(/^[a-z0-9-]{1,80}$/)
 const price=z.number().int().min(1).max(100000)
 const imagePath=/\.(jpe?g|webp|png)$/i
 const asset=z.string().max(600).refine(value=>{
-  if(/^\/assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(jpe?g|webp|png|mp4|webm)$/i.test(value))return true
+  if(!value.includes('..')&&/^\/assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(jpe?g|webp|png|mp4|webm)$/i.test(value))return true
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL
   if(!url)return false
   return value.startsWith(new URL(url).origin+'/storage/v1/object/public/mips-media/')&&/\.(jpe?g|webp|png|mp4|webm)$/i.test(value)
@@ -22,7 +23,7 @@ const phone=z.string().regex(/^\+212[567]\d{8}$/)
 const recordSchemas={
   products:z.object({slug,category:slug,title:localized,description:localized,media:z.array(asset).max(100),seo_title:z.object({fr:z.string().max(160),ar:z.string().max(160),en:z.string().max(160)}).optional(),seo_description:z.object({fr:z.string().max(320),ar:z.string().max(320),en:z.string().max(320)}).optional(),tags:z.array(z.string().trim().min(1).max(60)).max(30).optional(),active:z.boolean(),featured:z.boolean().optional(),new_arrival:z.boolean().optional()}),
   categories:z.object({slug,title:localized,active:z.boolean()}),
-  variants:z.object({sku:z.string().regex(/^[A-Za-z0-9-]{1,80}$/),product:slug,color:localized,size:z.number().int().min(15).max(60),price,old_price:price.nullable(),stock:z.number().int().min(0).max(1000000),active:z.boolean()}).refine(v=>v.old_price===null||v.old_price>v.price),
+  variants:z.object({sku:z.string().regex(/^[A-Za-z0-9-]{1,80}$/),product:slug,color:localized,size:z.number().int().min(15).max(60),price,old_price:price.nullable(),stock:z.number().int().min(0).max(1000000),active:z.boolean()}).refine(v=>v.old_price===null||v.old_price>v.price,{path:['old_price']}),
   shipping:z.object({fee:z.number().int().min(0).max(1000),free_from:z.number().int().positive().nullable(),active:z.boolean(),estimate:z.object({fr:z.string().trim().max(150),ar:z.string().trim().max(150),en:z.string().trim().max(150)})}),
   coupons:z.object({code:z.string().regex(/^[A-Z0-9-]{3,32}$/),percent:z.number().int().min(1).max(90),active:z.boolean()}),
   staff:z.object({id:z.uuid(),role:z.enum(['catalog','fulfillment'])}),
@@ -47,23 +48,36 @@ export async function signOut(lang:string){
   await supabase?.auth.signOut({scope:'local'})
   redirect(prefix(lang))
 }
+/** Refreshes every storefront route after admin changes so visitors see them on their next request. */
+function refreshStore(){
+  try{revalidatePath('/','layout')}catch{/* rendering is dynamic; nothing cached to clear */}
+}
+const fieldPath=(issues:{path:PropertyKey[]}[])=>encodeURIComponent(issues.slice(0,3).map(issue=>issue.path.map(String).join('.')||'form').join(', '))
 export async function updateRecord(lang:string,section:string,form:FormData){
   if(!Object.hasOwn(definitions,section))redirect(prefix(lang)+'?error=1')
   const target=section as keyof typeof definitions
   const user=await staff()
+  const url=prefix(lang)+'?tab='+target
+  if(!user)redirect(prefix(lang)+'?error=session')
   let value:unknown
   try{const raw=String(form.get('payload'));if(raw.length<=32000)value=JSON.parse(raw)}catch{}
   const parsed=definitions[target].safeParse(value)
-  const url=prefix(lang)+'?tab='+target
-  const allowed=user?.role==='owner'||user?.role==='catalog'&&['products','categories','variants','coupons','home','studio_home'].includes(target)||user?.role==='fulfillment'&&target==='shipping'
-  if(!user||!allowed||!parsed.success)redirect(url+'&error=1')
-  if(target==='staff'&&'id' in parsed.data&&parsed.data.id===user.id)redirect(url+'&error=1')
+  const allowed=user.role==='owner'||user.role==='catalog'&&['products','categories','variants','coupons','home','studio_home'].includes(target)||user.role==='fulfillment'&&target==='shipping'
+  if(!allowed)redirect(url+'&error=forbidden')
+  if(!parsed.success)redirect(url+'&error=validation&field='+fieldPath(parsed.error.issues))
+  if(target==='staff'&&'id' in parsed.data&&parsed.data.id===user.id)redirect(url+'&error=forbidden')
   const result=target==='contact'||target==='home'||target==='studio_home'||target==='seo'
-    ?await user.client.from('settings').upsert({key:target,value:parsed.data})
+    ?await user.client.from('settings').upsert({key:target,value:parsed.data}).select('key')
     :target==='shipping'
-      ?await user.client.from('shipping').upsert({code:'morocco',city:tr('Maroc','المغرب','Morocco'),...parsed.data})
-      :await user.client.from(target).upsert<Record<string,unknown>>(parsed.data)
-  redirect(url+(result.error?'&error=1':'&saved=1'))
+      ?await user.client.from('shipping').upsert({code:'morocco',city:tr('Maroc','المغرب','Morocco'),...parsed.data}).select('code')
+      :await user.client.from(target).upsert<Record<string,unknown>>(parsed.data).select()
+  if(result.error){
+    console.error('Admin save failed',{section:target,code:result.error.code,message:result.error.message})
+    redirect(url+'&error=database&code='+encodeURIComponent(result.error.code??''))
+  }
+  if(!result.data?.length)redirect(url+'&error=forbidden')
+  refreshStore()
+  redirect(url+'&saved=1')
 }
 export async function changeStatus(lang:string,id:string,form:FormData){
   const user=await staff()
@@ -71,15 +85,60 @@ export async function changeStatus(lang:string,id:string,form:FormData){
   const url=prefix(lang)+'?tab=orders'
   if(!user||!canManageOrders(user.role)||!data.success)redirect(url+'&error=1')
   const r=await user.client.rpc('change_order_status',{p_id:data.data.id,p_status:data.data.status})
+  if(!r.error&&r.data)refreshStore()
   redirect(url+(!r.error&&r.data?'&saved=1':'&error=1'))
 }
 
 export async function moderateReview(lang:string,id:string,approved:boolean){
+  const form=new FormData();form.set('ids',id);form.set('op',approved?'approve':'hide')
+  await moderateReviews(lang,form)
+}
+
+const idList=(form:FormData,max:number)=>{
+  const ids=[...new Set(form.getAll('ids').map(String))]
+  return ids.length>=1&&ids.length<=max&&ids.every(id=>z.uuid().safeParse(id).success)?ids:null
+}
+
+export async function moderateReviews(lang:string,form:FormData){
   const url=prefix(lang)+'?tab=reviews'
   const user=await staff()
-  if(!user||!['owner','catalog'].includes(user.role)||!z.uuid().safeParse(id).success)redirect(url+'&error=1')
-  const result=await user.client.from('product_reviews').update({approved}).eq('id',id)
-  redirect(url+(result.error?'&error=1':'&saved=1'))
+  const ids=idList(form,100),op=z.enum(['approve','hide','delete']).safeParse(form.get('op'))
+  if(!user||!['owner','catalog'].includes(user.role))redirect(url+'&error=forbidden')
+  if(!ids||!op.success)redirect(url+'&error=selection')
+  if(op.data==='delete'&&form.get('confirm')!=='yes')redirect(url+'&error=confirm')
+  if(op.data==='delete'){
+    const result=await user.client.from('product_reviews').delete().in('id',ids).select('id,photo_path')
+    if(result.error)redirect(url+'&error=database&code='+encodeURIComponent(result.error.code??''))
+    const photos=(result.data??[]).map(row=>row.photo_path).filter((path):path is string=>Boolean(path))
+    if(photos.length){
+      const removed=await service()?.storage.from('mips-review-photos').remove(photos)
+      if(removed?.error)console.error('Review photos not removed',{count:photos.length,message:removed.error.message})
+    }
+    refreshStore()
+    redirect(url+'&deleted='+(result.data?.length??0))
+  }
+  const result=await user.client.from('product_reviews').update({approved:op.data==='approve'}).in('id',ids).select('id')
+  if(result.error)redirect(url+'&error=database&code='+encodeURIComponent(result.error.code??''))
+  if(!result.data?.length)redirect(url+'&error=forbidden')
+  refreshStore()
+  redirect(url+'&saved=1')
+}
+
+export async function deleteOrders(lang:string,form:FormData){
+  const back=z.string().regex(/^[a-z0-9_=&%.+-]{0,300}$/i).safeParse(form.get('back'))
+  const url=prefix(lang)+'?tab=orders'+(back.success&&back.data?'&'+back.data:'')
+  const user=await staff()
+  if(!user||user.role!=='owner')redirect(url+'&error=forbidden')
+  const ids=idList(form,200)
+  if(!ids)redirect(url+'&error=selection')
+  if(form.get('confirm')!=='yes')redirect(url+'&error=confirm')
+  const result=await user.client.rpc('mips_delete_orders',{p_ids:ids,p_restock:form.get('restock')==='on'})
+  if(result.error){
+    console.error('Order deletion failed',{code:result.error.code,message:result.error.message})
+    redirect(url+'&error=database&code='+encodeURIComponent(result.error.code??''))
+  }
+  refreshStore()
+  redirect(url+'&deleted='+Number(result.data??0))
 }
 
 export async function setDelivery(lang:string,id:string,form:FormData){

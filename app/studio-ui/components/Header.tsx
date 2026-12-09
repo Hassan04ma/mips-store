@@ -35,6 +35,7 @@ export const Header: React.FC<HeaderProps> = ({
   locale,
   onChangeLocale,
   t,
+  contact,
   design,
   activeRoute,
   onNavigate,

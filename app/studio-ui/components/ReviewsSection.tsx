@@ -19,7 +19,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({
   onOpenProduct,
 }) => {
   const demo = !reviews.length && process.env.NEXT_PUBLIC_SITE_URL === 'https://mips-store-staging.mipsstore-ma.workers.dev';
-  if (!reviews.length && !demo) return null;
+
   const examples = [
     ['Youssef · Casablanca',5,'جودة زوينة والصابو مريح بزاف، عجبني الفينيش ديالو.'],
     ['Mohamed · Agadir',5,'المنتوج زوين والخياطة متقونة، شكراً على الخدمة.'],
@@ -40,6 +40,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({
         <p className="text-sm text-[#5C574F] mt-1">{demo ? demoLabel : t.reviews.subheading}</p>
       </div>
 
+      {!displayed.length && <p className="text-center text-sm text-[#5C574F] py-6">{locale === "ar" ? "لا توجد تقييمات معتمدة بعد" : locale === "fr" ? "Aucun avis client publié pour le moment." : "No published customer reviews yet."}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {displayed.slice(0, 6).map((rev) => {
           const color = product.colors.find((c) => c.key === rev.colorKey);

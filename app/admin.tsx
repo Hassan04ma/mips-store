@@ -27,8 +27,8 @@ const tabs={
 }
 type Tab=keyof typeof tabs
 const access:Record<string,Tab[]>={
- owner:Object.keys(tabs) as Tab[],
- catalog:['dashboard','products','categories','variants','coupons','marketing','home','studio_home','reviews','media'],
+ owner:Object.keys(tabs).filter(k=>k!=='coupons') as Tab[],
+ catalog:['dashboard','products','categories','variants','marketing','home','studio_home','reviews','media'],
  fulfillment:['dashboard','orders','customers','shipping','carriers']
 }
 const blank=tr('','','')
@@ -40,7 +40,7 @@ const templates={
  coupons:{code:'',percent:10,active:false},
  staff:{id:'',role:'catalog'}
 }
-const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','categories','variants'],sales:['orders','customers','finance','marketing','coupons','reviews'],store:['studio_home','home','store_pages','media','shipping','carriers','contact','seo'],system:['staff','audit']}
+const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','categories','variants'],sales:['orders','customers','finance','marketing','reviews'],store:['studio_home','home','store_pages','media','shipping','carriers','contact','seo'],system:['staff','audit']}
 const groupLabels={catalog:tr('Catalogue','الكتالوغ','Catalog'),sales:tr('Ventes','المبيعات','Sales'),store:tr('Paramètres du site','إعدادات المتجر','Website settings'),system:tr('Administration','الإدارة','Administration')}
 export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|undefined>}){
   const {tab,error,saved}=query
@@ -117,11 +117,9 @@ export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|u
 async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNullable<Awaited<ReturnType<typeof staff>>>['client']}) {
   const edit=updateRecord.bind(null,lang,section)
   if(section==='marketing'){
-    const result=await client.from('coupons').select('code',{head:true,count:'exact'}).eq('active',true)
     return <section className="admin-panel stack">
-      {result.error?<p role="alert">{words.error[lang]}</p>:<p>{tr('Coupons actifs','الكوبونات النشطة','Active coupons')[lang]} · {result.count??0}</p>}
       <p>{tr('Gérez les annonces et les offres publiées sur la boutique.','أدر الإعلانات والعروض المنشورة في المتجر.','Manage announcements and offers published in the store.')[lang]}</p>
-      <div className="admin-pages">{(['coupons','home','products'] as const).map(k=><Link key={k} href={'/'+lang+'/admin?tab='+k}>{tabs[k][lang]}</Link>)}</div>
+      <div className="admin-pages">{(['home','products'] as const).map(k=><Link key={k} href={'/'+lang+'/admin?tab='+k}>{tabs[k][lang]}</Link>)}</div>
     </section>
   }
   if(section==='carriers')return <CarrierSettings lang={lang} client={client}/>

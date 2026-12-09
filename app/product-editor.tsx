@@ -22,6 +22,7 @@ export function ProductEditor({lang,value,action}:{lang:Lang;value:ProductDraft;
  return <form className="admin-product-editor" action={action}>
   <input type="hidden" name="payload" value={JSON.stringify({...draft,media})}/>
   <div className="admin-product-primary">
+   <button className="admin-product-submit" type="submit" disabled={pending} style={{width:"100%",minHeight:48}}>{pending?"…":label.save}</button>
    <section className="admin-product-card"><h2>{label.info}</h2>
     <div className="admin-product-locales">{languages.map(code=><button type="button" key={code} onClick={()=>setLocale(code)} aria-pressed={locale===code} className={locale===code?'current':''}>{code==='fr'?'Français':code==='ar'?'العربية':'English'}</button>)}</div>
     <label>{label.title}<input required maxLength={1500} dir={locale==='ar'?'rtl':'ltr'} value={draft.title[locale]} onChange={e=>setTranslation('title',e.target.value)}/></label>

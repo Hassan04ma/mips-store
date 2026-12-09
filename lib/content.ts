@@ -35,7 +35,7 @@ export const words={
   delivered:tr('Livrée','تم التوصيل','Delivered'), cancelled:tr('Annulée','ملغى','Cancelled'), returned:tr('Retour','مرتجع','Returned')
 }
 export type Variant={sku:string;product:string;color:Translation;size:number;price:number;old_price:number|null;stock:number;active:boolean}
-export type Product={slug:string;category:string;title:Translation;description:Translation;media:string[];active:boolean;featured?:boolean;new_arrival?:boolean}
+export type Product={slug:string;category:string;title:Translation;description:Translation;media:string[];seo_title?:Translation;seo_description?:Translation;tags?:string[];active:boolean;featured?:boolean;new_arrival?:boolean}
 export type Category={slug:string;title:Translation;active:boolean}
 export type Shipping={code:string;city:Translation;fee:number;free_from:number|null;active:boolean;estimate?:Translation|null}
 export type Contact={brandName:string;phone:string;whatsapp:string;email:string;instagram:string;tiktok:string}

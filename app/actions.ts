@@ -20,7 +20,7 @@ const asset=z.string().max(600).refine(value=>{
 const photoAsset=asset.refine(value=>imagePath.test(value))
 const phone=z.string().regex(/^\+212[567]\d{8}$/)
 const recordSchemas={
-  products:z.object({slug,category:slug,title:localized,description:localized,media:z.array(asset).max(16),active:z.boolean(),featured:z.boolean().optional(),new_arrival:z.boolean().optional()}),
+  products:z.object({slug,category:slug,title:localized,description:localized,media:z.array(asset).max(100),seo_title:z.object({fr:z.string().max(160),ar:z.string().max(160),en:z.string().max(160)}).optional(),seo_description:z.object({fr:z.string().max(320),ar:z.string().max(320),en:z.string().max(320)}).optional(),tags:z.array(z.string().trim().min(1).max(60)).max(30).optional(),active:z.boolean(),featured:z.boolean().optional(),new_arrival:z.boolean().optional()}),
   categories:z.object({slug,title:localized,active:z.boolean()}),
   variants:z.object({sku:z.string().regex(/^[A-Za-z0-9-]{1,80}$/),product:slug,color:localized,size:z.number().int().min(15).max(60),price,old_price:price.nullable(),stock:z.number().int().min(0).max(1000000),active:z.boolean()}).refine(v=>v.old_price===null||v.old_price>v.price),
   shipping:z.object({fee:z.number().int().min(0).max(1000),free_from:z.number().int().positive().nullable(),active:z.boolean(),estimate:z.object({fr:z.string().trim().max(150),ar:z.string().trim().max(150),en:z.string().trim().max(150)})}),

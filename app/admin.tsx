@@ -5,6 +5,7 @@ import {signIn,signOut,updateRecord,moderateReview,removeStaff} from '@/app/acti
 import {defaultFaq} from '@/lib/refinement'
 import {defaultSeo,labels,pages} from '@/lib/experience'
 import {MediaUpload,RecordEditor} from '@/app/admin-editor'
+import {ProductEditor} from '@/app/product-editor'
 import {Customers,Orders,SalesOverview} from '@/app/admin-orders'
 import {orderFilters,searchOrders,type OrderCustomer,type OrderMetrics} from '@/lib/admin-orders'
 import type {Order} from '@/lib/orders'
@@ -32,7 +33,7 @@ const access:Record<string,Tab[]>={
 }
 const blank=tr('','','')
 const templates={
- products:{slug:'',category:'sabots',title:blank,description:blank,media:[],featured:false,new_arrival:false,active:false},
+ products:{slug:'',category:'sabots',title:blank,description:blank,seo_title:blank,seo_description:blank,tags:[] as string[],media:[],featured:false,new_arrival:false,active:false},
  categories:{slug:'',title:blank,active:false},
  variants:{sku:'',product:'',color:blank,size:40,price:220,old_price:null,stock:0,active:false},
  shipping:{code:'',city:blank,fee:0,free_from:null,estimate:blank,active:false},
@@ -160,10 +161,10 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
   const key=section as keyof typeof templates
   const r=await client.from(key).select('*').limit(250)
   return <section className="admin-editor-list">
-    <details className="admin-add-record"><summary>{tr('Ajouter un élément','إضافة عنصر','Add new item')[lang]} +</summary><RecordEditor lang={lang} value={templates[key]} kind={key} action={edit}/></details>
+    <details className="admin-add-record"><summary>{tr('Ajouter un élément','إضافة عنصر','Add new item')[lang]} +</summary>{key==='products'?<ProductEditor lang={lang} value={templates.products} action={edit}/>:<RecordEditor lang={lang} value={templates[key]} kind={key} action={edit}/>}</details>
     {(r.data??[]).filter(row=>key!=='staff'||row.role!=='owner').map((row,index)=><details key={String(row.slug??row.sku??row.code??row.id??index)}>
       <summary>{String(row.title?.[lang]??row.city?.[lang]??row.sku??row.code??row.id)}</summary>
-      <RecordEditor key={JSON.stringify(row)} lang={lang} value={row} kind={key} action={edit}/>
+      {key==='products'?<ProductEditor key={JSON.stringify(row)} lang={lang} value={{...templates.products,...row}} action={edit}/>:<RecordEditor key={JSON.stringify(row)} lang={lang} value={row} kind={key} action={edit}/>}
       {key==='staff'&&<form action={removeStaff.bind(null,lang,String(row.id))}><button>{words.remove[lang]}</button></form>}
     </details>)}
     {r.error&&<p role="alert">{words.error[lang]}</p>}

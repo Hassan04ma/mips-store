@@ -58,7 +58,25 @@ export function RecordEditor({lang,value,action,kind}:{lang:Lang;value:RecordDat
   </form>
 }
 
-async function uploadMedia(file:File):Promise<string>{
+async function normalizePhoto(file:File):Promise<File>{
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type))return file
+  const image=await createImageBitmap(file)
+  try{
+    const canvas=document.createElement('canvas');canvas.width=800;canvas.height=800
+    const ctx=canvas.getContext('2d')
+    if(!ctx)throw new Error('Image unavailable')
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,800,800)
+    const scale=Math.min(800/image.width,800/image.height)
+    const w=image.width*scale,h=image.height*scale
+    ctx.drawImage(image,(800-w)/2,(800-h)/2,w,h)
+    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Conversion failed')),'image/webp',.88))
+    return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.webp',{type:'image/webp'})
+  }finally{image.close()}
+}
+export async function uploadMedia(original:File):Promise<string>{
+  if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(original.type)||original.size>50*1024*1024)throw new Error('Invalid file')
+  const file=await normalizePhoto(original)
+  if(file.size>50*1024*1024)throw new Error('File too large')
   const response=await fetch('/api/media',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mime:file.type})})
   if(!response.ok)throw new Error('Unable to create media upload')
   const {url,publicUrl}=await response.json()
@@ -72,12 +90,12 @@ async function uploadMedia(file:File):Promise<string>{
 export function MediaUpload({lang}:{lang:Lang}){
   const router=useRouter()
   const [pending,setPending]=useState(false),[error,setError]=useState(false)
-  return <div className="admin-panel stack"><label>{labels.upload[lang==='fr'?0:lang==='ar'?1:2]}<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={pending} onChange={async e=>{
-    const file=e.currentTarget.files?.[0]
+  return <div className="admin-panel stack"><label>{labels.upload[lang==='fr'?0:lang==='ar'?1:2]}<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={pending} onChange={async e=>{
+    const files=Array.from(e.currentTarget.files??[])
     e.currentTarget.value=''
-    if(!file)return
+    if(!files.length)return
     setPending(true)
     setError(false)
-    try{await uploadMedia(file);router.refresh()}catch{setError(true)}finally{setPending(false)}
+    try{for(const file of files)await uploadMedia(file);router.refresh()}catch{setError(true)}finally{setPending(false)}
   }}/></label>{error&&<p role="alert">{words.error[lang]}</p>}</div>
 }

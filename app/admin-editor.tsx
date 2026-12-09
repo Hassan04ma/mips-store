@@ -23,13 +23,14 @@ const labels:Record<string,[string,string,string]>={
 export function RecordEditor({lang,value,action,kind}:{lang:Lang;value:RecordData;action:(form:FormData)=>void;kind:string}){
   const [data,set]=useState(value),[notice,setNotice]=useState('')
   const busy=useRef(false)
+  const [uploading,setUploading]=useState(false)
   const i=lang==='fr'?0:lang==='ar'?1:2
   const label=(key:string)=>labels[key]?.[i]??key
   async function upload(file:File|undefined,change:(url:string)=>void){
     if(!file||busy.current)return
-    busy.current=true
+    busy.current=true;setUploading(true)
     try{change(await uploadMedia(file));setNotice('✓')}catch{setNotice(words.error[lang])}
-    finally{busy.current=false}
+    finally{busy.current=false;setUploading(false)}
   }
   function editor(key:string,v:Data,change:(next:Data)=>void){
     if(typeof v==='boolean')return <label><span>{label(key)}</span><input type="checkbox" checked={v} onChange={e=>change(e.target.checked)}/></label>
@@ -53,9 +54,9 @@ export function RecordEditor({lang,value,action,kind}:{lang:Lang;value:RecordDat
   const normalized=kind==='products'?{...data,media:(data.media as Data[]).filter(Boolean)}:data
   return <form className="panel stack" action={action}>
     <input type="hidden" name="payload" value={JSON.stringify(normalized)}/>
-    <button type="submit" className="admin-primary-button" style={{width:"100%",minHeight:48}}>{words.save[lang]}</button>
+    <button type="submit" disabled={uploading} className="admin-primary-button" style={{width:"100%",minHeight:48}}>{words.save[lang]}</button>
     {Object.entries(data).map(([key,v])=><div key={key}>{editor(key,v,next=>set({...data,[key]:next}))}</div>)}
-    <button type="submit" className="admin-primary-button" style={{width:"100%",minHeight:48}}>{words.save[lang]}</button><span role="status">{notice}</span>
+    <button type="submit" disabled={uploading} className="admin-primary-button" style={{width:"100%",minHeight:48}}>{words.save[lang]}</button><span role="status">{notice}</span>
   </form>
 }
 

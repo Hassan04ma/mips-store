@@ -16,6 +16,11 @@ export async function proxy(request:NextRequest){
     target.search=request.nextUrl.search
     return NextResponse.redirect(target)
   }
+  if (request.nextUrl.pathname === '/') {
+    const target = request.nextUrl.clone()
+    target.pathname = '/fr'
+    return NextResponse.redirect(target)
+  }
   request.headers.set('x-mips-locale',lang||'fr')
   const designRoute=!section||['checkout','size-guide','contact'].includes(section)||
     (section==='product'&&(!slug||Boolean(studioColor(slug))))

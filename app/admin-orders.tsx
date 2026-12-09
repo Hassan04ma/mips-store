@@ -64,10 +64,14 @@ export function Orders({lang,orders,filter,carriers,page,count}:{lang:Lang;order
       <time dateTime={o.created_at}>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})}</time>
       <OrderContact order={o} lang={lang}/><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
       <ul>{o.order_items.map(item=><li key={item.sku}>{item.sku} × {item.quantity}</li>)}</ul>
-      {orderTransitions[o.status]?.length>0&&<form className="admin-order-action" action={changeStatus.bind(null,lang,o.id)}>
-        <select aria-label={copy.status[lang]} name="status">{orderTransitions[o.status].map(s=><option key={s} value={s}>{orderLabel(s)[lang]}</option>)}</select>
-        <button className="admin-primary-button">{words.save[lang]}</button>
-      </form>}
+      <section aria-label={copy.status[lang]} style={{marginBlock:12}}>
+        <strong>{copy.status[lang]}</strong>
+        <div style={{display:'flex',flexWrap:'wrap',gap:6,marginBlock:8}}>
+          {orderStatuses.map(status=><form key={status} action={changeStatus.bind(null,lang,o.id)} style={{margin:0}}>
+            <button type="submit" name="status" value={status} disabled={!orderTransitions[o.status]?.includes(status)} aria-current={o.status===status?'step':undefined} className={'admin-status status-'+status} style={{border:o.status===status?'2px solid currentColor':'1px solid currentColor',padding:'8px 10px',borderRadius:8,opacity:o.status===status||orderTransitions[o.status]?.includes(status)?1:0.45,cursor:orderTransitions[o.status]?.includes(status)?'pointer':'default',fontWeight:o.status===status?700:500}}>{o.status===status?'✓ ':''}{orderLabel(status)[lang]}</button>
+          </form>)}
+        </div>
+      </section>
       <details className="admin-delivery-fields"><summary>{words.delivery[lang]}</summary>
         <form className="stack" action={setDelivery.bind(null,lang,o.id)}>
           <label>{copy.carrier[lang]}<select name="carrier" defaultValue={o.carrier_name??''}>

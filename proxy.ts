@@ -4,6 +4,18 @@ import {authCookieOptions} from '@/lib/auth-cookies'
 import {NextResponse,type NextRequest} from 'next/server'
 export async function proxy(request:NextRequest){
   const [,lang,section,slug]=request.nextUrl.pathname.split('/')
+  const adminHost=process.env.ADMIN_HOST
+  const host=request.nextUrl.hostname
+  if(adminHost && host===adminHost && section!=='admin'){
+    const target=request.nextUrl.clone()
+    target.pathname='/'+(['fr','ar','en'].includes(lang)?lang:'fr')+'/admin'
+    return NextResponse.redirect(target)
+  }
+  if(adminHost && host!==adminHost && section==='admin'){
+    const target=new URL(request.nextUrl.pathname,'https://'+adminHost)
+    target.search=request.nextUrl.search
+    return NextResponse.redirect(target)
+  }
   request.headers.set('x-mips-locale',lang||'fr')
   const designRoute=!section||['checkout','size-guide','contact'].includes(section)||
     (section==='product'&&(!slug||Boolean(studioColor(slug))))
@@ -29,4 +41,4 @@ export async function proxy(request:NextRequest){
   response.headers.set('Cache-Control','private, no-store')
   return response
 }
-export const config={matcher:['/fr/:path*','/ar/:path*','/en/:path*']}
+export const config={matcher:['/','/fr/:path*','/ar/:path*','/en/:path*']}

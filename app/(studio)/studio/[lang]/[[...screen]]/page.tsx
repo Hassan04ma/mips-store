@@ -14,9 +14,11 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
   if(!isLang(lang))return {}
   const path=screen.length?'/'+screen.join('/'):''
   const color=screen[0]==='product'?studioColor(screen[1]??''):undefined
-  const product=color?(await storefront()).products.find(p=>p.slug===colorSlugs[color]):undefined
-  const title=product?.seo_title?.[lang]||product?.title[lang]||design.seo.metaTitle[lang]
-  const description=product?.seo_description?.[lang]||product?.description[lang]||design.seo.metaDescription[lang]
+  const data=await storefront()
+  const product=color?data.products.find(p=>p.slug===colorSlugs[color]):undefined
+  const saved=data.seoSaved?data.seo:undefined
+  const title=product?.seo_title?.[lang]||product?.title[lang]||saved?.title[lang]||design.seo.metaTitle[lang]
+  const description=product?.seo_description?.[lang]||product?.description[lang]||saved?.description[lang]||design.seo.metaDescription[lang]
   return {
     title,description,keywords:product?.tags,
     openGraph:{title,description,images:product?.media.filter(url=>!url.match(/\\.(mp4|webm)(\\?|$)/i)).slice(0,4)},

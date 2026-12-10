@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type {Carrier} from './admin-operations'
-import {changeStatus,setDelivery} from '@/app/actions'
+import {changeStatus,deleteOrders,setDelivery} from '@/app/actions'
+import {OrderBulkBar,OrderDelete} from './admin-moderation'
 import {money,tr,words,type Lang,type Translation} from '@/lib/content'
 import {orderLabel,orderStatuses,orderTransitions,type Order} from '@/lib/orders'
 import type {OrderCustomer,OrderMetrics} from '@/lib/admin-orders'
@@ -44,9 +45,11 @@ function OrderContact({order,lang}:{order:Order;lang:Lang}){
   </div>
 }
 
-export function Orders({lang,orders,filter,carriers,page,count}:{lang:Lang;orders:Order[];filter:{q:string;status:string};page:number;count:number;carriers:Carrier[]}){
+export function Orders({lang,orders,filter,carriers,page,count,canDelete=false}:{lang:Lang;orders:Order[];filter:{q:string;status:string};page:number;count:number;carriers:Carrier[];canDelete?:boolean}){
   const base='/'+lang+'/admin'
   const params=new URLSearchParams({q:filter.q,status:filter.status})
+  const back=params.toString()+(page>1?'&page='+page:'')
+  const remove=deleteOrders.bind(null,lang)
   return <>
     <form className="admin-panel order-filters" action={base}>
       <input type="hidden" name="tab" value="orders"/>
@@ -57,9 +60,10 @@ export function Orders({lang,orders,filter,carriers,page,count}:{lang:Lang;order
       <button className="admin-primary-button">{words.search[lang]}</button>
       <a href={'/api/admin/orders/export?lang='+lang+'&'+params}>{copy.export[lang]}</a>
     </form>
+    {canDelete&&orders.length>0&&<OrderBulkBar lang={lang} action={remove} back={back}/>}
     {!orders.length&&<p className="admin-empty-state">{words.empty[lang]}</p>}
     <div className="admin-orders-grid">{orders.map(o=><article className="admin-order-card" key={o.id}>
-      <div className="admin-order-heading"><small><bdi>#{o.id}</bdi></small><span className={'admin-status status-'+o.status}>{orderLabel(o.status)[lang]}</span></div>
+      <div className="admin-order-heading">{canDelete&&<input type="checkbox" name="ids" value={o.id} form="orders-bulk" aria-label={'#'+o.id}/>}<small><bdi>#{o.id}</bdi></small><span className={'admin-status status-'+o.status}>{orderLabel(o.status)[lang]}</span></div>
       <h3>{o.customer}</h3><p className="admin-order-total">{money(o.total,lang)}</p>
       <time dateTime={o.created_at}>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})}</time>
       <OrderContact order={o} lang={lang}/><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
@@ -84,6 +88,7 @@ export function Orders({lang,orders,filter,carriers,page,count}:{lang:Lang;order
           <button className="admin-primary-button">{words.save[lang]}</button>
         </form>
       </details>
+      {canDelete&&<OrderDelete lang={lang} action={remove} id={o.id} back={back}/>}
     </article>)}</div>
     <Pager url={base+'?tab=orders&'+params} page={page} more={page*30<count} lang={lang}/>
   </>

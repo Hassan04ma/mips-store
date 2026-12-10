@@ -1,7 +1,7 @@
 'use client'
 import {useState} from 'react'
 import {type Lang,isVideo} from '@/lib/content'
-import {uploadMedia} from '@/app/admin-editor'
+import {SaveBar,SaveButton,uploadMedia,type Choice} from '@/app/admin-editor'
 type Translation={fr:string;ar:string;en:string}
 export type ProductDraft={slug:string;category:string;title:Translation;description:Translation;seo_title:Translation;seo_description:Translation;tags:string[];media:string[];featured?:boolean;new_arrival?:boolean;active:boolean}
 const languages=['fr','ar','en'] as const
@@ -11,7 +11,7 @@ const captions={
  en:{info:'Product details',title:'Product name',description:'Description',media:'Images and videos',upload:'Upload files',hint:'Images are converted to white-background 800 × 800 WebP without distortion.',seo:'Google SEO',seoTitle:'SEO title',seoDesc:'Meta description',tags:'Tags / keywords (commas)',category:'Category',slug:'Product URL',publish:'Publish product',featured:'Featured',newArrival:'New arrival',status:'Publishing',variants:'Prices, sizes, colours and stock',manage:'Manage variants and stock',save:'Save product',error:'Upload failed. Check media storage and retry.',cover:'Cover'}
 } as const
 const empty:Translation={fr:'',ar:'',en:''}
-export function ProductEditor({lang,value,action}:{lang:Lang;value:ProductDraft;action:(form:FormData)=>void}){
+export function ProductEditor({lang,value,action,categories=[]}:{lang:Lang;value:ProductDraft;action:(form:FormData)=>void;categories?:Choice[]}){
  const [draft,setDraft]=useState<ProductDraft>({...value,seo_title:value.seo_title??{...empty},seo_description:value.seo_description??{...empty},tags:value.tags??[],media:value.media??[]})
  const [locale,setLocale]=useState<Lang>(lang),[pending,setPending]=useState(false),[error,setError]=useState('')
  const [tagText,setTagText]=useState((value.tags??[]).join(', '))
@@ -22,6 +22,7 @@ export function ProductEditor({lang,value,action}:{lang:Lang;value:ProductDraft;
  return <form className="admin-product-editor" action={action}>
   <input type="hidden" name="payload" value={JSON.stringify({...draft,media})}/>
   <div className="admin-product-primary">
+   <SaveButton lang={lang} label={label.save} disabled={pending} className="admin-product-submit admin-save-button"/>
    <section className="admin-product-card"><h2>{label.info}</h2>
     <div className="admin-product-locales">{languages.map(code=><button type="button" key={code} onClick={()=>setLocale(code)} aria-pressed={locale===code} className={locale===code?'current':''}>{code==='fr'?'Français':code==='ar'?'العربية':'English'}</button>)}</div>
     <label>{label.title}<input required maxLength={1500} dir={locale==='ar'?'rtl':'ltr'} value={draft.title[locale]} onChange={e=>setTranslation('title',e.target.value)}/></label>
@@ -62,11 +63,15 @@ export function ProductEditor({lang,value,action}:{lang:Lang;value:ProductDraft;
    </section>
    <section className="admin-product-card">
     <label>{label.slug}<input required pattern="[a-z0-9-]+" maxLength={80} value={draft.slug} onChange={e=>setField('slug',e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,''))}/></label>
-    <label>{label.category}<input required value={draft.category} onChange={e=>setField('category',e.target.value)}/></label>
+    <label>{label.category}{categories.length?<select required value={draft.category} onChange={e=>setField('category',e.target.value)}>
+      {draft.category&&!categories.some(choice=>choice.value===draft.category)&&<option value={draft.category}>{draft.category}</option>}
+      {categories.map(choice=><option key={choice.value} value={choice.value}>{choice.label}</option>)}
+    </select>:<input required value={draft.category} onChange={e=>setField('category',e.target.value)}/>}</label>
     <a href={'/'+lang+'/product/'+draft.slug} target="_blank" rel="noopener noreferrer">Aperçu ↗</a>
    </section>
    <section className="admin-product-card"><h2>{label.variants}</h2><a href={'/'+lang+'/admin?tab=variants'}>{label.manage} ↗</a></section>
-   <button className="admin-product-submit" type="submit" disabled={pending}>{pending?'…':label.save}</button>
+   <SaveButton lang={lang} label={label.save} disabled={pending} className="admin-product-submit admin-save-button"/>
   </aside>
+  <SaveBar lang={lang} label={label.save} busy={pending}/>
  </form>
 }

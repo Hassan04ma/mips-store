@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [preview-nextjs, feature/cloudflare-launch-readiness]
   push:
-    branches: [feature/cloudflare-launch-readiness, feature/mips-production-launch, feature/aistudio-store-integration]
+    branches: [feature/cloudflare-launch-readiness, feature/mips-production-launch, feature/aistudio-store-integration, fix/admin-save-visibility]
 permissions:
   contents: read
 jobs:
@@ -28,3 +28,37 @@ jobs:
       - run: npm test
       - run: STORE_FRONTEND=legacy npm test
       - run: npm run build:cloudflare
+  connected:
+    # Runs the browser suites that need a database against a disposable local Supabase stack (never a hosted project).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      MIPS_TEST_DB: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: npm ci
+      - name: Start disposable Supabase with all migrations
+        run: |
+          supabase init --force >/dev/null
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
+          supabase status -o env > /tmp/supabase.env
+          set -a; . /tmp/supabase.env; set +a
+          key="${PUBLISHABLE_KEY:-$ANON_KEY}"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$key"
+            echo "SUPABASE_SERVICE_ROLE_KEY=${SECRET_KEY:-$SERVICE_ROLE_KEY}"
+            echo "ORDER_IP_SECRET=$(openssl rand -hex 32)"
+          } >> "$GITHUB_ENV"
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test -- --workers=1 --reporter=list
+      - run: STORE_FRONTEND=legacy npm test -- --workers=1 --reporter=list

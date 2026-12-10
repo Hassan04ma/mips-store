@@ -158,6 +158,26 @@ test('Postgres checkout, RLS, idempotency, last-unit protection and inventory re
     await db.exec('reset role')
     assert.equal((await db.query('select stock from public.variants where sku=$1',[freshSku])).rows[0].stock,1)
 
+    // Owner-only order deletion keeps a backup, restores reserved stock once and clears COD settlements.
+    const sold=(await db.query('select coalesce(sum(quantity),0)::int qty from public.order_items where order_id=$1 and sku=$2',[codId,freshSku])).rows[0].qty
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[outsider])
+    await db.exec('set role authenticated')
+    await assert.rejects(db.query('select public.mips_delete_orders($1::uuid[],true)',[[codId]]),/forbidden/)
+    await db.exec('reset role')
+    await db.exec('set role anon')
+    await assert.rejects(db.query('select public.mips_delete_orders($1::uuid[],true)',[[codId]]),/permission denied/)
+    await db.exec('reset role')
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+    await db.exec('set role authenticated')
+    assert.equal((await db.query('select public.mips_delete_orders($1::uuid[],true) result',[[codId,refusedId]])).rows[0].result,2)
+    assert.equal((await db.query('select id from public.orders where id = any($1::uuid[])',[[codId,refusedId]])).rows.length,0)
+    assert.equal((await db.query('select * from public.deleted_orders where id = any($1::uuid[])',[[codId,refusedId]])).rows.length,2)
+    assert.equal((await db.query("select public.mips_finance(30) result")).rows[0].result.settled,0)
+    assert.equal((await db.query('delete from public.product_reviews where id=$1 returning id',[review.id])).rows.length,1)
+    await db.exec('reset role')
+    assert.equal((await db.query('select stock from public.variants where sku=$1',[freshSku])).rows[0].stock,1+sold)
+    assert.equal((await db.query('select * from public.cod_settlements where order_id=$1',[codId])).rows.length,0)
+    assert.equal((await db.query('select restocked from public.deleted_orders where id=$1',[refusedId])).rows[0].restocked,false)
 
   }finally{await db.close()}
 })

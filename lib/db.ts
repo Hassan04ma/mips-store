@@ -27,7 +27,7 @@ export async function staff(){
 }
 export async function storefront(){
   const client=service()
-  if(!client)return {products:seedProducts,variants:seedVariants,categories:[seedCategory],shipping:[] as Shipping[],contact:defaultContact,home:defaultHome,studioHome:undefined,configured:false,seo:defaultSeo}
+  if(!client)return {products:seedProducts,variants:seedVariants,categories:[seedCategory],shipping:[] as Shipping[],contact:defaultContact,home:defaultHome,studioHome:undefined,configured:false,seo:defaultSeo,seoSaved:false}
   const [p,v,c,s,settings]=await Promise.all([
     client.from('products').select('*').eq('active',true),
     client.from('variants').select('*').eq('active',true),
@@ -45,5 +45,6 @@ export async function storefront(){
   const products=(p.data??[]).filter(row=>categories.some(c=>c.slug===row.category)) as Product[]
   return {products,variants:(v.data??[]).filter(row=>products.some(p=>p.slug===row.product)) as Variant[],categories,
     shipping:(s.data??[]) as Shipping[],contact:{...defaultContact,...settings.data?.find(s=>s.key==='contact')?.value} as Contact,
-    home,studioHome:settings.data?.find(s=>s.key==='studio_home')?.value as Home|undefined,configured:Boolean(process.env.ORDER_IP_SECRET),seo:(settings.data?.find(s=>s.key==='seo')?.value??defaultSeo) as typeof defaultSeo}
+    home,studioHome:settings.data?.find(s=>s.key==='studio_home')?.value as Home|undefined,configured:Boolean(process.env.ORDER_IP_SECRET),seo:(settings.data?.find(s=>s.key==='seo')?.value??defaultSeo) as typeof defaultSeo,
+    seoSaved:Boolean(settings.data?.some(s=>s.key==='seo'))}
 }

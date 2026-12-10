@@ -73,9 +73,11 @@ test('mobile inline checkout, persistence, staff tools and access control',async
     await expect(page).toHaveURL(/\/en\/thank-you$/)
     await expect(page.getByRole('heading',{name:'Thank you for your order!'})).toBeVisible()
     await expect(page.getByText(receipt.id)).toBeVisible()
-    await expect(page.locator('.receipt-items')).toContainText('Size 42 · Quantity 2')
-    await expect(page.locator('.receipt-items img')).toHaveAttribute('src',/beige/)
-    await expect(page.locator('.order-thanks')).toContainText('440')
+    // The thank-you page uses the restyled standalone receipt (d17c355).
+    const line=page.getByRole('listitem').filter({hasText:'Size 42 · Quantity 2'})
+    await expect(line).toBeVisible()
+    await expect(line.locator('img')).toHaveAttribute('src',/beige/)
+    await expect(page.getByText(/Total · .*440/)).toBeVisible()
     await page.reload()
     await expect(page.getByText(receipt.id)).toBeVisible()
     const rows=await db.from('orders').select('id,total,shipping,city,order_items(sku,quantity)').eq('phone',testPhone)
@@ -113,8 +115,8 @@ test('mobile inline checkout, persistence, staff tools and access control',async
     const exportResponse=await page.request.get('/api/admin/orders/export?lang=en&q='+receipt.id)
     expect(exportResponse.status()).toBe(200)
     expect(await exportResponse.text()).toContain(receipt.id)
-    await card.getByLabel('Status').selectOption('confirmed')
-    await card.getByRole('button',{name:'Save'}).first().click()
+    // Status changes are one-click buttons limited to the allowed transitions.
+    await card.getByRole('button',{name:'Confirmed',exact:true}).click()
     await expect(page.getByText('Changes saved.')).toBeVisible()
     expect((await db.from('orders').select('status').eq('id',receipt.id).single()).data?.status).toBe('confirmed')
   }finally{

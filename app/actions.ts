@@ -173,10 +173,12 @@ export async function deleteOrders(lang:string,form:FormData){
 export async function setDelivery(lang:string,id:string,form:FormData){
   const url=prefix(lang)+'?tab=orders'
   const user=await staff()
-  const fields=z.object({id:z.uuid(),carrier:z.string().trim().max(100),tracking:z.string().trim().max(120),note:z.string().trim().max(500)})
-    .safeParse({id,carrier:form.get('carrier'),tracking:form.get('tracking'),note:form.get('note')})
+  const fields=z.object({id:z.uuid(),carrier:z.string().trim().max(100),tracking:z.string().trim().max(120),note:z.string().trim().max(500),
+    link:z.union([z.literal(''),z.string().trim().max(500).regex(/^https:\/\/[^\s<>"]+$/)])})
+    .safeParse({id,carrier:form.get('carrier'),tracking:form.get('tracking'),note:form.get('note'),link:String(form.get('link')??'').trim()})
   if(!user||!canManageOrders(user.role)||!fields.success)redirect(url+'&error=1')
-  const result=await user.client.rpc('set_order_delivery',{p_id:id,p_carrier:fields.data.carrier,p_tracking:fields.data.tracking,p_note:fields.data.note})
+  const result=await user.client.rpc('set_order_delivery',{p_id:id,p_carrier:fields.data.carrier,p_tracking:fields.data.tracking,p_note:fields.data.note,p_url:fields.data.link})
+  if(!result.error&&result.data)refreshStore()
   redirect(url+(!result.error&&result.data?'&saved=1':'&error=1'))
 }
 

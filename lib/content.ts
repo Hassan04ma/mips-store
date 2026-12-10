@@ -6,7 +6,7 @@ export const words={
   home:tr('Accueil','الرئيسية','Home'), shop:tr('Collection','المجموعة','Collection'),
   categories:tr('Catégories','التصنيفات','Categories'), offers:tr('Offres','العروض','Offers'),
   cart:tr('Panier','السلة','Cart'), checkout:tr('Commander','إتمام الطلب','Checkout'),
-  track:tr('Suivre ma commande','تتبّع طلبي','Track my order'), admin:tr('Administration','الإدارة','Administration'),
+  track:tr('Suivre ma commande','تتبع طلباتي','Track my orders'), admin:tr('Administration','الإدارة','Administration'),
   cod:tr('Paiement à la livraison au Maroc','الدفع عند الاستلام في المغرب','Cash on delivery in Morocco'),
   title:tr('L’allure au quotidien.','أناقة كل يوم.','Everyday style.'),
   intro:tr('Les sabots Signature, entre lignes épurées et détails soignés.','صنادل سيغنتشر بتصميم بسيط وتفاصيل مدروسة.','Signature clogs with clean lines and carefully finished details.'),
@@ -31,7 +31,7 @@ export const words={
   new:tr('Nouvelle commande','طلب جديد','New order'), no_answer:tr('Sans réponse','بدون رد','No answer'),
   preparing:tr('En préparation','قيد التجهيز','Preparing'), collected:tr('Récupérée par transporteur','استلمها الناقل','Collected by carrier'),
   out_for_delivery:tr('En cours de livraison','في طور التوصيل','Out for delivery'), confirmed:tr('Confirmée','مؤكد','Confirmed'), shipped:tr('Expédiée','تم الشحن','Shipped'),
-  refused:tr('Refusée','مرفوض','Refused'),
+  refused:tr('Refusée','مرفوض','Refused'), refunded:tr('Remboursée','تم استرداد المبلغ','Refunded'),
   delivered:tr('Livrée','تم التوصيل','Delivered'), cancelled:tr('Annulée','ملغى','Cancelled'), returned:tr('Retour','مرتجع','Returned')
 }
 export type Variant={sku:string;product:string;color:Translation;size:number;price:number;old_price:number|null;stock:number;active:boolean}

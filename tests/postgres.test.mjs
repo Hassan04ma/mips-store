@@ -223,3 +223,64 @@ test('Marketing tracking settings are owner-only and the access token is service
     await db.close()
   }
 })
+
+test('Order tracking codes, status history and private phone lookup',async()=>{
+  const db=new PGlite()
+  try{
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+    create table storage.objects(id uuid,bucket_id text); alter table storage.objects enable row level security;`)
+    const dir=new URL('../supabase/migrations/',import.meta.url)
+    const files=(await readdir(dir)).sort()
+    const before=files.filter(file=>file<'20261211000000')
+    for(const file of before)await db.exec(await readFile(new URL(file,dir),'utf8'))
+    // An order created before the feature receives a code during the migration.
+    const legacy=randomUUID()
+    await db.query("insert into public.orders(id,request_hash,created_at,customer,phone,city,address,notes,subtotal,shipping,discount,total,status) values($1,'h','2026-12-01T10:00:00Z','Sara Alaoui','0612345678','Agadir','Rue 1','',440,0,0,440,'delivered')",[legacy])
+    for(const file of files.filter(file=>file>='20261211000000'))await db.exec(await readFile(new URL(file,dir),'utf8'))
+    const old=await db.query('select tracking_code,status from public.orders where id=$1',[legacy])
+    assert.match(old.rows[0].tracking_code,/^MIPS-2026-\d{6}$/)
+    assert.equal(old.rows[0].status,'delivered')
+
+    const fresh=randomUUID(),other=randomUUID()
+    await db.query("insert into public.orders(id,request_hash,customer,phone,city,address,notes,subtotal,shipping,discount,total) values($1,'h2','Sara','0612345678','Agadir','Rue 1','',220,0,0,220),($2,'h3','Omar','0700000000','Fès','Rue 2','',220,0,0,220)",[fresh,other])
+    const codes=(await db.query('select tracking_code from public.orders order by created_at')).rows.map(row=>row.tracking_code)
+    assert.equal(new Set(codes).size,3)
+    const code=(await db.query('select tracking_code from public.orders where id=$1',[fresh])).rows[0].tracking_code
+    await assert.rejects(db.query("update public.orders set tracking_code='MIPS-2026-999999' where id=$1",[fresh]),/tracking_code_immutable/)
+    await assert.rejects(db.query("insert into public.orders(id,request_hash,customer,phone,city,address,notes,subtotal,shipping,discount,total,tracking_code) values($1,'h4','X','0600000000','A','Rue 3','',1,0,0,1,$2)",[randomUUID(),code]),/duplicate key/)
+
+    const staffId=randomUUID()
+    await db.query('insert into auth.users values ($1)',[staffId])
+    await db.query("insert into public.staff values ($1,'fulfillment')",[staffId])
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[staffId])
+    await db.exec('set role authenticated')
+    assert.equal((await db.query("select public.change_order_status($1,'confirmed') as ok",[fresh])).rows[0].ok,true)
+    assert.equal((await db.query("select public.set_order_delivery($1,'Amana','CB1','','https://amana.ma/t/CB1') as ok",[fresh])).rows[0].ok,true)
+    await assert.rejects(db.query("select public.set_order_delivery($1,'Amana','CB1','','javascript:alert(1)')",[fresh]),/invalid_details/)
+    assert.equal((await db.query("select count(*)::int as n from public.mips_order_search($1,'')",[code])).rows[0].n,1)
+    assert.equal((await db.query("select count(*)::int as n from public.mips_order_search('+212 612 345 678','')")).rows[0].n,2)
+    const history=(await db.query('select status,previous_status,actor from public.order_status_events where order_id=$1 order by id',[fresh])).rows
+    assert.deepEqual(history.map(row=>row.status),['new','confirmed'])
+    assert.equal(history[1].actor,staffId)
+    await assert.rejects(db.query("select public.mips_track_orders('0612345678',$1)",[code]),/permission denied/)
+    await db.exec('reset role; set role anon')
+    await assert.rejects(db.query('select * from public.order_status_events'),/permission denied/)
+    await db.exec('reset role; set role service_role')
+    const found=(await db.query("select public.mips_track_orders('+212612345678',$1) as r",[code.toLowerCase()])).rows[0].r
+    assert.equal(found.length,2,'all orders of that phone, newest first')
+    assert.equal(found[0].tracking_code,code)
+    assert.equal(found[0].matched,true)
+    assert.equal(found[0].carrier_tracking_url,'https://amana.ma/t/CB1')
+    assert.equal(found[0].phone,undefined,'no phone in the response')
+    assert.equal(found[0].address,undefined,'no address in the response')
+    assert.deepEqual(found[0].events.map(event=>event.status),['new','confirmed'])
+    const omarCode=(await db.query('select tracking_code from public.orders where id=$1',[other])).rows[0].tracking_code
+    assert.deepEqual((await db.query("select public.mips_track_orders('0612345678',$1) as r",[omarCode])).rows[0].r,[],'another customer code does not unlock this phone')
+    assert.deepEqual((await db.query("select public.mips_track_orders('0612345678','') as r")).rows[0].r,[],'phone alone shows nothing')
+  }finally{
+    await db.close()
+  }
+})

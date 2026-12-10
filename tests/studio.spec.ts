@@ -38,6 +38,7 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
   const old=await db.from('variants').select('price,stock').eq('sku',sku).single()
   expect(old.error).toBeNull()
   const phone='070'+randomInt(1000000,10000000)
+  let staffId=''
   try{
     expect((await db.from('variants').update({price:231,stock:3}).eq('sku',sku)).error).toBeNull()
     await page.goto('/en/product/beige')
@@ -58,11 +59,19 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
     const result=await response
     expect(result.status()).toBe(201)
     await expect(page).toHaveURL(/\/en\/thank-you$/)
-    const stored=await db.from('orders').select('id,total,shipping,discount,coupon_code,city,order_items(sku,quantity)').eq('phone',phone).single()
+    const stored=await db.from('orders').select('id,tracking_code,total,shipping,discount,coupon_code,city,order_items(sku,quantity)').eq('phone',phone).single()
     expect(stored.error).toBeNull()
     expect(stored.data).toMatchObject({total:462,shipping:0,discount:0,coupon_code:null,city:'Aït Baha',order_items:[{sku,quantity:2}]})
     const orderId=stored.data!.id
+    const code=stored.data!.tracking_code as string
+    expect(code).toMatch(/^MIPS-\d{4}-\d{6}$/)
     await expect(page.getByText(orderId)).toBeVisible()
+    await expect(page.getByTestId('receipt-tracking-code')).toContainText(code)
+    await expect(page.getByRole('link',{name:'Track my orders',exact:true})).toHaveAttribute('href','/en/tracking?code='+code)
+    // Refreshing the Thank You page keeps the receipt and must not record a second Purchase.
+    await page.reload()
+    await expect(page.getByTestId('receipt-tracking-code')).toContainText(code)
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('mips_tracked_orders')??'[]'))).toEqual([orderId])
     expect((await db.from('variants').select('stock').eq('sku',sku).single()).data?.stock).toBe(1)
     // Tracking requires the checkout phone number as well as the reference.
     const anonymous=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',id:orderId}})
@@ -70,14 +79,49 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
     const tracking=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',id:orderId,phone}})
     expect(tracking.ok()).toBe(true)
     expect(await tracking.json()).toMatchObject({status:'new'})
-    await page.goto('/en/tracking')
-    await page.getByLabel('Reference').fill(orderId)
+    // Tracking code + phone in any Moroccan format, and never with a wrong phone.
+    const international='+212'+phone.slice(1)
+    const byCode=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',code,phone:international}})
+    expect(byCode.ok()).toBe(true)
+    const body=await byCode.json()
+    expect(body.orders[0]).toMatchObject({tracking_code:code,status:'new',matched:true,total:462})
+    expect(body.orders[0].phone).toBeUndefined()
+    const wrong=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',code,phone:'0699999999'}})
+    expect(wrong.status()).toBe(404)
+    const phoneOnly=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',phone}})
+    expect(phoneOnly.status()).toBe(400)
+    // Staff updates (through the same RPCs as the admin) are visible to the customer with their date.
+    const staffEmail='mips-fulfil-'+randomUUID()+'@example.com',staffPassword=randomUUID()+'-Aa1'
+    const staffUser=await db.auth.admin.createUser({email:staffEmail,password:staffPassword,email_confirm:true,role:'authenticated'})
+    expect(staffUser.error).toBeNull()
+    staffId=staffUser.data.user!.id
+    expect((await db.from('staff').insert({id:staffId,role:'fulfillment'})).error).toBeNull()
+    const staffClient=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,{auth:{persistSession:false}})
+    expect((await staffClient.auth.signInWithPassword({email:staffEmail,password:staffPassword})).error).toBeNull()
+    expect((await staffClient.rpc('change_order_status',{p_id:orderId,p_status:'confirmed'})).data).toBe(true)
+    expect((await staffClient.rpc('set_order_delivery',{p_id:orderId,p_carrier:'Amana',p_tracking:'CB123',p_note:'',p_url:'https://example.com/track/CB123'})).data).toBe(true)
+    const history=await staffClient.from('order_status_events').select('status,actor').eq('order_id',orderId).order('id')
+    expect(history.data?.map(row=>row.status)).toEqual(['new','confirmed'])
+    expect(history.data?.[1].actor).toBe(staffId)
+    expect((await staffClient.rpc('mips_order_search',{p_query:code,p_status:''}).select('id')).data).toEqual([{id:orderId}])
+    await page.goto('/en/tracking?code='+code)
+    await expect(page.getByLabel('Tracking number or reference')).toHaveValue(code)
     await page.getByLabel('Phone number').fill(phone)
     await page.getByRole('button',{name:'Track my order'}).click()
-    await expect(page.getByRole('status')).toContainText(/awaiting|new/i)
+    const card=page.getByTestId('tracked-order')
+    await expect(card).toContainText(code)
+    await expect(card).toContainText('Order confirmed')
+    await expect(card).toContainText('Amana')
+    await expect(card).toContainText('CB123')
+    await expect(card.getByRole('link',{name:/Track with carrier/})).toHaveAttribute('href','https://example.com/track/CB123')
+    await page.getByRole('tab',{name:'Phone number only'}).click()
+    await expect(page.getByRole('note')).toContainText('SMS')
+    // Opening the tracking page never fires Purchase again.
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('mips_tracked_orders')??'[]'))).toEqual([orderId])
     expect((await request.get('/api/admin/orders/export')).status()).toBe(403)
   }finally{
     if(old.data)await db.from('variants').update(old.data).eq('sku',sku)
+    if(staffId){await db.from('staff').delete().eq('id',staffId);await db.auth.admin.deleteUser(staffId)}
   }
 })
 

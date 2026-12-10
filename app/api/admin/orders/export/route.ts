@@ -22,7 +22,7 @@ export async function GET(request:Request){
   const filter=orderFilters({q:params.get('q'),status:params.get('status')})
   const batchSize=500
   const query=()=>user.client.rpc('mips_order_search',{p_query:filter.q,p_status:filter.status})
-    .select('id,created_at,customer,phone,city,address,notes,status,total,carrier_name,tracking_number')
+    .select('id,tracking_code,created_at,customer,phone,city,address,notes,status,total,carrier_name,tracking_number')
     .order('created_at',{ascending:false}).order('id',{ascending:false})
   const first=await query().range(0,batchSize-1)
   if(first.error)return new Response(null,{status:503})
@@ -32,11 +32,11 @@ export async function GET(request:Request){
     async pull(controller){
       if(header){
         header=false
-        controller.enqueue(encoder.encode('\ufeff'+line(['Reference','Created (UTC)','Customer','Phone','City','Address','Notes','Status','Total (MAD)','Carrier','Tracking'])))
+        controller.enqueue(encoder.encode('\ufeff'+line(['Reference','Tracking code','Created (UTC)','Customer','Phone','City','Address','Notes','Status','Total (MAD)','Carrier','Tracking'])))
       }
       if(next.length){
         controller.enqueue(encoder.encode(next.map(o=>line([
-          o.id,o.created_at,o.customer,o.phone,o.city,o.address,o.notes,orderLabel(o.status)[lang],o.total,o.carrier_name,o.tracking_number,
+          o.id,o.tracking_code??null,o.created_at,o.customer,o.phone,o.city,o.address,o.notes,orderLabel(o.status)[lang],o.total,o.carrier_name,o.tracking_number,
         ])).join('')))
       }
       if(next.length<batchSize){controller.close();return}

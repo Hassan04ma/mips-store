@@ -2,6 +2,7 @@ import Link from 'next/link'
 import {redirect} from 'next/navigation'
 import {checkoutCopy} from '@/lib/checkout'
 import {CopyOrderReference} from './components'
+import {CopyTrackingCode} from './copy-tracking-code'
 import {money,tr,words,type Contact,type Lang} from '@/lib/content'
 import {readReceipt} from '@/lib/receipt'
 import {PurchaseEvent} from './tracking'
@@ -16,11 +17,16 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
     <h1 id="receipt-title">{checkoutCopy.receipt[lang]}</h1>
     <p>{checkoutCopy.recorded[lang]}</p>
     <section style={{display:"grid",gap:12,padding:16,border:"1px solid #e7e5e4",borderRadius:16,background:"#fafaf9"}} aria-label={tr('Informations de commande','معلومات الطلب','Order details')[lang]}>
+      {receipt.tracking_code&&<div data-testid="receipt-tracking-code" style={{display:"grid",gap:8,justifyItems:"center",padding:"12px",borderRadius:12,background:"#fff",border:"1px dashed #c9bfa6"}}>
+        <span>{tr('Numéro de suivi','رقم التتبع','Tracking number')[lang]}</span>
+        <strong dir="ltr" style={{fontSize:22,letterSpacing:.5}}>{receipt.tracking_code}</strong>
+        <CopyTrackingCode code={receipt.tracking_code} lang={lang}/>
+      </div>}
       <p><strong>{words.ref[lang]}</strong><br/><bdi style={{overflowWrap:'anywhere'}}>{receipt.id}</bdi><CopyOrderReference id={receipt.id} lang={lang}/></p>
       <p>{tr('Client','الزبون','Customer')[lang]} : <strong>{receipt.customer}</strong></p>
       <p>{tr('Téléphone','الهاتف','Phone')[lang]} : <bdi>{receipt.phone}</bdi></p>
-      <p>{tr('Conservez votre référence et votre téléphone pour suivre votre commande.','احتفظ برقم الطلب ورقم الهاتف لتتبع طلبك.','Keep your order reference and phone number to track your order.')[lang]}</p>
-      <Link className="button secondary" href={'/'+lang+'/tracking'}>{words.track[lang]}</Link>
+      <p>{tr('Conservez votre numéro de suivi et votre téléphone pour suivre votre commande.','احتفظ برقم التتبع ورقم الهاتف لتتبع طلبك.','Keep your tracking number and phone number to track your order.')[lang]}</p>
+      <Link className="button secondary" href={'/'+lang+'/tracking'+(receipt.tracking_code?'?code='+encodeURIComponent(receipt.tracking_code):'')}>{words.track[lang]}</Link>
     </section>
     <PurchaseEvent orderId={receipt.id} value={receipt.total} items={receipt.order_items.map(line=>({id:line.sku,quantity:line.quantity,price:line.price,name:line.product_snapshot.title.fr}))}/>
     <ul style={{listStyle:"none",padding:0,margin:0,display:"grid",gap:12,textAlign:"start"}}>
@@ -30,10 +36,10 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
       </li>)}
     </ul>
     <strong>{words.total[lang]} · {money(receipt.total,lang)}</strong>
-    <p>{words.delivery[lang]} · {money(receipt.shipping,lang)}<br/>{words.cod[lang]}</p>
+    <p>{words.delivery[lang]} · {receipt.shipping===0?tr('Gratuite','مجاني','Free')[lang]:money(receipt.shipping,lang)}<br/>{words.cod[lang]}</p>
     <div className="receipt-actions">
       <Link className="button" href={'/'+lang}>{checkoutCopy.continue[lang]}</Link>
-      <a className="button" style={{background:"#15803d",color:"white"}} href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+receipt.id+'\nhttps://mipsstore.com/'+lang+'/tracking')}>WhatsApp</a>
+      <a className="button" style={{background:"#15803d",color:"white"}} href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+(receipt.tracking_code??receipt.id)+'\nhttps://mipsstore.com/'+lang+'/tracking'+(receipt.tracking_code?'?code='+receipt.tracking_code:''))}>WhatsApp</a>
     </div>
   </section></main>
 }

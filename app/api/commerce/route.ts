@@ -11,7 +11,7 @@ const sku=z.string().regex(/^[A-Za-z0-9-]{1,80}$/)
 const lines=z.array(z.object({sku,qty:z.number().int().min(1).max(10)})).min(1).max(25)
   .refine(items=>new Set(items.map(item=>item.sku)).size===items.length)
 const quote=z.object({action:z.literal('quote'),items:lines})
-const normalizePhone=(value:string)=>value.replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit<'۰'?0x660:0x6f0))).replace(/[\s().-]/g,'').replace(/^(?:\+212|00212)/,'0')
+const normalizePhone=(value:string)=>value.replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit<'۰'?0x660:0x6f0))).replace(/[\s().-]/g,'').replace(/^(?:\+212|00212|212(?=0?[5-7]\d{8}$))0?/,'0')
 const input=z.object({
   action:z.literal('order'),id:z.uuid(),customer:z.string().trim().min(2).max(120).regex(/\p{L}/u),
   phone:z.string().max(25).transform(normalizePhone).pipe(z.string().regex(/^0[5-7]\d{8}$/)),
@@ -19,7 +19,11 @@ const input=z.object({
   address:z.string().trim().min(5).max(240),notes:z.string().trim().max(400).default(''),
   items:lines,expected:z.number().int().min(1).max(25001000)
 })
-const track=z.object({action:z.literal('track'),id:z.uuid(),phone:z.string().max(25).transform(normalizePhone).pipe(z.string().regex(/^0[5-7]\d{8}$/))})
+// Tracking needs the phone used at checkout AND a tracking code (MIPS-2026-000001) or the order reference.
+const track=z.object({action:z.literal('track'),
+  code:z.string().trim().toUpperCase().regex(/^MIPS-\d{4}-\d{6,9}$/).optional(),id:z.uuid().optional(),
+  phone:z.string().max(25).transform(normalizePhone).pipe(z.string().regex(/^0[5-7]\d{8}$/))
+}).refine(value=>Boolean(value.code||value.id))
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}})
 
 function checkoutError(code:string){
@@ -52,12 +56,17 @@ export async function POST(req:Request){
   if(throttle.error)return reply({error:'unavailable'},503)
   if(!throttle.data)return reply({error:'rate_limited'},429)
   if(tracking.success){
-    const {id,phone}=tracking.data
-    const result=await db.from('orders').select('status,carrier_name,tracking_number').eq('id',id).eq('phone',phone).maybeSingle()
+    const {id,code,phone}=tracking.data
+    // Second limit per phone number, so one number cannot be probed from many addresses.
+    const perPhone=await db.rpc('consume_store_limit',{p_actor:createHmac('sha256',secret).update(phone+'|track-phone').digest('hex'),p_limit:20})
+    if(perPhone.error)return reply({error:'unavailable'},503)
+    if(!perPhone.data)return reply({error:'rate_limited'},429)
+    const result=await db.rpc('mips_track_orders',{p_phone:phone,p_code:code??id})
     if(result.error)return reply({error:'unavailable'},503)
-    const row=result.data
+    const orders=(Array.isArray(result.data)?result.data:[]) as {matched:boolean;status:string;carrier_name:string|null;tracking_number:string|null}[]
+    const row=orders.find(order=>order.matched)
     if(!row)return reply({error:'missing'},404)
-    return reply({status:row.status,carrier_name:row.carrier_name,tracking_number:row.tracking_number})
+    return reply({status:row.status,carrier_name:row.carrier_name,tracking_number:row.tracking_number,orders})
   }
   if(quotation.success){
     const result=await db.rpc('mips_quote',{p_items:quotation.data.items,p_coupon:''})

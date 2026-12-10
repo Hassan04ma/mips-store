@@ -5,14 +5,19 @@ import {OrderBulkBar,OrderDelete} from './admin-moderation'
 import {money,tr,words,type Lang,type Translation} from '@/lib/content'
 import {orderLabel,orderStatuses,orderTransitions,type Order} from '@/lib/orders'
 import type {OrderCustomer,OrderMetrics} from '@/lib/admin-orders'
+import {trackingMessage,trackingUrl} from '@/lib/order-tracking-shared'
+import {OrderShare} from './admin-order-share'
 
 const copy={
   carrier:tr('Transporteur','شركة التوصيل','Carrier'),
-  tracking:tr('Numéro de suivi','رقم التتبع','Tracking number'),
+  tracking:tr('N° de suivi transporteur','رقم تتبع شركة التوصيل','Carrier tracking number'),
+  link:tr('Lien de suivi transporteur (https://…)','رابط التتبع لدى شركة التوصيل (https://…)','Carrier tracking link (https://…)'),
+  code:tr('N° de suivi client','رقم التتبع للزبون','Customer tracking no.'),
+  history:tr('Historique des statuts','سجل تغييرات الحالة','Status history'),
   note:tr('Note interne','ملاحظة داخلية','Internal note'),
   status:tr('Statut','الحالة','Status'),
   all:tr('Tous les statuts','كل الحالات','All statuses'),
-  search:tr('Référence, nom, téléphone, ville ou suivi','رقم الطلب أو الاسم أو الهاتف أو المدينة أو التتبع','Reference, name, phone, city or tracking'),
+  search:tr('N° de suivi (MIPS-…), téléphone, nom, ville ou référence','رقم التتبع (MIPS-…) أو الهاتف أو الاسم أو المدينة أو رقم الطلب','Tracking no. (MIPS-…), phone, name, city or reference'),
   export:tr('Exporter en CSV','تصدير CSV','Export CSV'),
   days:tr('jours','أيام','days'),
   orders:tr('Commandes reçues','الطلبات الواردة','Orders received'),
@@ -31,6 +36,30 @@ export function Pager({url,page,more,lang}:{url:string;page:number;more:boolean;
     <span>{page}</span>
     {more&&<Link href={url+'&page='+(page+1)}>{copy.next[lang]}</Link>}
   </nav>
+}
+
+const site=(process.env.NEXT_PUBLIC_SITE_URL??'https://mipsstore.com').replace(/\/$/,'')
+function waPhone(value:string){
+  const raw=value.replace(/[^\d]/g,'')
+  const phone=raw.startsWith('00')?raw.slice(2):raw.startsWith('0')?'212'+raw.slice(1):raw
+  return /^[1-9]\d{7,14}$/.test(phone)?phone:null
+}
+const when=(value:string,lang:Lang)=>new Date(value).toLocaleString(lang,{timeZone:'Africa/Casablanca'})
+
+function OrderTracking({order,lang}:{order:Order;lang:Lang}){
+  if(!order.tracking_code)return null
+  const message=trackingMessage(lang,{name:order.customer.split(' ')[0]||order.customer,code:order.tracking_code,status:order.status,url:trackingUrl(site,lang,order.tracking_code)})
+  const events=[...(order.order_status_events??[])].sort((a,b)=>a.created_at.localeCompare(b.created_at))
+  return <section style={{marginBlock:8}}>
+    <p style={{margin:0}}>{copy.code[lang]} : <strong dir="ltr" data-testid="admin-tracking-code">{order.tracking_code}</strong></p>
+    <OrderShare lang={lang} phone={waPhone(order.phone)} message={message} code={order.tracking_code}/>
+    {events.length>0&&<details><summary>{copy.history[lang]} ({events.length})</summary>
+      <ol style={{margin:'8px 0',paddingInlineStart:18,display:'grid',gap:4}}>{events.map((event,index)=><li key={index}>
+        <span className={'admin-status status-'+event.status}>{orderLabel(event.status)[lang]}</span> <time dateTime={event.created_at}>{when(event.created_at,lang)}</time>
+        {event.previous_status&&<small> · {orderLabel(event.previous_status)[lang]} →</small>}
+      </li>)}</ol>
+    </details>}
+  </section>
 }
 
 function OrderContact({order,lang}:{order:Order;lang:Lang}){
@@ -66,7 +95,7 @@ export function Orders({lang,orders,filter,carriers,page,count,canDelete=false}:
       <div className="admin-order-heading">{canDelete&&<input type="checkbox" name="ids" value={o.id} form="orders-bulk" aria-label={'#'+o.id}/>}<small><bdi>#{o.id}</bdi></small><span className={'admin-status status-'+o.status}>{orderLabel(o.status)[lang]}</span></div>
       <h3>{o.customer}</h3><p className="admin-order-total">{money(o.total,lang)}</p>
       <time dateTime={o.created_at}>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})}</time>
-      <OrderContact order={o} lang={lang}/><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
+      <OrderContact order={o} lang={lang}/><OrderTracking order={o} lang={lang}/><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
       <ul>{o.order_items.map(item=><li key={item.sku}>{item.sku} × {item.quantity}</li>)}</ul>
       <section aria-label={copy.status[lang]} style={{marginBlock:12}}>
         <strong>{copy.status[lang]}</strong>
@@ -84,6 +113,7 @@ export function Orders({lang,orders,filter,carriers,page,count,canDelete=false}:
             {carriers.map(carrier=><option key={carrier.code} value={carrier.name}>{carrier.name}</option>)}
           </select></label>
           <label>{copy.tracking[lang]}<input name="tracking" maxLength={120} defaultValue={o.tracking_number??''}/></label>
+          <label>{copy.link[lang]}<input name="link" type="url" dir="ltr" maxLength={500} pattern="https://.+" placeholder="https://" defaultValue={o.carrier_tracking_url??''}/></label>
           <label>{copy.note[lang]}<textarea name="note" maxLength={500} defaultValue={o.fulfillment_note??''}/></label>
           <button className="admin-primary-button">{words.save[lang]}</button>
         </form>

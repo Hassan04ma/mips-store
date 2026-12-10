@@ -3,7 +3,8 @@ import {notFound} from 'next/navigation'
 import type {Metadata} from 'next'
 import {isLang,locales,words,money,isVideo,type Lang,type Product,type Variant} from '@/lib/content'
 import {storefront,service,session} from '@/lib/db'
-import {AddProduct,Basket,CartLink,Gallery,Hero,Tracking} from '@/app/components'
+import {AddProduct,Basket,CartLink,Gallery,Hero} from '@/app/components'
+import {OrderTracker} from '@/app/order-tracking'
 import {Admin} from '@/app/admin'
 import {Receipt} from '@/app/receipt'
 import {checkoutCopy} from '@/lib/checkout'
@@ -63,10 +64,10 @@ export default async function Page({params,searchParams}:Props){
   const data=await storefront(),base='/'+lang
   if(section==='thank-you')return <Receipt lang={lang} contact={data.contact}/>
   if(section==='tracking')return <main style={{minHeight:'100dvh',background:'#f7f7f5',display:'grid',placeItems:'center',padding:'24px 16px'}}>
-    <section style={{width:'100%',maxWidth:520,background:'#fff',border:'1px solid #e5e7eb',borderRadius:20,padding:'24px',boxSizing:'border-box'}}>
-      <img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="132" height="44" style={{objectFit:'contain',display:'block',margin:'0 auto 24px'}}/>
+    <section style={{width:'100%',maxWidth:640,background:'#fff',border:'1px solid #e5e7eb',borderRadius:20,padding:'24px 16px',boxSizing:'border-box'}}>
+      <a href={base} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="132" height="44" style={{objectFit:'contain',display:'block',margin:'0 auto 24px'}}/></a>
       <h1 style={{textAlign:'center',fontSize:24}}>{words.track[lang]}</h1>
-      <Tracking lang={lang} support={data.contact.whatsapp}/>
+      <OrderTracker lang={lang} support={data.contact.whatsapp} initialCode={typeof query.code==='string'&&/^MIPS-\d{4}-\d{6,9}$/i.test(query.code)?query.code.toUpperCase():''}/>
     </section>
   </main>
   const product=section==='product'?data.products.find(p=>p.slug===slug):undefined

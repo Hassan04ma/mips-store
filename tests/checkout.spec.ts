@@ -119,6 +119,14 @@ test('mobile inline checkout, persistence, staff tools and access control',async
     await card.getByRole('button',{name:'Confirmed',exact:true}).click()
     await expect(page.getByText('Changes saved.')).toBeVisible()
     expect((await db.from('orders').select('status').eq('id',receipt.id).single()).data?.status).toBe('confirmed')
+    const tracked=(await db.from('orders').select('tracking_code').eq('id',receipt.id).single()).data!.tracking_code as string
+    await page.getByRole('searchbox').fill(tracked)
+    await page.getByRole('button',{name:'Search'}).click()
+    await expect(card).toHaveCount(1)
+    await expect(card.getByTestId('admin-tracking-code')).toHaveText(tracked)
+    await expect(card.getByRole('link',{name:'Send tracking (WhatsApp)'})).toHaveAttribute('href',new RegExp(encodeURIComponent(tracked)))
+    await card.getByText(/Status history/).click()
+    await expect(card).toContainText('New order')
   }finally{
     await db.from('staff').delete().eq('id',user)
     await db.auth.admin.deleteUser(user)

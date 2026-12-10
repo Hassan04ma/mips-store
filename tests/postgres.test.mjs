@@ -189,3 +189,37 @@ test('Postgres checkout, RLS, idempotency, last-unit protection and inventory re
 
   }finally{await db.close()}
 })
+
+test('Marketing tracking settings are owner-only and the access token is service-role only',async()=>{
+  const db=new PGlite()
+  try{
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+    create table storage.objects(id uuid,bucket_id text); alter table storage.objects enable row level security;`)
+    const dir=new URL('../supabase/migrations/',import.meta.url)
+    for(const file of (await readdir(dir)).sort())await db.exec(await readFile(new URL(file,dir),'utf8'))
+    const owner=randomUUID(),catalog=randomUUID()
+    await db.query('insert into auth.users values ($1),($2)',[owner,catalog])
+    await db.query("insert into public.staff values ($1,'owner'),($2,'catalog')",[owner,catalog])
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+    await db.exec('set role authenticated')
+    const saved=await db.query("insert into public.marketing_tracking(id,meta_pixel_id,meta_enabled) values(true,'123456789012345',true) on conflict(id) do update set meta_pixel_id=excluded.meta_pixel_id,meta_enabled=excluded.meta_enabled returning meta_pixel_id")
+    assert.equal(saved.rows[0].meta_pixel_id,'123456789012345')
+    await assert.rejects(db.query("update public.marketing_tracking set meta_pixel_id='not-a-pixel'"),/check constraint/)
+    await assert.rejects(db.query('select * from public.marketing_secrets'),/permission denied/)
+    await db.exec('reset role')
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[catalog])
+    await db.exec('set role authenticated')
+    assert.equal((await db.query('select * from public.marketing_tracking')).rows.length,0)
+    assert.equal((await db.query("update public.marketing_tracking set meta_enabled=false returning id")).rows.length,0)
+    await db.exec('reset role; set role anon')
+    await assert.rejects(db.query('select * from public.marketing_tracking'),/permission denied/)
+    await db.exec('reset role; set role service_role')
+    await db.query("insert into public.marketing_secrets values ('meta_capi_token','v1.aaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbb','abcd')")
+    assert.equal((await db.query('select meta_enabled from public.marketing_tracking')).rows[0].meta_enabled,true)
+  }finally{
+    await db.close()
+  }
+})

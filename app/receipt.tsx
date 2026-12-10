@@ -4,6 +4,7 @@ import {checkoutCopy} from '@/lib/checkout'
 import {CopyOrderReference} from './components'
 import {money,tr,words,type Contact,type Lang} from '@/lib/content'
 import {readReceipt} from '@/lib/receipt'
+import {PurchaseEvent} from './tracking'
 
 export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
   const receipt=await readReceipt()
@@ -21,6 +22,7 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
       <p>{tr('Conservez votre référence et votre téléphone pour suivre votre commande.','احتفظ برقم الطلب ورقم الهاتف لتتبع طلبك.','Keep your order reference and phone number to track your order.')[lang]}</p>
       <Link className="button secondary" href={'/'+lang+'/tracking'}>{words.track[lang]}</Link>
     </section>
+    <PurchaseEvent orderId={receipt.id} value={receipt.total} items={receipt.order_items.map(line=>({id:line.sku,quantity:line.quantity,price:line.price,name:line.product_snapshot.title.fr}))}/>
     <ul style={{listStyle:"none",padding:0,margin:0,display:"grid",gap:12,textAlign:"start"}}>
       {receipt.order_items.map(({quantity,product_snapshot:item},index)=><li key={index} style={{display:"flex",alignItems:"center",gap:12,padding:12,border:"1px solid #e7e5e4",borderRadius:12}}>
         {item.image&&<img src={item.image} width="88" height="88" alt={item.title[lang]}/>}

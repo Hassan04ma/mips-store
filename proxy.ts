@@ -22,6 +22,7 @@ export async function proxy(request:NextRequest){
     return NextResponse.redirect(target)
   }
   request.headers.set('x-mips-locale',lang||'fr')
+  request.headers.set('x-mips-section',section??'')
   const designRoute=!section||['checkout','size-guide','contact'].includes(section)||
     (section==='product'&&(!slug||Boolean(studioColor(slug))))
   const studio=process.env.STORE_FRONTEND!=='legacy'&&designRoute

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CartDrawer } from './components/CartDrawer';
 import { CatalogSection } from './components/CatalogSection';
 import { CheckoutView } from './components/CheckoutView';
@@ -34,7 +34,8 @@ import { TRANSLATIONS } from './shared/i18n';
 
 import {writeWishlist} from '@/app/customer-actions';
 import {loadCart,storeCart} from '@/lib/browser-cart';
-import {colorSlugs,studioColor,studioVariant} from './catalog';
+import {colorSlugs,studioColor,studioPrice,studioVariant} from './catalog';
+import {track,type TrackingItem} from '@/lib/tracking-shared';
 import type {StudioStorefront} from './storefront';
 import type {CustomerPublicProfile} from './shared/commerce';
 
@@ -137,6 +138,37 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
 
   const nonStudioCart=()=>cartOutsideStudio(storefront.product);
 
+  // Marketing events (Meta / TikTok / GA4 / GTM). Ignored when tracking is not configured.
+  const trackingItems=(items:CartItemInput[]):TrackingItem[]=>items.flatMap(item=>{
+    const variant=studioVariant(storefront.product,item.colorKey,item.size);
+    return variant?[{id:variant.sku,quantity:item.quantity,price:variant.price,name:storefront.product.title.fr+' '+colorSlugs[item.colorKey]}]:[];
+  });
+  useEffect(()=>{
+    if(route!=='product')return;
+    const color=storefront.product.colors.find(item=>item.key===selectedColor);
+    const skus=Object.values(color?.variants??{}).map(variant=>variant.sku);
+    if(!skus.length)return;
+    const price=studioPrice(storefront.product,selectedColor);
+    track('ViewContent',{value:price,contentName:storefront.product.title.fr+' '+colorSlugs[selectedColor],
+      items:skus.map(id=>({id,quantity:1,price}))});
+  },[route,selectedColor,storefront.product]);
+  const checkoutTracked=useRef(false);
+  useEffect(()=>{
+    if(route!=='checkout'){checkoutTracked.current=false;return;}
+    if(!ready||checkoutTracked.current)return;
+    const items=trackingItems(directItems??cart);
+    if(!items.length)return;
+    checkoutTracked.current=true;
+    track('InitiateCheckout',{items,value:items.reduce((sum,item)=>sum+item.price*item.quantity,0)});
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once per checkout visit
+  },[route,ready,directItems,cart]);
+  useEffect(()=>{
+    const query=searchQuery.trim();
+    if(query.length<2)return;
+    const timer=window.setTimeout(()=>track('Search',{searchString:query.slice(0,100)}),900);
+    return ()=>window.clearTimeout(timer);
+  },[searchQuery]);
+
   const pathFor=(page:AppRoute,lang:Locale)=>page==='product'
     ?productPath(lang,selectedColor)
     :`/${lang}${page==='home'?'':'/'+page}`;
@@ -197,6 +229,8 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
       incoming.size,
     );
     if (maxAllowed <= 0) return;
+    const added=trackingItems([{...incoming,quantity:clampQuantity(incoming.quantity,maxAllowed)}]);
+    if(added.length)track('AddToCart',{items:added,value:added[0].price*added[0].quantity});
 
     setCart((prev) => {
       const idx = prev.findIndex(

@@ -3,7 +3,9 @@ import {createHash,createHmac} from 'node:crypto'
 import {z} from 'zod'
 import {service,session} from '@/lib/db'
 import {receiptCookie,receiptLifetime,signReceipt} from '@/lib/receipt'
-import {NextResponse} from 'next/server'
+import {NextResponse,after} from 'next/server'
+import {requestContext,sendServerEvent} from '@/lib/tracking'
+import {purchaseEventId} from '@/lib/tracking-shared'
 
 const sku=z.string().regex(/^[A-Za-z0-9-]{1,80}$/)
 const lines=z.array(z.object({sku,qty:z.number().int().min(1).max(10)})).min(1).max(25)
@@ -72,6 +74,16 @@ export async function POST(req:Request){
   const result=await db.rpc('checkout_mips_order',{p_id:o.id,p_hash:hash,p_customer:o.customer,p_phone:o.phone,p_city:o.city,
     p_address:o.address,p_notes:o.notes,p_items:items,p_expected:o.expected,p_user:user,p_coupon:''})
   if(result.error)return checkoutError(result.error.message)
+  const context=requestContext(req)
+  after(async()=>{
+    // Meta Conversions API Purchase, deduplicated with the browser pixel by the order-based event id.
+    const lines=await db.from('order_items').select('sku,quantity,price').eq('order_id',o.id)
+    if(lines.error||!lines.data?.length)return
+    const total=Number((result.data as {total?:number})?.total)
+    await sendServerEvent('Purchase',purchaseEventId(o.id),{orderId:o.id,currency:'MAD',
+      value:Number.isFinite(total)?total:lines.data.reduce((sum,line)=>sum+line.price*line.quantity,0),
+      items:lines.data.map(line=>({id:String(line.sku),quantity:line.quantity,price:line.price}))},context,{phone:o.phone,city:o.city})
+  })
   const response=reply(result.data,201)
   response.cookies.set(receiptCookie,signReceipt(o.id,secret),{
     path:'/',httpOnly:true,sameSite:'lax',maxAge:receiptLifetime,secure:req.headers.get('origin')?.startsWith('https://'),

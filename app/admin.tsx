@@ -13,6 +13,7 @@ import {orderFilters,searchOrders,type OrderCustomer,type OrderMetrics} from '@/
 import type {Order} from '@/lib/orders'
 import {Audit,CarrierSettings,Finance,LowStock} from './admin-operations'
 import {AdminRefresh} from './admin-refresh'
+import {TrackingSettings} from './admin-tracking'
 import studioDesign from './studio-ui/design.json'
 
 const tabs={
@@ -24,6 +25,7 @@ const tabs={
  studio_home:tr('Accueil AI Studio','واجهة AI Studio','AI Studio homepage'),shipping:words.delivery,coupons:tr('Coupons','كوبونات التخفيض','Discount coupons'),
  home:tr('Accueil et slider','الرئيسية والسلايدر','Homepage and slider'),contact:tr('WhatsApp et contacts','واتساب وجهات الاتصال','WhatsApp and contact'),
  marketing:tr('Marketing','التسويق','Marketing'),
+ tracking:tr('Marketing & Tracking','التسويق والتتبع','Marketing & Tracking'),
  store_pages:labels.policies,seo:labels.seo,reviews:labels.reviews,media:labels.media,
  staff:tr('Équipe','الموظفون','Staff')
 }
@@ -42,7 +44,7 @@ const templates={
  coupons:{code:'',percent:10,active:false},
  staff:{id:'',role:'catalog'}
 }
-const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','categories','variants'],sales:['orders','customers','finance','marketing','reviews'],store:['studio_home','home','store_pages','media','shipping','carriers','contact','seo'],system:['staff','audit']}
+const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','categories','variants'],sales:['orders','customers','finance','marketing','reviews'],store:['studio_home','home','store_pages','media','shipping','carriers','contact','seo','tracking'],system:['staff','audit']}
 const groupLabels={catalog:tr('Catalogue','الكتالوغ','Catalog'),sales:tr('Ventes','المبيعات','Sales'),store:tr('Paramètres du site','إعدادات المتجر','Website settings'),system:tr('Administration','الإدارة','Administration')}
 
 function deletedText(count:number,lang:Lang){
@@ -57,6 +59,9 @@ function errorText(error:string|undefined,field:string|undefined,code:string|und
     case 'session':return tr('Session expirée. Reconnectez-vous puis réessayez.','انتهت الجلسة. سجّل الدخول من جديد ثم أعد المحاولة.','Session expired. Sign in again and retry.')[lang]
     case 'selection':return tr('Sélectionnez au moins un élément.','اختر عنصراً واحداً على الأقل.','Select at least one item.')[lang]
     case 'confirm':return tr('Suppression annulée : confirmation manquante.','تم إلغاء الحذف: لم يتم التأكيد.','Deletion cancelled: confirmation missing.')[lang]
+    case 'tracking_migration':return tr('Enregistrement impossible : appliquez la migration 20261210200000_marketing_tracking.sql dans Supabase.','تعذر الحفظ: طبّق ملف 20261210200000_marketing_tracking.sql في Supabase.','Not saved: apply the 20261210200000_marketing_tracking.sql migration in Supabase.')[lang]
+    case 'encryption':return tr('Chiffrement indisponible : la clé secrète du serveur (ORDER_IP_SECRET) est manquante.','التشفير غير متاح: المفتاح السري للخادم (ORDER_IP_SECRET) غير موجود.','Encryption unavailable: the server secret (ORDER_IP_SECRET) is missing.')[lang]
+    case 'test_failed':return tr('Le test a échoué. Consultez le détail dans « Dernier test ».','فشل الاختبار. راجع التفاصيل في «آخر اختبار».','The test failed. See details under “Last test”.')[lang]
     case 'database':return tr('La base de données a refusé l’enregistrement','رفضت قاعدة البيانات الحفظ','The database rejected the change')[lang]+(code?' ('+safe(code)+')':'')+tr(' — vérifiez que la catégorie / le produit lié existe.',' — تأكد من وجود التصنيف أو المنتوج المرتبط.',' — check that the linked category / product exists.')[lang]
     default:return words.error[lang]
   }
@@ -99,7 +104,7 @@ export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|u
         {Object.entries(navGroups).map(([group,keys])=>{
           const visible=keys.filter(key=>allowed.includes(key))
           return visible.length?<section className="admin-nav-group" key={group}><p>{groupLabels[group as keyof typeof groupLabels][lang]}</p>
-            {visible.map(key=><Link key={key} href={base+'/admin?tab='+key} aria-current={section===key?'page':undefined} className="admin-side-link"><span className="admin-nav-symbol" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={({"dashboard":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","products":"M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 5 9-5 M12 12v9","orders":"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","customers":"M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-3a8 8 0 0 1 16 0v3","categories":"M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z","variants":"M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6","finance":"M3 20h18 M5 16v-5 M12 16V4 M19 16V8","marketing":"M3 10v4h4l12 5V5L7 10z M7 14l2 7","reviews":"M12 3l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z","studio_home":"M3 10l9-7 9 7v11H3z M9 21v-8h6v8","home":"M3 10l9-7 9 7v11H3z M9 21v-8h6v8","store_pages":"M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8","media":"M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5","shipping":"M2 5h13v12H2z M15 9h4l3 4v4h-7 M6 17v3 M18 17v3","carriers":"M2 5h13v12H2z M15 9h4l3 4v4h-7 M6 17v3 M18 17v3","contact":"M3 5h18v14H3z M3 5l9 8 9-8","seo":"M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0","staff":"M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-3a8 8 0 0 1 16 0v3","audit":"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","coupons":"M4 4l16 16 M6 17h.01 M18 7h.01"} as Record<string,string>)[key]}/></svg></span><span>{tabs[key][lang]}</span></Link>)}
+            {visible.map(key=><Link key={key} href={base+'/admin?tab='+key} aria-current={section===key?'page':undefined} className="admin-side-link"><span className="admin-nav-symbol" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={({"dashboard":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","products":"M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 5 9-5 M12 12v9","orders":"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","customers":"M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-3a8 8 0 0 1 16 0v3","categories":"M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z","variants":"M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6","finance":"M3 20h18 M5 16v-5 M12 16V4 M19 16V8","marketing":"M3 10v4h4l12 5V5L7 10z M7 14l2 7","reviews":"M12 3l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z","studio_home":"M3 10l9-7 9 7v11H3z M9 21v-8h6v8","home":"M3 10l9-7 9 7v11H3z M9 21v-8h6v8","store_pages":"M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8","media":"M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5","shipping":"M2 5h13v12H2z M15 9h4l3 4v4h-7 M6 17v3 M18 17v3","carriers":"M2 5h13v12H2z M15 9h4l3 4v4h-7 M6 17v3 M18 17v3","contact":"M3 5h18v14H3z M3 5l9 8 9-8","seo":"M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0","tracking":"M3 3v18h18 M7 15l4-4 3 3 5-6","staff":"M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-3a8 8 0 0 1 16 0v3","audit":"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","coupons":"M4 4l16 16 M6 17h.01 M18 7h.01"} as Record<string,string>)[key]}/></svg></span><span>{tabs[key][lang]}</span></Link>)}
           </section>:null
         })}
       </nav>
@@ -143,6 +148,7 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
       <div className="admin-pages">{(['home','products'] as const).map(k=><Link key={k} href={'/'+lang+'/admin?tab='+k}>{tabs[k][lang]}</Link>)}</div>
     </section>
   }
+  if(section==='tracking')return <TrackingSettings lang={lang} client={client}/>
   if(section==='carriers')return <CarrierSettings lang={lang} client={client}/>
   if(section==='finance')return <Finance lang={lang} client={client}/>
   if(section==='audit')return <Audit lang={lang} client={client}/>

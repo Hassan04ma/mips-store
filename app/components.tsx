@@ -6,6 +6,7 @@ import {labels} from '@/lib/experience'
 import {checkoutCopy,moroccanCities} from '@/lib/checkout'
 import {loadCart,storeCart as store,type Line} from '@/lib/browser-cart'
 import {commerce,orderId} from '@/lib/commerce-client'
+import {track} from '@/lib/tracking-shared'
 import {orderLabel,isOrderStatus} from '@/lib/orders'
 import {isVideo,money,words,type Lang,type Slide,type Translation,type Variant} from '@/lib/content'
 
@@ -70,8 +71,13 @@ export function AddProduct({lang,variants,configured,savedAddresses,estimate}:{l
   const displayPrice=variant??variants[0]
   const max=Math.min(variant?.stock??0,10)
   const quantity=(value:number)=>setQty(Math.max(1,Math.min(max,Math.floor(value)||1)))
+  useEffect(()=>{
+    if(variants.length)track('ViewContent',{value:variants[0].price,items:variants.map(v=>({id:v.sku,quantity:1,price:v.price}))})
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per product page
+  },[])
   function add(){
     if(!max)return
+    if(variant)track('AddToCart',{value:variant.price*qty,items:[{id:variant.sku,quantity:qty,price:variant.price}]})
     const lines=loadCart(), old=lines.find(l=>l.sku===sku)
     if(old)old.qty=Math.min(max,old.qty+qty)
     else lines.push({sku,qty})
@@ -101,7 +107,13 @@ export function AddProduct({lang,variants,configured,savedAddresses,estimate}:{l
 function CheckoutForm({lang,items,total,savedAddresses,estimate,afterOrder}:{lang:Lang;items:Line[];total:number;savedAddresses:SavedAddress[];estimate?:Translation|null;afterOrder?:()=>void}){
   const [city,setCity]=useState(''),[otherCity,setOtherCity]=useState(''),[address,setAddress]=useState('')
   const [message,setMessage]=useState(''),[busy,setBusy]=useState(false)
-  const submitting=useRef(false),router=useRouter()
+  const submitting=useRef(false),router=useRouter(),started=useRef(false)
+  const begin=()=>{
+    if(started.current)return
+    started.current=true
+    const count=items.reduce((sum,item)=>sum+item.qty,0)||1
+    track('InitiateCheckout',{value:total,items:items.map(item=>({id:item.sku,quantity:item.qty,price:Math.round(total/count)}))})
+  }
   function fillAddress(id:string){
     const saved=savedAddresses.find(item=>item.id===id)
     if(!saved)return
@@ -131,7 +143,7 @@ function CheckoutForm({lang,items,total,savedAddresses,estimate,afterOrder}:{lan
       setBusy(false)
     }
   }
-  return <form className="panel stack checkout-form" onSubmit={e=>{e.preventDefault();void submit(e.currentTarget)}}>
+  return <form className="panel stack checkout-form" onFocus={begin} onSubmit={e=>{e.preventDefault();begin();void submit(e.currentTarget)}}>
     <h2>{words.checkout[lang]}</h2>
     <p>{checkoutCopy.delivery[lang]}<br/>{words.cod[lang]}{estimate?.[lang]&&<><br/>{labels.estimate[lang]} · {estimate[lang]}</>}</p>
     <fieldset disabled={busy} className="stack">

@@ -158,7 +158,7 @@ test('owner saves catalog and homepage, deletes test orders with restock and mod
 
   // Stock edit is saved through the sticky bar, persists after reload and reaches the database.
   await page.goto('/en/admin?tab=variants')
-  const variant=page.locator('details').filter({has:page.locator('summary',{hasText:/^MIPS-BEIGE-40$/})})
+  const variant=page.locator('details').filter({has:page.locator('summary',{hasText:'MIPS-BEIGE-40 ·'})})
   await variant.locator('summary').click()
   await variant.getByLabel('Stock',{exact:true}).fill('17')
   await expect(variant.locator('.admin-save-bar button')).toBeVisible()
@@ -166,7 +166,7 @@ test('owner saves catalog and homepage, deletes test orders with restock and mod
   await expect(page.getByText('Changes saved.')).toBeVisible()
   expect((await db.from('variants').select('stock').eq('sku','MIPS-BEIGE-40').single()).data?.stock).toBe(17)
   await page.reload()
-  await page.locator('details').filter({has:page.locator('summary',{hasText:/^MIPS-BEIGE-40$/})}).locator('summary').click()
+  await page.locator('details').filter({has:page.locator('summary',{hasText:'MIPS-BEIGE-40 ·'})}).locator('summary').click()
   await expect(page.locator('details[open]').getByLabel('Stock',{exact:true})).toHaveValue('17')
 
   // The AI Studio homepage defaults (video filename with dots) now validate and save.
@@ -214,4 +214,171 @@ test('owner saves catalog and homepage, deletes test orders with restock and mod
   await page.locator('.admin-review-card').filter({hasText:'QA review '+code}).getByRole('button',{name:'Confirm deletion'}).click()
   await expect(page.getByText('1 item(s) deleted.')).toBeVisible()
   expect((await db.from('product_reviews').select('id').eq('id',posted.data!.id)).data).toEqual([])
+})
+
+async function signInOwner(page:import('@playwright/test').Page,db:ReturnType<typeof testDatabase>,code:string){
+  const owner=await db.auth.admin.createUser({email:'mips-owner-'+code+'@example.com',password:code+'-Owner1',email_confirm:true,role:'authenticated'})
+  expect(owner.error).toBeNull()
+  expect((await db.from('staff').insert({id:owner.data.user!.id,role:'owner'})).error).toBeNull()
+  await page.goto('/en/admin')
+  await page.getByLabel('E-mail').fill('mips-owner-'+code+'@example.com')
+  await page.getByLabel('Password').fill(code+'-Owner1')
+  await page.getByRole('button',{name:'Sign in'}).click()
+  await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible()
+}
+
+test('product photos come only from products.media and follow the chosen colour',async({page},info)=>{
+  test.skip(!connected,'Uses synthetic catalog media in isolated local Postgres')
+  const db=testDatabase()
+  const saved=await db.from('products').select('slug,media').in('slug',['gris','olive'])
+  expect(saved.error).toBeNull()
+  const grey=['/assets/gris-cote.jpg','/assets/gris-dessus.jpg']
+  const olive=['/assets/olive-dessous.jpg','/assets/olive-cote.jpg','/assets/olive-dessus.jpg']
+  try{
+    expect((await db.from('products').update({media:grey}).eq('slug','gris')).error).toBeNull()
+    expect((await db.from('products').update({media:olive}).eq('slug','olive')).error).toBeNull()
+    await page.goto('/en/product/gris')
+    const main=page.getByTestId('pdp-main-image')
+    await expect(main).toHaveAttribute('src',grey[0])
+    const thumbs=page.getByTestId('pdp-thumbnails').locator('img')
+    await expect(thumbs).toHaveCount(2)
+    expect(await thumbs.evaluateAll(list=>list.map(img=>img.getAttribute('src')))).toEqual(grey)
+    // Built-in design images must not come back once the product has its own media.
+    await expect(page.locator('img[src*="/assets/real-studio/grey-sides.jpg"]')).toHaveCount(0)
+    await page.getByTestId('pdp-thumbnails').locator('button').nth(1).click()
+    await expect(main).toHaveAttribute('src',grey[1])
+    // Switching colour resets the gallery to the new colour's first photo and brings it into view.
+    await page.getByRole('radio',{name:/olive/i}).click()
+    await expect(main).toHaveAttribute('src',olive[0])
+    await expect(thumbs).toHaveCount(3)
+    await expect(page).toHaveURL(/\/en\/product\/olive$/)
+    await expect(page.getByTestId('pdp-gallery')).toBeInViewport()
+    // Deleting every photo in the admin leaves no stale picture on the storefront.
+    expect((await db.from('products').update({media:[]}).eq('slug','gris')).error).toBeNull()
+    await page.goto('/en/product/gris')
+    await expect(page.getByTestId('pdp-thumbnails')).toHaveCount(0)
+    await expect(page.locator('img[src*="gris"],img[src*="grey"]')).toHaveCount(0)
+    if(info.project.name==='mobile'){
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+      await page.screenshot({path:'screenshots/pdp-mobile.png',fullPage:false})
+    }
+  }finally{
+    for(const row of saved.data??[])await db.from('products').update({media:row.media}).eq('slug',row.slug)
+  }
+})
+
+test('customer reviews: submit from the product page, approve, edit and display with stars and photo name',async({page,browser},info)=>{
+  test.skip(!connected||info.project.name!=='desktop','Uses synthetic customers in isolated local Postgres')
+  test.setTimeout(90000)
+  const db=testDatabase()
+  const code='qa'+randomInt(1000000,10000000)
+  const customer=await db.auth.admin.createUser({email:'mips-buyer-'+code+'@example.com',password:code+'-Buyer12',email_confirm:true,role:'authenticated'})
+  expect(customer.error).toBeNull()
+  const order=randomUUID()
+  expect((await db.from('orders').insert({id:order,request_hash:'qa-'+order,customer:'MIPS QA review '+code,phone:'0700000002',city:'Oujda',address:'QA only',notes:'QA ONLY',subtotal:220,shipping:0,discount:0,total:220,status:'delivered',customer_id:customer.data.user!.id})).error).toBeNull()
+  expect((await db.from('order_items').insert({order_id:order,sku:'MIPS-BEIGE-41',quantity:1,price:220})).error).toBeNull()
+  try{
+    // Anonymous visitors are told to sign in.
+    await page.goto('/en/product/beige')
+    await page.getByLabel('Review',{exact:true}).fill('QA anonymous '+code)
+    await page.getByRole('button',{name:'Submit Review'}).click()
+    await expect(page.getByRole('status').filter({hasText:'Sign in to your customer account'})).toBeVisible()
+    // The delivered customer signs in, then posts a review with a name and a photo.
+    await page.goto('/en/account')
+    await page.getByLabel('Email').fill('mips-buyer-'+code+'@example.com')
+    await page.getByLabel('Password').fill(code+'-Buyer12')
+    await page.locator('form').filter({has:page.getByLabel('Password')}).getByRole('button',{name:'Sign in'}).click()
+    await expect(page.getByLabel('Password')).toHaveCount(0)
+    await page.goto('/en/product/beige')
+    await page.getByRole('radio',{name:'4 / 5'}).click()
+    await page.getByLabel('Your first name (optional)').fill('Salma')
+    await page.getByLabel('Review',{exact:true}).fill('QA review '+code+' — very comfortable')
+    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')
+    await page.locator('input[name=photo]').setInputFiles({name:'clog.png',mimeType:'image/png',buffer:png})
+    await page.getByRole('button',{name:'Submit Review'}).click()
+    await expect(page.getByRole('status').filter({hasText:'will be published after approval'})).toBeVisible()
+    const stored=await db.from('product_reviews').select('*').eq('user_id',customer.data.user!.id).single()
+    expect(stored.error).toBeNull()
+    expect(stored.data).toMatchObject({product:'beige',rating:4,author_name:'Salma',approved:false})
+    expect(stored.data!.photo_path).toBeTruthy()
+    // Pending reviews are not public.
+    await expect(page.getByTestId('pdp-reviews')).not.toContainText('QA review '+code)
+
+    const admin=await browser.newPage()
+    await signInOwner(admin,db,code)
+    await admin.goto('/en/admin?tab=reviews')
+    const card=()=>admin.locator('.admin-review-card').filter({hasText:'QA review '+code})
+    await expect(card()).toContainText('Salma')
+    await card().getByRole('button',{name:'Approve'}).click()
+    await expect(admin.getByText('Changes saved.')).toBeVisible()
+    await card().getByText('Edit',{exact:true}).click()
+    await card().getByLabel('Display name').fill('Salma R.')
+    await card().getByLabel('Comment').fill('QA review '+code+' — edited by staff')
+    await card().getByLabel('Rating').selectOption('5')
+    await card().getByRole('button',{name:'Save review'}).click()
+    // The "saved" banner is already on screen from the approval: wait for the database instead.
+    await expect.poll(async()=>(await db.from('product_reviews').select('rating,body,author_name,approved').eq('id',stored.data!.id).single()).data)
+      .toEqual({rating:5,body:'QA review '+code+' — edited by staff',author_name:'Salma R.',approved:true})
+
+    await page.goto('/en/product/beige')
+    const reviews=page.getByTestId('pdp-reviews')
+    await expect(reviews).toContainText('QA review '+code+' — edited by staff')
+    await expect(reviews).toContainText('Salma R.')
+    await expect(page.getByTestId('pdp-review-summary')).toContainText('review')
+    const photo=reviews.getByRole('img',{name:'Customer photo'})
+    await expect(photo).toBeVisible()
+    expect((await page.request.get(await photo.getAttribute('src')??'')).ok()).toBe(true)
+    await page.goto('/en')
+    await expect(page.getByTestId('home-reviews')).toContainText('Salma R.')
+
+    await admin.goto('/en/admin?tab=reviews')
+    await card().getByRole('button',{name:'Delete',exact:true}).click()
+    await card().getByRole('button',{name:'Confirm deletion'}).click()
+    await expect(admin.getByText('1 item(s) deleted.')).toBeVisible()
+    await page.goto('/en/product/beige')
+    await expect(page.getByTestId('pdp-reviews')).not.toContainText('QA review '+code)
+  }finally{
+    await db.from('product_reviews').delete().eq('user_id',customer.data.user!.id)
+    await db.from('order_items').delete().eq('order_id',order)
+    await db.from('orders').delete().eq('id',order)
+  }
+})
+
+test('admin shows product and category thumbnails, saves category images and hides raw stock text',async({page},info)=>{
+  test.skip(!connected,'Uses a synthetic owner in isolated local Postgres')
+  test.setTimeout(90000)
+  const db=testDatabase()
+  const code='qa'+randomInt(1000000,10000000)
+  await signInOwner(page,db,code)
+  // Dashboard: the low-stock block is a short summary with a stock link, not a list of raw SKUs.
+  await expect(page.locator('.admin-low-stock')).toBeVisible()
+  await expect(page.locator('.admin-low-stock').getByRole('link',{name:/Manage stock/})).toBeVisible()
+  await expect(page.locator('.admin-content')).not.toContainText(/MIPS-[A-Z]+-\d\d · /)
+  // Products: each row has a thumbnail from products.media.
+  await page.goto('/en/admin?tab=products')
+  const noir=page.locator('.admin-editor-list>details').filter({has:page.locator('summary',{hasText:'noir'})})
+  const media=(await db.from('products').select('media').eq('slug','noir').single()).data?.media as string[]
+  await expect(noir.locator('summary .admin-thumb img')).toHaveAttribute('src',media.find(url=>!/\.(mp4|webm)$/.test(url))!)
+  // Categories: upload, save, see the thumbnail, then remove the image again.
+  await page.goto('/en/admin?tab=categories')
+  const category=()=>page.locator('.admin-editor-list>details').filter({has:page.locator('summary',{hasText:'sabots'})})
+  await category().locator('summary').click()
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')
+  await category().locator('input[type=file]').setInputFiles({name:'category.png',mimeType:'image/png',buffer:png})
+  await expect(category().locator('.admin-category-preview img')).toHaveAttribute('src',/\/storage\/v1\/object\/public\/mips-media\/.+\.webp$/)
+  await category().getByRole('button',{name:'Save category'}).first().click()
+  await expect(page.getByText('Changes saved.')).toBeVisible()
+  const image=(await db.from('categories').select('image').eq('slug','sabots').single()).data?.image
+  expect(image).toMatch(/mips-media\/.+\.webp$/)
+  await expect(category().locator('summary .admin-thumb img')).toHaveAttribute('src',image)
+  await category().evaluate(el=>{(el as HTMLDetailsElement).open=true})
+  await category().getByRole('button',{name:'Remove image'}).click()
+  await category().getByRole('button',{name:'Save category'}).first().click()
+  await expect.poll(async()=>(await db.from('categories').select('image').eq('slug','sabots').single()).data?.image).toBeNull()
+  await expect(category().locator('summary .admin-thumb img')).toHaveCount(0)
+  if(info.project.name==='mobile'){
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+    await page.goto('/en/admin?tab=products')
+    await page.screenshot({path:'screenshots/admin-products-mobile.png'})
+  }
 })

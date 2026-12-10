@@ -65,11 +65,19 @@ test('Postgres checkout, RLS, idempotency, last-unit protection and inventory re
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[shopper])
     const photo=randomUUID()+'.png'
     await assert.rejects(db.query("insert into public.product_reviews(user_id,product,rating,body,photo_path) values($1,'olive',5,'QA review',$2)",[shopper,outsider+'/'+photo]),/review_photo_owner_path/)
-    const review=(await db.query("insert into public.product_reviews(user_id,product,rating,body,photo_path) values($1,'olive',5,'QA review',$2) returning id,approved",[shopper,shopper+'/'+photo])).rows[0]
+    const review=(await db.query("insert into public.product_reviews(user_id,product,rating,body,photo_path,author_name) values($1,'olive',5,'QA review',$2,'Salma') returning id,approved,author_name",[shopper,shopper+'/'+photo])).rows[0]
     assert.equal(review.approved,false)
+    assert.equal(review.author_name,'Salma')
     assert.equal((await db.query('update public.product_reviews set approved=true where id=$1 returning id',[review.id])).rows.length,0)
+    // Customers cannot rewrite their review after submission; staff can.
+    assert.equal((await db.query("update public.product_reviews set body='Edited by customer' where id=$1 returning id",[review.id])).rows.length,0)
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
     assert.equal((await db.query('update public.product_reviews set approved=true where id=$1 returning approved',[review.id])).rows[0].approved,true)
+    const edited=(await db.query("update public.product_reviews set rating=4,body='QA review, edited',author_name='Salma R.' where id=$1 returning rating,body,author_name",[review.id])).rows[0]
+    assert.deepEqual(edited,{rating:4,body:'QA review, edited',author_name:'Salma R.'})
+    const category=(await db.query("update public.categories set image='/assets/real-studio/beige-sides.jpg' where slug='sabots' returning image")).rows[0]
+    assert.equal(category.image,'/assets/real-studio/beige-sides.jpg')
+    assert.equal((await db.query("update public.categories set image=null where slug='sabots' returning image")).rows[0].image,null)
     await db.exec('reset role')
     assert.equal((await db.query("select public from storage.buckets where id='mips-review-photos'")).rows[0].public,false)
     const launchId=randomUUID(),freshSku='MIPS-NOIR-40'

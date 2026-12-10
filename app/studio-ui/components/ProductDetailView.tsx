@@ -1,13 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Banknote,
+  Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Heart,
   Minus,
   Plus,
   RefreshCw,
   Ruler,
   ShieldCheck,
+  Star,
   Truck,
   X,
   ZoomIn,
@@ -41,6 +45,68 @@ interface ProductDetailViewProps {
   onBackHome: () => void;
   onAddToCart: (item: CartItemInput) => void;
   onOrderNow: (item: CartItemInput) => void;
+}
+
+/** Shown by the loader when a colour has no photo left in products.media. */
+const PLACEHOLDER_IMAGE = '/assets/logo-full-dark-transparent.png';
+
+const extraCopy = {
+  fr: {
+    readMore: 'Lire la suite', readLess: 'Réduire', descriptionTitle: 'Description du produit',
+    verified: 'Client vérifié', reviewsCount: (n: number) => `${n} avis`, average: 'Note moyenne',
+    yourName: 'Votre prénom (facultatif)', photo: 'Ajouter une photo (facultatif)', photoHint: 'JPG, PNG ou WebP · 700 Ko max.',
+    eligibility: 'Les avis sont réservés aux clients connectés dont la commande a été livrée. Chaque avis est publié après validation.',
+    status: {
+      sent: 'Merci ! Votre avis a été reçu et sera publié après validation.',
+      login: 'Connectez-vous à votre compte client pour publier un avis.',
+      'not-eligible': 'Seuls les clients ayant reçu ce produit peuvent publier un avis.',
+      duplicate: 'Vous avez déjà publié un avis pour ce produit.',
+      error: 'Votre avis n’a pas pu être envoyé. Vérifiez le texte (3 caractères minimum) et la photo.',
+    } as Record<string, string>,
+    signIn: 'Se connecter', prev: 'Image précédente', next: 'Image suivante', customerPhoto: 'Photo du client',
+  },
+  ar: {
+    readMore: 'اقرأ المزيد', readLess: 'عرض أقل', descriptionTitle: 'وصف المنتوج',
+    verified: 'زبون موثّق', reviewsCount: (n: number) => `${n} تقييم`, average: 'متوسط التقييم',
+    yourName: 'الاسم (اختياري)', photo: 'أضف صورة (اختياري)', photoHint: 'JPG أو PNG أو WebP · الحد الأقصى 700 كيلوبايت.',
+    eligibility: 'التقييمات متاحة للزبناء المسجلين الذين تم توصيل طلبهم. يُنشر كل تقييم بعد المراجعة.',
+    status: {
+      sent: 'شكراً! توصلنا بتقييمك وسيتم نشره بعد المراجعة.',
+      login: 'سجّل الدخول إلى حسابك لنشر تقييم.',
+      'not-eligible': 'التقييم متاح فقط للزبناء الذين توصلوا بهذا المنتوج.',
+      duplicate: 'سبق لك نشر تقييم لهذا المنتوج.',
+      error: 'تعذر إرسال التقييم. تحقق من النص (3 أحرف على الأقل) ومن الصورة.',
+    } as Record<string, string>,
+    signIn: 'تسجيل الدخول', prev: 'الصورة السابقة', next: 'الصورة التالية', customerPhoto: 'صورة الزبون',
+  },
+  en: {
+    readMore: 'Read more', readLess: 'Show less', descriptionTitle: 'Product description',
+    verified: 'Verified customer', reviewsCount: (n: number) => `${n} review${n === 1 ? '' : 's'}`, average: 'Average rating',
+    yourName: 'Your first name (optional)', photo: 'Add a photo (optional)', photoHint: 'JPG, PNG or WebP · 700 KB max.',
+    eligibility: 'Reviews are open to signed-in customers whose order was delivered. Each review is published after approval.',
+    status: {
+      sent: 'Thank you! Your review was received and will be published after approval.',
+      login: 'Sign in to your customer account to post a review.',
+      'not-eligible': 'Only customers who received this product can post a review.',
+      duplicate: 'You have already reviewed this product.',
+      error: 'Your review could not be sent. Check the text (at least 3 characters) and the photo.',
+    } as Record<string, string>,
+    signIn: 'Sign in', prev: 'Previous image', next: 'Next image', customerPhoto: 'Customer photo',
+  },
+} as const;
+
+function StarRow({ value, size = 'w-4 h-4' }: { value: number; size?: string }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-label={`${value}/5`}>
+      {Array.from({ length: 5 }).map((_, idx) => (
+        <Star
+          key={idx}
+          aria-hidden="true"
+          className={`${size} ${idx < Math.round(value) ? 'fill-[#B58B43] text-[#B58B43]' : 'text-[#D5CFC3]'}`}
+        />
+      ))}
+    </span>
+  );
 }
 
 function getAngleTransformClass(preset?: ProductAngleImage['cropPreset']): string {
@@ -102,6 +168,28 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [reviewStatus, setReviewStatus] = useState<string | null>(null);
+  const [photoName, setPhotoName] = useState('');
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const thumbsRef = useRef<HTMLDivElement>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const copy = extraCopy[locale] ?? extraCopy.fr;
+
+  useEffect(() => {
+    // Status of a review submitted from this page (?review=sent|login|error…), shown once then removed from the URL.
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('review');
+    if (!status) return;
+    params.delete('review');
+    const query = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+    // Deferred so React (and Strict Mode's double effect run) does not lose the one-time status.
+    window.setTimeout(() => {
+      setReviewStatus(status);
+      document.getElementById('reviews')?.scrollIntoView({ block: 'start' });
+    }, 0);
+  }, []);
 
   const variantStock = getVariantStock(product, activeColor.key, selectedSize);
   const maxAllowed = getEffectiveMaxQuantity(product, activeColor.key, selectedSize);
@@ -115,13 +203,43 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           cropPreset: 'full' as const,
         },
       ];
-  const currentImg = images[activeImageIdx % images.length];
-  const inWishlist = wishlist.includes(activeColor.key);
-
   const colorReviews = useMemo(
     () => reviews.filter((r) => r.colorKey === activeColor.key),
     [reviews, activeColor.key],
   );
+  const imageIndex = activeImageIdx % images.length;
+  const currentImg = images[imageIndex];
+  const description = (activeColor.description && pickText(activeColor.description, locale).trim()) || pickText(product.description, locale);
+  const longDescription = description.length > 260 || description.split('\n').length > 4;
+  const reviewCount = colorReviews.length;
+  const averageRating = reviewCount ? colorReviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount : 0;
+
+  const showImage = (idx: number) => {
+    const next = (idx + images.length) % images.length;
+    setActiveImageIdx(next);
+    const thumb = thumbsRef.current?.children[next] as HTMLElement | undefined;
+    thumb?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  };
+
+  const selectColor = (key: ColorKey) => {
+    if (key === activeColor.key) return;
+    onSelectColor(key);
+    setActiveImageIdx(0);
+    setHoverZoom(false);
+    if (thumbsRef.current) thumbsRef.current.scrollLeft = 0;
+    // Keep the chosen size when it is in stock for the new colour, otherwise pick the first available one.
+    const size = getVariantStock(product, key, selectedSize) > 0
+      ? selectedSize
+      : product.sizes.find((s) => getVariantStock(product, key, s) > 0) || selectedSize;
+    setSelectedSize(size);
+    setQuantity((qty) => clampQuantity(qty, getEffectiveMaxQuantity(product, key, size)));
+    // On phones the gallery is above the swatches: bring the new photos into view.
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+      galleryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+  const inWishlist = wishlist.includes(activeColor.key);
+
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -175,11 +293,22 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
         {/* Left Gallery Card + Thumbnails */}
-        <div className="lg:col-span-6 space-y-3.5 lg:sticky lg:top-24">
+        <div ref={galleryRef} data-testid="pdp-gallery" className="lg:col-span-6 space-y-3 lg:sticky lg:top-24 scroll-mt-20">
           <div
-            onMouseEnter={() => setHoverZoom(true)}
+            onMouseEnter={() => { if (window.matchMedia('(hover: hover)').matches) setHoverZoom(true); }}
             onMouseLeave={() => setHoverZoom(false)}
             onMouseMove={handleMouseMove}
+            onTouchStart={(e) => { touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
+            onTouchEnd={(e) => {
+              const start = touchStart.current;
+              touchStart.current = null;
+              if (!start || images.length < 2) return;
+              const dx = e.changedTouches[0].clientX - start.x;
+              const dy = e.changedTouches[0].clientY - start.y;
+              if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+              const forward = locale === 'ar' ? dx > 0 : dx < 0;
+              showImage(imageIndex + (forward ? 1 : -1));
+            }}
             onClick={() => {
               setLightboxScale(1);
               setLightboxOpen(true);
@@ -193,10 +322,12 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               }
             }}
             aria-label={t.pdp.zoomHint}
-            className="relative aspect-square w-full bg-[#F3EFE2] border border-[#E6DFCE] rounded-2xl overflow-hidden cursor-zoom-in group"
+            className="relative aspect-square w-full bg-[#F3EFE2] border border-[#E6DFCE] rounded-2xl overflow-hidden cursor-zoom-in group touch-pan-y"
           >
             <img
+              key={currentImg.url}
               src={currentImg.url}
+              data-testid="pdp-main-image"
               alt={`${pickText(product.title, locale)} - ${pickText(activeColor.name, locale)} - ${pickText(currentImg.label, locale)}`}
               referrerPolicy="no-referrer"
               style={
@@ -208,49 +339,72 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     }
                   : undefined
               }
-              className={`w-full h-full object-cover transition-transform duration-200 ${
+              className={`w-full h-full transition-transform duration-200 animate-[fadeIn_.25s_ease-out] ${currentImg.url === PLACEHOLDER_IMAGE ? 'object-contain p-12 opacity-60' : 'object-cover'} ${
                 !hoverZoom ? getAngleTransformClass(currentImg.cropPreset) : ''
               }`}
             />
 
-            <div className="absolute bottom-3 end-3 bg-[#FAF8F1]/92 backdrop-blur-xs text-[#141413] text-xs font-medium px-3 py-1.5 rounded-full border border-[#E6DFCE] inline-flex items-center gap-1.5 pointer-events-none">
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label={copy.prev}
+                  onClick={(e) => { e.stopPropagation(); showImage(imageIndex - 1); }}
+                  className="absolute top-1/2 -translate-y-1/2 start-2 w-9 h-9 rounded-full bg-white/85 border border-[#E6DFCE] flex items-center justify-center text-[#141413] shadow-sm cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={copy.next}
+                  onClick={(e) => { e.stopPropagation(); showImage(imageIndex + 1); }}
+                  className="absolute top-1/2 -translate-y-1/2 end-2 w-9 h-9 rounded-full bg-white/85 border border-[#E6DFCE] flex items-center justify-center text-[#141413] shadow-sm cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+                </button>
+                <span className="absolute top-3 start-3 bg-[#141413]/75 text-white text-[11px] font-semibold px-2.5 py-1 rounded-full tabular-nums pointer-events-none">
+                  {imageIndex + 1} / {images.length}
+                </span>
+              </>
+            )}
+
+            <div className="absolute bottom-3 end-3 bg-[#FAF8F1]/92 backdrop-blur-xs text-[#141413] text-xs font-medium px-3 py-1.5 rounded-full border border-[#E6DFCE] hidden sm:inline-flex items-center gap-1.5 pointer-events-none">
               <ZoomIn className="w-3.5 h-3.5" />
               <span>{t.pdp.zoomHint}</span>
             </div>
           </div>
 
-          <div
-            className={`grid gap-2 sm:gap-2.5 ${
-              images.length >= 5 ? 'grid-cols-5' : 'grid-cols-4'
-            }`}
-          >
-            {images.map((img, idx) => {
-              const active = idx === activeImageIdx % images.length;
-              return (
-                <button
-                  key={`${activeColor.key}-angle-${idx}`}
-                  type="button"
-                  onClick={() => setActiveImageIdx(idx)}
-                  aria-label={pickText(img.label, locale)}
-                  aria-pressed={active}
-                  className={`relative aspect-square rounded-xl overflow-hidden border-2 transition-all cursor-pointer bg-[#F3EFE2] ${
-                    active ? 'border-[#141413]' : 'border-[#E6DFCE] hover:border-[#C9B79C]'
-                  }`}
-                >
-                  <img
-                    src={img.url}
-                    alt={pickText(img.label, locale)}
-                    referrerPolicy="no-referrer"
-                    className={`w-full h-full object-cover ${getAngleTransformClass(img.cropPreset)}`}
-                  />
-                </button>
-              );
-            })}
-          </div>
-
-          <p className="text-xs text-[#6E655A] text-center">
-            {pickText(currentImg.label, locale)} · {t.pdp.stitchingBadge}
-          </p>
+          {images.length > 1 && (
+            <div
+              ref={thumbsRef}
+              data-testid="pdp-thumbnails"
+              className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1 [scrollbar-width:thin]"
+            >
+              {images.map((img, idx) => {
+                const active = idx === imageIndex;
+                return (
+                  <button
+                    key={`${activeColor.key}-${img.url}-${idx}`}
+                    type="button"
+                    onClick={() => showImage(idx)}
+                    aria-label={`${pickText(img.label, locale)} ${idx + 1}`}
+                    aria-pressed={active}
+                    className={`relative shrink-0 snap-start w-[18.5%] min-w-16 aspect-square rounded-xl overflow-hidden border-2 transition-all cursor-pointer bg-[#F3EFE2] ${
+                      active ? 'border-[#141413]' : 'border-[#E6DFCE] hover:border-[#C9B79C]'
+                    }`}
+                  >
+                    <img
+                      src={img.url}
+                      alt=""
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className={`w-full h-full object-cover ${getAngleTransformClass(img.cropPreset)}`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Right Purchase Column matching birkenstep.ma */}
@@ -299,9 +453,25 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             </span>
           </div>
 
-          {/* Description & Bullets */}
-          <div className="space-y-3 text-sm text-[#3D3933] leading-relaxed">
-            <p>{pickText(product.description, locale)}</p>
+          {/* Description & Bullets (long descriptions are collapsed) */}
+          <div className="space-y-3 text-sm text-[#3D3933] leading-relaxed" data-testid="pdp-description">
+            <div className="relative">
+              <p className={`whitespace-pre-line ${longDescription && !descriptionOpen ? 'line-clamp-4' : ''}`}>{description}</p>
+              {longDescription && !descriptionOpen && (
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#FAF8F1] to-transparent" />
+              )}
+            </div>
+            {longDescription && (
+              <button
+                type="button"
+                aria-expanded={descriptionOpen}
+                onClick={() => setDescriptionOpen((open) => !open)}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#141413] underline underline-offset-4 cursor-pointer"
+              >
+                {descriptionOpen ? <Minus className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                <span>{descriptionOpen ? copy.readLess : copy.readMore}</span>
+              </button>
+            )}
             <ul className="space-y-1.5 text-xs sm:text-sm text-[#4A453E] list-disc ps-5">
               <li>{t.pdp.specUpper}</li>
               <li>{t.pdp.specSole}</li>
@@ -344,8 +514,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     role="radio"
                     aria-checked={selected}
                     aria-label={pickText(color.name, locale)}
-                    onClick={() => onSelectColor(color.key)}
-                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                    onClick={() => selectColor(color.key)}
+                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                       selected
                         ? 'ring-2 ring-offset-2 ring-[#141413] ring-offset-[#FAF8F1]'
                         : 'border border-black/20 hover:scale-105'
@@ -381,7 +551,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label={t.pdp.sizeLabel}>
+            <div className="grid grid-cols-5 gap-2 sm:gap-2.5" role="radiogroup" aria-label={t.pdp.sizeLabel}>
               {product.sizes.map((size) => {
                 const stock = getVariantStock(product, activeColor.key, size);
                 const available = stock > 0;
@@ -394,8 +564,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     role="radio"
                     aria-checked={selected}
                     disabled={!available}
-                    onClick={() => {setSelectedSize(size);setQuantity((qty)=>clampQuantity(qty,getEffectiveMaxQuantity(product,activeColor.key,size)));setActiveImageIdx(0);}}
-                    className={`h-11 rounded-full border text-sm font-bold tabular-nums transition-colors ${
+                    onClick={() => {setSelectedSize(size);setQuantity((qty)=>clampQuantity(qty,getEffectiveMaxQuantity(product,activeColor.key,size)));}}
+                    className={`h-12 sm:h-11 rounded-full border text-sm font-bold tabular-nums transition-colors ${
                       !available
                         ? 'border-[#E6DFCE] bg-[#F3EFE2] text-[#B5AEA4] line-through cursor-not-allowed'
                         : selected
@@ -528,26 +698,68 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       </div>
 
       {/* Color-specific Customer Reviews & Submit Form */}
-      <div className="pt-10 border-t border-[#E6DFCE] grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div id="reviews" data-testid="pdp-reviews" className="pt-10 border-t border-[#E6DFCE] grid grid-cols-1 lg:grid-cols-12 gap-8 scroll-mt-20">
         <div className="lg:col-span-7 space-y-4">
-          <h2 className="font-condensed text-2xl sm:text-3xl font-extrabold uppercase text-[#141413]">
-            {t.reviews.heading} · {pickText(activeColor.name, locale)}
-          </h2>
-          {colorReviews.length === 0 ? (
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h2 className="font-condensed text-2xl sm:text-3xl font-extrabold uppercase text-[#141413]">
+              {t.reviews.heading} · {pickText(activeColor.name, locale)}
+            </h2>
+            {reviewCount > 0 && (
+              <div className="flex items-center gap-2" data-testid="pdp-review-summary">
+                <StarRow value={averageRating} />
+                <span className="text-sm font-bold text-[#141413] tabular-nums">{averageRating.toFixed(1)}</span>
+                <span className="text-xs text-[#5C574F]">({copy.reviewsCount(reviewCount)})</span>
+              </div>
+            )}
+          </div>
+          {reviewStatus && (
+            <p
+              role="status"
+              className={`text-sm rounded-xl px-4 py-3 border ${reviewStatus === 'sent' ? 'bg-[#EEF5EF] border-[#BFD8C4] text-[#22553A]' : 'bg-[#FBF1EC] border-[#E8C9B8] text-[#7A3418]'}`}
+            >
+              {copy.status[reviewStatus] ?? copy.status.error}
+              {reviewStatus === 'login' && (
+                <> <a className="font-bold underline underline-offset-4" href={`/${locale}/account`}>{copy.signIn}</a></>
+              )}
+            </p>
+          )}
+          {reviewCount === 0 ? (
             <p className="text-sm text-[#5C574F]">{t.reviews.noReviews}</p>
           ) : (
             <div className="space-y-3">
               {colorReviews.map((rev) => (
-                <div
+                <article
                   key={rev.id}
-                  className="p-4 bg-white border border-[#E6DFCE] rounded-xl space-y-1.5"
+                  className="p-4 bg-white border border-[#E6DFCE] rounded-xl space-y-2"
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#141413]">{rev.authorName}</span>
-                    <span className="font-mono-num text-[#141413]">{rev.rating}/5</span>
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span aria-hidden="true" className="w-8 h-8 shrink-0 rounded-full bg-[#F1EBDF] flex items-center justify-center font-bold text-[#141413]">
+                        {(rev.authorName || copy.verified).trim().charAt(0).toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-bold text-[#141413] truncate">{rev.authorName || copy.verified}</p>
+                        <time dateTime={rev.createdAt} className="text-[11px] text-[#6E655A]">
+                          {new Date(rev.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-MA' : locale === 'fr' ? 'fr-MA' : 'en-GB', { timeZone: 'Africa/Casablanca' })}
+                        </time>
+                      </div>
+                    </div>
+                    <StarRow value={rev.rating} size="w-3.5 h-3.5" />
                   </div>
-                  <p className="text-sm text-[#4A453E]">{rev.comment}</p>
-                </div>
+                  <p className="text-sm text-[#4A453E] whitespace-pre-line break-words">{rev.comment}</p>
+                  {rev.photoUrl && (
+                    <a href={rev.photoUrl} target="_blank" rel="noopener noreferrer" className="inline-block">
+                      <img
+                        src={rev.photoUrl}
+                        alt={copy.customerPhoto}
+                        loading="lazy"
+                        width={96}
+                        height={96}
+                        className="w-24 h-24 object-cover rounded-lg border border-[#E6DFCE]"
+                      />
+                    </a>
+                  )}
+                </article>
               ))}
             </div>
           )}
@@ -555,27 +767,42 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
         <form
           action={accountChange.bind(null,locale)}
-          className="lg:col-span-5 bg-white border border-[#E6DFCE] rounded-2xl p-5 space-y-3"
+          className="lg:col-span-5 bg-white border border-[#E6DFCE] rounded-2xl p-5 space-y-3 self-start"
         >
           <h3 className="text-sm font-bold text-[#141413]">{t.reviews.writeReview}</h3>
+          <p className="text-xs text-[#5C574F] leading-relaxed">{copy.eligibility}</p>
           <input type="hidden" name="action" value="review"/>
           <input type="hidden" name="product" value={colorSlugs[activeColor.key]}/>
+          <input type="hidden" name="return" value={`/${locale}/product/${colorSlugs[activeColor.key]}`}/>
+          <input type="hidden" name="rating" value={reviewRating}/>
           <div>
-            <label htmlFor="pdp-rev-rating" className="block text-xs font-medium mb-1">
+            <span id="pdp-rev-rating" className="block text-xs font-medium mb-1">
               {t.reviews.rating}
-            </label>
-            <select
-              id="pdp-rev-rating" name="rating"
-              value={reviewRating}
-              onChange={(e) => setReviewRating(Number(e.target.value))}
-              className="w-full px-3 py-2 text-sm border border-[#DED4C4] rounded-md"
-            >
-              {[5, 4, 3, 2, 1].map((n) => (
-                <option key={n} value={n}>
-                  {n} / 5
-                </option>
+            </span>
+            <div role="radiogroup" aria-labelledby="pdp-rev-rating" className="flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={reviewRating === n}
+                  aria-label={`${n} / 5`}
+                  onClick={() => setReviewRating(n)}
+                  className="p-1 cursor-pointer"
+                >
+                  <Star className={`w-7 h-7 ${n <= reviewRating ? 'fill-[#B58B43] text-[#B58B43]' : 'text-[#D5CFC3]'}`} />
+                </button>
               ))}
-            </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="pdp-rev-name" className="block text-xs font-medium mb-1">
+              {copy.yourName}
+            </label>
+            <input
+              id="pdp-rev-name" name="author_name" maxLength={60} autoComplete="given-name"
+              className="w-full px-3 py-2.5 text-sm border border-[#DED4C4] rounded-md"
+            />
           </div>
           <div>
             <label htmlFor="pdp-rev-comment" className="block text-xs font-medium mb-1">
@@ -584,16 +811,22 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             <textarea
               id="pdp-rev-comment" name="body" maxLength={800}
               required
-              minLength={4}
+              minLength={3}
               rows={3}
               value={reviewComment}
               onChange={(e) => setReviewComment(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-[#DED4C4] rounded-md"
             />
           </div>
+          <label className="flex items-center gap-2 text-xs font-medium text-[#141413] cursor-pointer">
+            <Camera className="w-4 h-4" />
+            <span className="underline underline-offset-4">{photoName || copy.photo}</span>
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => setPhotoName(e.target.files?.[0]?.name ?? '')} />
+          </label>
+          <p className="text-[11px] text-[#6E655A]">{copy.photoHint}</p>
           <button
             type="submit"
-            className="w-full py-2.5 bg-[#141413] text-white text-xs font-bold uppercase tracking-wider rounded-full cursor-pointer"
+            className="w-full py-3 bg-[#141413] text-white text-xs font-bold uppercase tracking-wider rounded-full cursor-pointer"
           >
             {t.reviews.submit}
           </button>
@@ -601,7 +834,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       </div>
 
       {/* Mobile Sticky Bottom Buy Bar matching birkenstep.ma */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FAF8F1]/95 backdrop-blur-sm border-t border-[#E6DFCE] px-4 py-2.5 flex items-center justify-between gap-3">
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FAF8F1]/95 backdrop-blur-sm border-t border-[#E6DFCE] px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
         <div className="min-w-0">
           {compareTotalMad > totalMad && (
             <p className="text-[10px] text-[#8A8277] line-through tabular-nums">

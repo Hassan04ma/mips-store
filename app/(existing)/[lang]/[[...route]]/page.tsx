@@ -144,7 +144,7 @@ export default async function Page({params,searchParams}:Props){
             {storedPage.slug==='shipping'&&estimate?.[lang]&&<p>{labels.estimate[lang]} · {estimate[lang]}</p>}
             {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp}>WhatsApp</a></>}
           </article>}
-          {section==='categories'&&!slug?<div className="category-links">{data.categories.map(c=><Link className="button secondary" key={c.slug} href={base+'/categories/'+c.slug}>{c.title[lang]}</Link>)}</div>:['shop','categories','offers'].includes(section)&&<List products={filtered} variants={data.variants} lang={lang}/>}
+          {section==='categories'&&!slug?<div className="category-links">{data.categories.map(c=><Link className="button secondary category-link" key={c.slug} href={base+'/categories/'+c.slug}>{c.image&&<img src={c.image} alt="" width="56" height="56" loading="lazy"/>}{c.title[lang]}</Link>)}</div>:['shop','categories','offers'].includes(section)&&<List products={filtered} variants={data.variants} lang={lang}/>}
           {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} configured={data.configured} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} savedAddresses={savedAddresses?.data??[]} estimate={estimate}/>}
         </>}
         {product&&<ReviewSection lang={lang} items={reviewRows?.data??[]} product={product.slug}/>}

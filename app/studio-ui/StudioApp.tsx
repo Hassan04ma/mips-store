@@ -439,7 +439,6 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
 
         {route === 'product' && storefront.product.colors.some(color=>color.enabled) && (
           <ProductDetailView
-            key={selectedColor}
             product={storefront.product}
             selectedColor={selectedColor}
             onSelectColor={(color) => {

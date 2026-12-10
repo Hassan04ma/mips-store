@@ -68,3 +68,5 @@ html[dir="rtl"] .font-condensed {
     transition-duration: 0.01ms !important;
   }
 }
+
+@keyframes fadeIn{from{opacity:.35}to{opacity:1}}

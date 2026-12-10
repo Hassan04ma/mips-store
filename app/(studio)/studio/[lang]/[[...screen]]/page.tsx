@@ -1,7 +1,7 @@
 import {headers} from 'next/headers'
 import {notFound} from 'next/navigation'
 import type {Metadata} from 'next'
-import {isLang,locales} from '@/lib/content'
+import {isLang,isVideo,locales} from '@/lib/content'
 import StudioApp from '@/app/studio-ui/StudioApp'
 import {loadStudioCustomer,loadStudioStorefront} from '@/app/studio-ui/storefront'
 import {studioColor,colorSlugs} from '@/app/studio-ui/catalog'
@@ -21,7 +21,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
   const description=product?.seo_description?.[lang]||product?.description[lang]||saved?.description[lang]||design.seo.metaDescription[lang]
   return {
     title,description,keywords:product?.tags,
-    openGraph:{title,description,images:product?.media.filter(url=>!url.match(/\\.(mp4|webm)(\\?|$)/i)).slice(0,4)},
+    openGraph:{title,description,images:product?.media.filter(url=>!isVideo(url)).slice(0,4)},
     alternates:{canonical:'/'+lang+path,languages:Object.fromEntries(locales.map(code=>[code,'/'+code+path]))},
     ...(screen[0]==='checkout'?{robots:{index:false,follow:false}}:{}),
   }

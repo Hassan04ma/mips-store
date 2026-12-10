@@ -30,6 +30,8 @@ export interface ColorVariant {
   collectionTag: 'new-arrival' | 'featured' | 'signature';
   enabled: boolean;
   images: ProductAngleImage[];
+  /** Product description saved in the admin for this colour (products.description). */
+  description?: LocalizedText;
   stockBySize: Record<string, number>;
   variants?: Record<string, {sku:string;price:number;compareAt:number}>;
 }
@@ -116,6 +118,7 @@ export interface ReviewItem {
   comment: string;
   approved: boolean;
   createdAt: string;
+  photoUrl?: string;
 }
 
 export type PolicySlug =

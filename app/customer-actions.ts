@@ -56,6 +56,12 @@ async function reviewPhoto(file:FormDataEntryValue|null,user:string){
   return {path,bucket}
 }
 
+/** Product page the review form came from, so the customer returns to it after submitting. */
+function reviewReturn(value:FormDataEntryValue|null){
+  const path=String(value??'')
+  return /^\/(fr|ar|en)\/product\/[a-z0-9-]{1,80}$/.test(path)?path:null
+}
+
 export async function accountChange(lang:string,form:FormData){
   const url=base(lang)+'/account', client=await session(), jar=await cookies()
   const action=field(form,'action')
@@ -64,8 +70,9 @@ export async function accountChange(lang:string,form:FormData){
     jar.delete('mips-recovery')
     redirect(url)
   }
+  const back=action==='review'?reviewReturn(form.get('return')):null
   const {data}=client?await client.auth.getUser():{data:null}
-  if(!client||!data?.user)redirect(url+'?error=1')
+  if(!client||!data?.user)redirect(back?back+'?review=login#reviews':url+'?error=1')
   const user_id=data.user.id
   let failed=true
   if(action==='password'){
@@ -93,21 +100,31 @@ export async function accountChange(lang:string,form:FormData){
     const cancelled=await client.rpc('cancel_customer_order',{p_id:field(form,'id')})
     failed=Boolean(cancelled.error)||cancelled.data!==true
   }
+  let reviewStatus='error'
   if(action==='review'){
     const p=z.object({product:z.string().regex(/^[a-z0-9-]{1,80}$/),rating:z.coerce.number().int().min(1).max(5),body:z.string().min(3).max(800)}).safeParse({product:field(form,'product'),rating:field(form,'rating'),body:field(form,'body')})
+    const author=field(form,'author_name').replace(/\s+/g,' ').slice(0,60)
     if(p.success){
       const eligible=await client.rpc('can_review_product',{p_product:p.data.product})
-      if(eligible.data===true){
+      if(eligible.data!==true)reviewStatus='not-eligible'
+      else{
         let photo:Awaited<ReturnType<typeof reviewPhoto>>=null
         try{
           photo=await reviewPhoto(form.get('photo'),user_id)
-          failed=Boolean((await client.from('product_reviews').insert({user_id,...p.data,photo_path:photo?.path??null})).error)
+          const row:Record<string,unknown>={user_id,...p.data,photo_path:photo?.path??null}
+          let inserted=await client.from('product_reviews').insert(author?{...row,author_name:author}:row)
+          // Databases without the 20261210120000 migration have no author_name column yet: save the review without it.
+          if(inserted.error?.code==='PGRST204'&&author)inserted=await client.from('product_reviews').insert(row)
+          failed=Boolean(inserted.error)
+          if(inserted.error?.code==='23505')reviewStatus='duplicate'
         }catch{failed=true}
         if(failed&&photo)await photo.bucket.remove([photo.path])
+        if(!failed)reviewStatus='sent'
       }
     }
   }
   revalidatePath(url)
+  if(back){revalidatePath(back);redirect(back+'?review='+reviewStatus+'#reviews')}
   redirect(url+(failed?'?error=1':'?saved=1'))
 }
 

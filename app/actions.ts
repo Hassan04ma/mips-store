@@ -22,7 +22,7 @@ const photoAsset=asset.refine(value=>imagePath.test(value))
 const phone=z.string().regex(/^\+212[567]\d{8}$/)
 const recordSchemas={
   products:z.object({slug,category:slug,title:localized,description:localized,media:z.array(asset).max(100),seo_title:z.object({fr:z.string().max(160),ar:z.string().max(160),en:z.string().max(160)}).optional(),seo_description:z.object({fr:z.string().max(320),ar:z.string().max(320),en:z.string().max(320)}).optional(),tags:z.array(z.string().trim().min(1).max(60)).max(30).optional(),active:z.boolean(),featured:z.boolean().optional(),new_arrival:z.boolean().optional()}),
-  categories:z.object({slug,title:localized,active:z.boolean()}),
+  categories:z.object({slug,title:localized,active:z.boolean(),image:z.union([photoAsset,z.literal('')]).nullable().optional().transform(value=>value||null)}),
   variants:z.object({sku:z.string().regex(/^[A-Za-z0-9-]{1,80}$/),product:slug,color:localized,size:z.number().int().min(15).max(60),price,old_price:price.nullable(),stock:z.number().int().min(0).max(1000000),active:z.boolean()}).refine(v=>v.old_price===null||v.old_price>v.price,{path:['old_price']}),
   shipping:z.object({fee:z.number().int().min(0).max(1000),free_from:z.number().int().positive().nullable(),active:z.boolean(),estimate:z.object({fr:z.string().trim().max(150),ar:z.string().trim().max(150),en:z.string().trim().max(150)})}),
   coupons:z.object({code:z.string().regex(/^[A-Z0-9-]{3,32}$/),percent:z.number().int().min(1).max(90),active:z.boolean()}),
@@ -73,6 +73,8 @@ export async function updateRecord(lang:string,section:string,form:FormData){
       :await user.client.from(target).upsert<Record<string,unknown>>(parsed.data).select()
   if(result.error){
     console.error('Admin save failed',{section:target,code:result.error.code,message:result.error.message})
+    // PGRST204: a column such as categories.image is missing because the latest migration is not applied yet.
+    if(result.error.code==='PGRST204')redirect(url+'&error=migration')
     redirect(url+'&error=database&code='+encodeURIComponent(result.error.code??''))
   }
   if(!result.data?.length)redirect(url+'&error=forbidden')
@@ -119,6 +121,33 @@ export async function moderateReviews(lang:string,form:FormData){
   }
   const result=await user.client.from('product_reviews').update({approved:op.data==='approve'}).in('id',ids).select('id')
   if(result.error)redirect(url+'&error=database&code='+encodeURIComponent(result.error.code??''))
+  if(!result.data?.length)redirect(url+'&error=forbidden')
+  refreshStore()
+  redirect(url+'&saved=1')
+}
+
+export async function updateReview(lang:string,id:string,form:FormData){
+  const url=prefix(lang)+'?tab=reviews'
+  const user=await staff()
+  if(!user||!['owner','catalog'].includes(user.role))redirect(url+'&error=forbidden')
+  const input=z.object({id:z.uuid(),rating:z.coerce.number().int().min(1).max(5),body:z.string().trim().min(3).max(800),author_name:z.string().trim().max(60)})
+    .safeParse({id,rating:form.get('rating'),body:form.get('body'),author_name:form.get('author_name')??''})
+  if(!input.success)redirect(url+'&error=validation&field='+fieldPath(input.error.issues))
+  const {id:reviewId,...changes}=input.data
+  // The form sends a hidden "off" plus the checkbox value "on" when ticked.
+  const approved=form.getAll('approved').map(String)
+  const values:Record<string,unknown>={...changes,author_name:changes.author_name||null}
+  if(approved.length)values.approved=approved.includes('on')
+  let result=await user.client.from('product_reviews').update(values).eq('id',reviewId).select('id')
+  if(result.error?.code==='PGRST204'){
+    // author_name is added by migration 20261210120000; keep the other edits when it is not applied yet.
+    delete values.author_name
+    result=await user.client.from('product_reviews').update(values).eq('id',reviewId).select('id')
+  }
+  if(result.error){
+    console.error('Review update failed',{code:result.error.code,message:result.error.message})
+    redirect(url+(result.error.code==='42501'?'&error=migration':'&error=database&code='+encodeURIComponent(result.error.code??'')))
+  }
   if(!result.data?.length)redirect(url+'&error=forbidden')
   refreshStore()
   redirect(url+'&saved=1')

@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import {staff,supaUrl} from '@/lib/db'
-import {defaultContact,defaultHome,resolveHome,tr,words,type Lang} from '@/lib/content'
-import {signIn,signOut,updateRecord,moderateReviews,removeStaff} from '@/app/actions'
+import {defaultContact,defaultHome,isVideo,resolveHome,tr,words,type Lang} from '@/lib/content'
+import {signIn,signOut,updateRecord,moderateReviews,removeStaff,updateReview} from '@/app/actions'
 import {ReviewModeration} from './admin-moderation'
 import {defaultFaq} from '@/lib/refinement'
 import {defaultSeo,labels,pages} from '@/lib/experience'
 import {MediaUpload,RecordEditor} from '@/app/admin-editor'
 import {ProductEditor} from '@/app/product-editor'
+import {CategoryEditor} from '@/app/category-editor'
 import {Customers,Orders,SalesOverview} from '@/app/admin-orders'
 import {orderFilters,searchOrders,type OrderCustomer,type OrderMetrics} from '@/lib/admin-orders'
 import type {Order} from '@/lib/orders'
@@ -35,7 +36,7 @@ const access:Record<string,Tab[]>={
 const blank=tr('','','')
 const templates={
  products:{slug:'',category:'sabots',title:blank,description:blank,seo_title:blank,seo_description:blank,tags:[] as string[],media:[],featured:false,new_arrival:false,active:false},
- categories:{slug:'',title:blank,active:false},
+ categories:{slug:'',title:blank,image:'',active:false},
  variants:{sku:'',product:'',color:blank,size:40,price:220,old_price:null,stock:0,active:false},
  shipping:{code:'',city:blank,fee:0,free_from:null,estimate:blank,active:false},
  coupons:{code:'',percent:10,active:false},
@@ -51,6 +52,7 @@ function errorText(error:string|undefined,field:string|undefined,code:string|und
   const safe=(value:string|undefined)=>(value??'').replace(/[^\w., -]/g,'').slice(0,120)
   switch(error){
     case 'validation':return tr('Enregistrement refusé : vérifiez le champ ','لم يتم الحفظ: راجع الحقل ','Not saved: check the field ')[lang]+safe(field)+tr(' (texte requis en FR, AR et EN, prix et chemins de médias valides).',' (النص مطلوب بالفرنسية والعربية والإنجليزية، وأثمنة وروابط وسائط صحيحة).',' (text is required in FR, AR and EN, with valid prices and media paths).')[lang]
+    case 'migration':return tr('Enregistrement impossible : la base de données doit être mise à jour (migration 20261210120000_category_images_review_editing.sql).','تعذر الحفظ: يجب تحديث قاعدة البيانات (migration 20261210120000_category_images_review_editing.sql).','Not saved: the database needs the 20261210120000_category_images_review_editing.sql migration.')[lang]
     case 'forbidden':return tr('Action non autorisée pour votre rôle.','هذا الإجراء غير مسموح لصلاحيتك.','This action is not allowed for your role.')[lang]
     case 'session':return tr('Session expirée. Reconnectez-vous puis réessayez.','انتهت الجلسة. سجّل الدخول من جديد ثم أعد المحاولة.','Session expired. Sign in again and retry.')[lang]
     case 'selection':return tr('Sélectionnez au moins un élément.','اختر عنصراً واحداً على الأقل.','Select at least one item.')[lang]
@@ -163,13 +165,14 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
     return <section className="admin-editor-list">{pages.map(page=><details key={page.slug}><summary>{page.title[lang]}</summary><RecordEditor key={JSON.stringify(data?.find(r=>r.slug===page.slug))} lang={lang} value={data?.find(r=>r.slug===page.slug)??page} kind={section} action={edit}/></details>)}{error&&<p role="alert">{words.error[lang]}</p>}</section>
   }
   if(section==='reviews'){
-    const {data,error}=await client.from('product_reviews').select('id,product,rating,body,approved,photo_path,created_at').order('created_at',{ascending:false}).limit(100)
+    const {data,error}=await client.from('product_reviews').select('*').order('created_at',{ascending:false}).limit(100)
     if(error)return <p role="alert">{words.error[lang]}</p>
-    return <ReviewModeration lang={lang} reviews={data??[]} action={moderateReviews.bind(null,lang)}/>
+    return <ReviewModeration lang={lang} reviews={data??[]} action={moderateReviews.bind(null,lang)} edit={updateReview.bind(null,lang)}/>
   }
   if(section==='media'){
     const {data,error}=await client.storage.from('mips-media').list('',{limit:100,sortBy:{column:'name',order:'asc'}})
-    return <div className="admin-media-list"><MediaUpload lang={lang}/><div className="admin-media-shortcuts"><Link href={'/'+lang+'/admin?tab=home'}>{tabs.home[lang]}</Link><Link href={'/'+lang+'/admin?tab=products'}>{tabs.products[lang]}</Link></div>{error&&<p role="alert">{words.error[lang]}</p>}{data?.map(item=><a key={item.id??item.name} href={client.storage.from('mips-media').getPublicUrl(item.name).data.publicUrl}>{item.name}</a>)}</div>
+    return <div className="admin-media-list"><MediaUpload lang={lang}/><div className="admin-media-shortcuts"><Link href={'/'+lang+'/admin?tab=home'}>{tabs.home[lang]}</Link><Link href={'/'+lang+'/admin?tab=products'}>{tabs.products[lang]}</Link></div>{error&&<p role="alert">{words.error[lang]}</p>}<div className="admin-media-grid">{data?.filter(item=>item.id).map(item=>{const url=client.storage.from('mips-media').getPublicUrl(item.name).data.publicUrl
+      return <a key={item.id??item.name} href={url} target="_blank" rel="noopener noreferrer" title={item.name}>{isVideo(item.name)?<video muted preload="metadata" src={url}/>:<img src={url} alt="" loading="lazy"/>}<span>{item.name}</span></a>})}</div></div>
   }
   if(section==='contact'||section==='home'||section==='seo'){
     const r=await client.from('settings').select('value').eq('key',section).maybeSingle()
@@ -184,12 +187,33 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
   const choices=(links?.data??[]).map(row=>({value:String(row.slug),label:String(row.title?.[lang]||row.slug)+' · '+row.slug}))
   const options:Record<string,{value:string;label:string}[]>|undefined=key==='products'?{category:choices}:key==='variants'?{product:choices}:undefined
   return <section className="admin-editor-list">
-    <details className="admin-add-record"><summary>{tr('Ajouter un élément','إضافة عنصر','Add new item')[lang]} +</summary>{key==='products'?<ProductEditor lang={lang} value={templates.products} action={edit} categories={choices}/>:<RecordEditor lang={lang} value={templates[key]} kind={key} action={edit} options={options}/>}</details>
-    {(r.data??[]).filter(row=>key!=='staff'||row.role!=='owner').map((row,index)=><details key={String(row.slug??row.sku??row.code??row.id??index)}>
-      <summary>{String(row.title?.[lang]??row.city?.[lang]??row.sku??row.code??row.id)}</summary>
-      {key==='products'?<ProductEditor key={JSON.stringify(row)} lang={lang} value={{...templates.products,...row}} action={edit} categories={choices}/>:<RecordEditor key={JSON.stringify(row)} lang={lang} value={row} kind={key} action={edit} options={options}/>}
+    <details className="admin-add-record"><summary>{tr('Ajouter un élément','إضافة عنصر','Add new item')[lang]} +</summary>{key==='products'?<ProductEditor lang={lang} value={templates.products} action={edit} categories={choices}/>:key==='categories'?<CategoryEditor lang={lang} value={templates.categories} action={edit} isNew/>:<RecordEditor lang={lang} value={templates[key]} kind={key} action={edit} options={options}/>}</details>
+    {(r.data??[]).filter(row=>key!=='staff'||row.role!=='owner').sort((a,b)=>key==='variants'?String(a.sku).localeCompare(String(b.sku),undefined,{numeric:true}):0).map((row,index)=><details key={String(row.slug??row.sku??row.code??row.id??index)}>
+      <summary className="admin-record-summary"><RecordSummary lang={lang} kind={key} row={row}/></summary>
+      {key==='products'?<ProductEditor key={JSON.stringify(row)} lang={lang} value={{...templates.products,...row}} action={edit} categories={choices}/>:key==='categories'?<CategoryEditor key={JSON.stringify(row)} lang={lang} value={{slug:row.slug,title:row.title,image:row.image??'',active:row.active}} action={edit}/>:<RecordEditor key={JSON.stringify(row)} lang={lang} value={row} kind={key} action={edit} options={options}/>}
       {key==='staff'&&<form action={removeStaff.bind(null,lang,String(row.id))}><button>{words.remove[lang]}</button></form>}
     </details>)}
     {r.error&&<p role="alert">{words.error[lang]}</p>}
   </section>
+}
+
+const hidden=tr('Masqué','مخفي','Hidden'),published=tr('Publié','منشور','Published')
+/** One line per record: thumbnail for products and categories, readable labels for variants. */
+function RecordSummary({lang,kind,row}:{lang:Lang;kind:string;row:Record<string,any>}){ // eslint-disable-line @typescript-eslint/no-explicit-any
+  const title=String(row.title?.[lang]||row.title?.fr||row.city?.[lang]||row.sku||row.code||row.id||row.slug)
+  const status=typeof row.active==='boolean'?<span className={'admin-status '+(row.active?'status-delivered':'status-new')}>{(row.active?published:hidden)[lang]}</span>:null
+  if(kind==='products'||kind==='categories'){
+    const image=kind==='products'?(Array.isArray(row.media)?row.media:[]).find((url:unknown)=>typeof url==='string'&&url&&!isVideo(url)):row.image
+    return <span className="admin-summary-row">
+      <span className="admin-thumb">{image?<img src={String(image)} alt="" loading="lazy" width={48} height={48}/>:<span aria-hidden="true">—</span>}</span>
+      <span className="admin-summary-text"><b>{title}</b><small>{row.slug}{kind==='products'&&Array.isArray(row.media)?' · '+row.media.filter(Boolean).length+' '+tr('média(s)','وسائط','media')[lang]:''}</small></span>
+      {status}
+    </span>
+  }
+  if(kind==='variants')return <span className="admin-summary-row">
+    <span className="admin-summary-text"><b>{String(row.color?.[lang]??row.product)} · {String(row.size)}</b><small>{String(row.sku)} · {String(row.price)} MAD</small></span>
+    <span className={'admin-stock-pill'+(Number(row.stock)<=5?' low':'')}>{tr('Stock','المخزون','Stock')[lang]} : {String(row.stock)}</span>
+    {status}
+  </span>
+  return <span className="admin-summary-row"><span className="admin-summary-text"><b>{title}</b></span>{status}</span>
 }

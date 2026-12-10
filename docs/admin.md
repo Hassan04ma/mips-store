@@ -22,3 +22,10 @@ Sign in at `/fr/admin`, `/ar/admin`, or `/en/admin` with a Supabase Auth account
 Owners can record operating expenses and one full COD remittance per delivered order. The 30-day finance summary uses delivered order revenue, recorded expenses, and remittances. Outstanding COD covers delivered orders across all dates. Record product and shipping costs as expenses to measure the full result.
 
 The audit log records authenticated staff changes to core commerce records. It stores actor, operation, record key, and time. The dashboard refreshes its database-backed statistics every 30 seconds while visible.
+
+## Product photos, category images and reviews (December 10, 2026)
+
+- The storefront shows only the photos saved in each product's **Media** list (`products.media`). Removing a photo in the admin removes it from the store on the next page load; a product with no photo shows the store logo. The built-in design photos are used only when the site runs without Supabase.
+- **Categories** have an optional image (upload, change or remove, then **Save category**). Product and category lists show a thumbnail next to each row.
+- **Reviews** can be approved, hidden, edited (display name, rating, text) or deleted. Customers whose order was delivered can post a review with an optional first name and photo from the product page; it is published after approval.
+- These features need the additive migration `supabase/migrations/20261210120000_category_images_review_editing.sql` on the target Supabase project. Until it is applied, saving a category image or editing a review shows a "database needs the migration" message; everything else keeps working.

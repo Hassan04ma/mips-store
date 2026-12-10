@@ -20,6 +20,14 @@ const text={
   pending:tr('À modérer','بانتظار المراجعة','Pending review'),
   empty:tr('Aucun avis pour le moment.','لا توجد تعليقات حالياً.','No reviews yet.'),
   restock:tr('Remettre les articles en stock (commandes non annulées)','إرجاع المنتجات إلى المخزون (للطلبات غير الملغاة)','Return items to stock (orders not already cancelled)'),
+  edit:tr('Modifier','تعديل','Edit'),
+  save:tr('Enregistrer l’avis','حفظ التقييم','Save review'),
+  saving:tr('Enregistrement…','جارٍ الحفظ…','Saving…'),
+  author:tr('Nom affiché','الاسم المعروض','Display name'),
+  rating:tr('Note','التقييم','Rating'),
+  comment:tr('Commentaire','التعليق','Comment'),
+  publish:tr('Publié sur la boutique','منشور في المتجر','Published on the store'),
+  anonymous:tr('Client vérifié','زبون موثّق','Verified customer'),
   backup:tr('Une copie de sauvegarde de chaque commande est conservée.','يتم الاحتفاظ بنسخة احتياطية من كل طلبية.','A backup copy of each order is kept.'),
 }
 
@@ -75,7 +83,7 @@ export function OrderDelete({lang,action,id,back}:{lang:Lang;action:(form:FormDa
   </form>
 }
 
-type Review={id:string;product:string;rating:number;body:string;approved:boolean;photo_path:string|null;created_at:string}
+type Review={id:string;product:string;rating:number;body:string;approved:boolean;photo_path:string|null;created_at:string;author_name?:string|null}
 
 function QuickAction({lang,action,id,op,label}:{lang:Lang;action:(form:FormData)=>void;id:string;op:'approve'|'hide'|'delete';label?:string}){
   return <form action={action} className="admin-inline-form">
@@ -92,7 +100,24 @@ function BulkButton({op,label,disabled,primary}:{op:string;label:string;disabled
   return <button type="submit" name="op" value={op} disabled={disabled||pending} className={primary?'admin-primary-button':'admin-ghost-button'}>{label}</button>
 }
 
-export function ReviewModeration({lang,reviews,action}:{lang:Lang;reviews:Review[];action:(form:FormData)=>void}){
+function ReviewEditor({lang,review,edit}:{lang:Lang;review:Review;edit:(id:string,form:FormData)=>void}){
+  return <details className="admin-review-edit"><summary>{text.edit[lang]}</summary>
+    <form action={edit.bind(null,review.id)} className="stack">
+      <label>{text.author[lang]}<input name="author_name" maxLength={60} defaultValue={review.author_name??''}/></label>
+      <label>{text.rating[lang]}<select name="rating" defaultValue={String(review.rating)}>{[5,4,3,2,1].map(n=><option key={n} value={n}>{'★'.repeat(n)} {n}/5</option>)}</select></label>
+      <label>{text.comment[lang]}<textarea name="body" required minLength={3} maxLength={800} rows={4} defaultValue={review.body}/></label>
+      <input type="hidden" name="approved" value="off"/>
+      <label className="admin-inline-check"><input type="checkbox" name="approved" value="on" defaultChecked={review.approved}/>{text.publish[lang]}</label>
+      <SaveReview lang={lang}/>
+    </form>
+  </details>
+}
+function SaveReview({lang}:{lang:Lang}){
+  const {pending}=useFormStatus()
+  return <button type="submit" className="admin-primary-button" disabled={pending}>{pending?text.saving[lang]:text.save[lang]}</button>
+}
+
+export function ReviewModeration({lang,reviews,action,edit}:{lang:Lang;reviews:Review[];action:(form:FormData)=>void;edit:(id:string,form:FormData)=>void}){
   const formId='reviews-bulk'
   const {count,total,toggleAll}=useSelection(formId)
   return <>
@@ -110,6 +135,7 @@ export function ReviewModeration({lang,reviews,action}:{lang:Lang;reviews:Review
         <span className={'admin-status '+(r.approved?'status-delivered':'status-new')}>{r.approved?text.published[lang]:text.pending[lang]}</span>
       </div>
       <h3>{'★'.repeat(r.rating)}{'☆'.repeat(5-r.rating)} <small>{r.rating}/5</small></h3>
+      <p className="admin-review-author">{r.author_name||text.anonymous[lang]}</p>
       <time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString(lang)}</time>
       <p>{r.body}</p>
       {r.photo_path&&<a href={'/api/review-photo/'+r.id}><img src={'/api/review-photo/'+r.id} alt="" width="180" height="180"/></a>}
@@ -118,6 +144,7 @@ export function ReviewModeration({lang,reviews,action}:{lang:Lang;reviews:Review
         {!r.approved&&<QuickAction lang={lang} action={action} id={r.id} op="hide" label={text.hide[lang]}/>}
         <QuickAction lang={lang} action={action} id={r.id} op="delete"/>
       </div>
+      <ReviewEditor lang={lang} review={r} edit={edit}/>
     </article>)}</section>
   </>
 }

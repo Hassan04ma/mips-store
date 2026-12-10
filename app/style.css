@@ -258,3 +258,34 @@ html[dir=rtl] .admin-shell{font-family:Tahoma,Arial,sans-serif}.admin-shell [dir
 @media (max-width:640px){.admin-save-bar .admin-save-button{flex:1;min-width:0}.admin-bulk-bar{position:sticky;top:0;z-index:15}}
 /* overflow:hidden makes an element a scroll container and stops position:sticky; clip keeps the rounded corners without that side effect */
 .admin-editor-list>details,.admin-editor-list .admin-add-record,.admin-panel:has(.admin-save-bar){overflow:clip}
+
+/* Admin list thumbnails, category images, media grid and stock summary */
+.admin-record-summary{list-style:none}.admin-record-summary::-webkit-details-marker{display:none}
+.admin-summary-row{display:flex;align-items:center;gap:12px;min-width:0}
+.admin-thumb{flex:0 0 48px;width:48px;height:48px;border-radius:8px;border:1px solid var(--admin-line);background:#f5f6f8;overflow:hidden;display:grid;place-items:center;color:#a3abb4;font-size:12px}
+.admin-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.admin-summary-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.admin-summary-text b{font-size:14px;font-weight:700;color:#242a31;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-summary-text small{font-size:11px;font-weight:500;color:#8a939d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-stock-pill{display:inline-flex;align-items:center;white-space:nowrap;padding:4px 9px;border-radius:20px;font-size:11px;font-weight:700;background:#e9f7ef;color:#287447}
+.admin-stock-pill.low{background:#fff1df;color:#b96010}.admin-stock-pill.out{background:#fdeceb;color:#a33b30}
+.admin-category-image{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.admin-category-preview{width:140px;height:140px;border:1px solid var(--admin-line);border-radius:10px;background:#f5f6f8;display:grid;place-items:center;overflow:hidden;color:#929aa4;font-size:12px}
+.admin-category-preview img{width:100%;height:100%;object-fit:cover}
+.admin-category-image .stack{flex:1;min-width:200px;gap:8px}.admin-category-image small{color:#8a939d;font-size:11px}
+.admin-upload-button{display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;cursor:pointer;border:1px solid var(--admin-line);border-radius:7px;background:#fff;padding:8px 14px;font-size:12px;font-weight:650}
+.admin-category-editor .admin-danger-button{align-self:flex-start}
+.admin-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:14px}
+.admin-media-grid a{display:flex;flex-direction:column;gap:5px;text-decoration:none;color:#59636e;font-size:10px;min-width:0}
+.admin-media-grid img,.admin-media-grid video{width:100%;aspect-ratio:1;object-fit:cover;border:1px solid var(--admin-line);border-radius:8px;background:#f5f6f8}
+.admin-media-grid span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-low-stock details{padding:6px 20px 16px}.admin-low-stock summary{cursor:pointer;padding:10px 0;font-size:13px;font-weight:650;color:#59636e}
+.admin-stock-table{width:100%;border-collapse:collapse;font-size:12px}.admin-stock-table th,.admin-stock-table td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--admin-line)}
+.admin-stock-table th{color:#8a939d;font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.06em}
+.admin-review-author{font-weight:700;color:#242a31!important}
+.admin-review-edit{border-top:1px solid var(--admin-line);padding-top:8px}.admin-review-edit summary{cursor:pointer;font-size:12px;font-weight:700;color:#c25d0b;padding:4px 0}
+.admin-review-edit form{margin-top:8px}.admin-review-edit label{display:grid;gap:4px;font-size:12px;font-weight:650;color:#59636e}
+.admin-review-edit input,.admin-review-edit select,.admin-review-edit textarea{width:100%;border:1px solid #dfe3e8;border-radius:6px;padding:8px;font:inherit;font-size:13px}
+.admin-inline-check{display:flex!important;align-items:center;gap:8px}.admin-inline-check input{width:auto}
+@media(max-width:600px){.admin-summary-row{gap:9px}.admin-thumb{flex-basis:42px;width:42px;height:42px}.admin-summary-text b{font-size:13px}.admin-status{font-size:8px}.admin-category-preview{width:110px;height:110px}.admin-panel-heading{flex-wrap:wrap;padding:14px}.admin-low-stock details{padding-inline:14px}}
+.category-link{display:inline-flex;align-items:center;gap:.6rem}.category-link img{width:56px;height:56px;object-fit:cover;border-radius:.4rem}

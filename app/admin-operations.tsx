@@ -20,7 +20,11 @@ const copy={
   outstanding:tr('COD à recevoir · toutes dates','مستحقات الدفع عند الاستلام · جميع التواريخ','Outstanding COD · all dates'),
   period:tr('30 derniers jours. Ventes groupées par date de commande.','آخر 30 يومًا. المبيعات حسب تاريخ الطلب.','Last 30 days. Sales use the order date.'),
   missingCost:tr('Saisissez aussi les coûts produits et transport pour mesurer le résultat complet.','سجّل تكاليف المنتجات والنقل لقياس النتيجة كاملة.','Record product and delivery costs as expenses to measure the full result.'),
-  lowStock:tr('Stock faible · 5 unités ou moins','مخزون منخفض · 5 وحدات أو أقل','Low stock · 5 units or fewer'),
+  lowStock:tr('Stock faible','مخزون منخفض','Low stock'),
+  lowStockCount:tr('{n} pointure(s) à 5 paires ou moins — afficher','{n} مقاس(ات) فيها 5 أزواج أو أقل — عرض','{n} size(s) at 5 pairs or fewer — show'),
+  manageStock:tr('Gérer le stock','إدارة المخزون','Manage stock'),
+  stockOk:tr('Toutes les pointures ont plus de 5 paires en stock.','جميع المقاسات فيها أكثر من 5 أزواج.','Every size has more than 5 pairs in stock.'),
+  colour:tr('Couleur','اللون','Colour'),size:tr('Pointure','المقاس','Size'),stock:tr('Stock','المخزون','Stock'),out:tr('Épuisé','نفد','Sold out'),
 }
 
 export async function CarrierSettings({client,lang}:{client:Client;lang:Lang}){
@@ -82,9 +86,17 @@ export async function Audit({client,lang}:{client:Client;lang:Lang}){
 }
 
 export async function LowStock({client,lang}:{client:Client;lang:Lang}){
-  const {data,error}=await client.from('variants').select('sku,stock,color,size',{count:'exact'}).eq('active',true).lte('stock',5).order('stock').order('sku').limit(25)
+  const {data,error,count}=await client.from('variants').select('sku,stock,color,size,product',{count:'exact'}).eq('active',true).lte('stock',5).order('stock').order('sku').limit(25)
   if(error)return <p role="alert">{words.error[lang]}</p>
-  return <section className="admin-panel"><h2>{copy.lowStock[lang]}</h2>
-    {data?.length?<ul>{data.map(variant=><li key={variant.sku}><bdi>{variant.sku}</bdi> · {variant.color[lang]} · {variant.size} · <strong>{variant.stock}</strong></li>)}</ul>:
-      <p>{words.empty[lang]}</p>}</section>
+  const total=count??data?.length??0
+  return <section className="admin-panel admin-low-stock">
+    <div className="admin-panel-heading"><h2>{copy.lowStock[lang]}</h2>
+      <a className="admin-ghost-button" href={'/'+lang+'/admin?tab=variants'}>{copy.manageStock[lang]} ↗</a></div>
+    {total?<details>
+      <summary>{copy.lowStockCount[lang].replace('{n}',String(total))}</summary>
+      <table className="admin-stock-table"><thead><tr><th>{copy.colour[lang]}</th><th>{copy.size[lang]}</th><th>{copy.stock[lang]}</th></tr></thead>
+        <tbody>{data?.map(variant=><tr key={variant.sku}><td>{variant.color?.[lang]??variant.product}</td><td>{variant.size}</td>
+          <td><span className={'admin-stock-pill'+(variant.stock<=0?' out':' low')}>{variant.stock<=0?copy.out[lang]:variant.stock}</span></td></tr>)}</tbody></table>
+    </details>:<p className="admin-empty-state">{copy.stockOk[lang]}</p>}
+  </section>
 }

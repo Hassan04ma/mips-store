@@ -11,51 +11,51 @@ interface ReviewsSectionProps {
   onOpenProduct: (colorKey: ColorKey) => void;
 }
 
-export const ReviewsSection: React.FC<ReviewsSectionProps> = ({
-  reviews,
-  product,
-  locale,
-  t,
-  onOpenProduct,
-}) => {
-  const demo = !reviews.length && process.env.NEXT_PUBLIC_SITE_URL === 'https://mips-store-staging.mipsstore-ma.workers.dev';
+const copy = {
+  fr: { verified: 'Client vérifié', count: (n: number) => `${n} avis publiés`, empty: 'Aucun avis client publié pour le moment.', photo: 'Photo du client' },
+  ar: { verified: 'زبون موثّق', count: (n: number) => `${n} تقييم منشور`, empty: 'لا توجد تقييمات معتمدة بعد.', photo: 'صورة الزبون' },
+  en: { verified: 'Verified customer', count: (n: number) => `${n} published review${n === 1 ? '' : 's'}`, empty: 'No published customer reviews yet.', photo: 'Customer photo' },
+} as const;
 
-  const examples = [
-    ['Youssef · Casablanca',5,'جودة زوينة والصابو مريح بزاف، عجبني الفينيش ديالو.'],
-    ['Mohamed · Agadir',5,'المنتوج زوين والخياطة متقونة، شكراً على الخدمة.'],
-    ['Salma · Rabat',5,'Très belle qualité, confortable et élégant.'],
-    ['Amine · Marrakech',4,'المقاس مناسب والتصميم زوين بزاف.'],
-    ['Hamza · Tanger',5,'صابو خفيف ومريح فاللبسة اليومية.'],
-    ['Sara · Fès',5,'Très satisfaite du modèle et de la finition.'],
-  ] as const;
-  const displayed = demo ? examples.map(([authorName,rating,comment],i)=>({id:'demo-'+i,authorName,rating,comment,colorKey:undefined})) : reviews;
-  const demoLabel = locale === 'ar' ? 'نماذج افتراضية للمعاينة فقط — ليست تقييمات حقيقية' : locale === 'fr' ? 'Exemples fictifs pour la démonstration — pas de vrais avis clients' : 'Fictional preview examples — not actual customer reviews';
+function Stars({ value, size = 'w-4 h-4' }: { value: number; size?: string }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-label={`${value.toFixed(1)}/5`}>
+      {Array.from({ length: 5 }).map((_, idx) => (
+        <Star key={idx} aria-hidden="true" className={`${size} ${idx < Math.round(value) ? 'fill-[#B58B43] text-[#B58B43]' : 'text-[#D5CFC3]'}`} />
+      ))}
+    </span>
+  );
+}
+
+/** Approved reviews only (the loader filters on product_reviews.approved). */
+export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ reviews, product, locale, t, onOpenProduct }) => {
+  const text = copy[locale] ?? copy.fr;
+  const average = reviews.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
 
   return (
-    <section className="py-12 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto">
-      <div className="mb-10 text-center">
-        <h2 className="font-condensed text-3xl sm:text-4xl font-extrabold uppercase text-[#141413]">
-          {t.reviews.heading}
-        </h2>
-        <p className="text-sm text-[#5C574F] mt-1">{demo ? demoLabel : t.reviews.subheading}</p>
+    <section id="reviews" data-testid="home-reviews" className="py-12 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto">
+      <div className="mb-8 sm:mb-10 text-center space-y-2">
+        <h2 className="font-condensed text-3xl sm:text-4xl font-extrabold uppercase text-[#141413]">{t.reviews.heading}</h2>
+        <p className="text-sm text-[#5C574F]">{t.reviews.subheading}</p>
+        {reviews.length > 0 && (
+          <div className="inline-flex items-center gap-2 pt-1">
+            <Stars value={average} />
+            <span className="text-sm font-bold text-[#141413] tabular-nums">{average.toFixed(1)}/5</span>
+            <span className="text-xs text-[#5C574F]">· {text.count(reviews.length)}</span>
+          </div>
+        )}
       </div>
 
-      {!displayed.length && <p className="text-center text-sm text-[#5C574F] py-6">{locale === "ar" ? "لا توجد تقييمات معتمدة بعد" : locale === "fr" ? "Aucun avis client publié pour le moment." : "No published customer reviews yet."}</p>}
+      {!reviews.length && <p className="text-center text-sm text-[#5C574F] py-6">{text.empty}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-        {displayed.slice(0, 6).map((rev) => {
+        {reviews.slice(0, 6).map((rev) => {
           const color = product.colors.find((c) => c.key === rev.colorKey);
+          const name = rev.authorName || text.verified;
           return (
-            <article
-              key={rev.id}
-              className="p-6 bg-white border border-[#E6DFCE] rounded-2xl shadow-sm flex flex-col justify-between gap-5"
-            >
+            <article key={rev.id} className="p-5 sm:p-6 bg-white border border-[#E6DFCE] rounded-2xl shadow-sm flex flex-col justify-between gap-5">
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-0.5 text-[#111111]" aria-label={`${rev.rating}/5`}>
-                    {Array.from({ length: 5 }).map((_, idx) => (
-                      <Star key={idx} className={`w-4 h-4 ${idx < rev.rating ? "fill-[#B58B43] text-[#B58B43]" : "text-[#D5CFC3]"}`} />
-                    ))}
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Stars value={rev.rating} />
                   {color && (
                     <button
                       type="button"
@@ -66,10 +66,22 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({
                     </button>
                   )}
                 </div>
-                <p className="text-sm text-[#111111] leading-relaxed">{rev.comment}</p>
+                <p className="text-sm text-[#111111] leading-relaxed whitespace-pre-line break-words">{rev.comment}</p>
+                {rev.photoUrl && (
+                  <img src={rev.photoUrl} alt={text.photo} loading="lazy" width={88} height={88} className="w-22 h-22 object-cover rounded-lg border border-[#E6DFCE]" />
+                )}
               </div>
-              <div className="flex items-center gap-3 border-t border-[#E6DFCE] pt-4"><span aria-hidden="true" className="w-10 h-10 rounded-full bg-[#F1EBDF] flex items-center justify-center font-bold text-[#141413]">{rev.authorName.trim().charAt(0).toUpperCase()}</span><p className="text-sm font-semibold text-[#141413]">{rev.authorName}</p></div>
-              {demo && <p className="text-xs text-[#5C574F]">{demoLabel}</p>}
+              <div className="flex items-center gap-3 border-t border-[#E6DFCE] pt-4">
+                <span aria-hidden="true" className="w-10 h-10 rounded-full bg-[#F1EBDF] flex items-center justify-center font-bold text-[#141413]">
+                  {name.trim().charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#141413] truncate">{name}</p>
+                  <time dateTime={rev.createdAt} className="text-[11px] text-[#6E655A]">
+                    {new Date(rev.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-MA' : locale === 'fr' ? 'fr-MA' : 'en-GB', { timeZone: 'Africa/Casablanca' })}
+                  </time>
+                </div>
+              </div>
             </article>
           );
         })}

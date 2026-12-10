@@ -1,13 +1,22 @@
 import 'server-only'
 import {service,session,storefront} from '@/lib/db'
 import {studioColor,colorSlugs} from './catalog'
-import type {CategoryItem,Locale,CustomerPublicProfile,ContactInfo,DeliverySettings,HeroSlide,ProductConfig,ReviewItem,SeoSettings,StoreDesignConfig,VideoSettings} from './shared/commerce'
+import type {ProductAngleImage,CategoryItem,Locale,CustomerPublicProfile,ContactInfo,DeliverySettings,HeroSlide,ProductConfig,ReviewItem,SeoSettings,StoreDesignConfig,VideoSettings} from './shared/commerce'
 import designData from './design.json'
+
+const isVideoUrl=(url:string)=>/\.(mp4|webm)(\?|$)/i.test(url)
+const placeholder='/assets/logo-full-dark-transparent.png'
+function productImages(media:string[]|undefined,defaults:ProductAngleImage[],fromDatabase:boolean,label:ProductAngleImage['label']):ProductAngleImage[]{
+  if(!fromDatabase)return defaults
+  const photos=[...new Set((Array.isArray(media)?media:[]).filter(url=>typeof url==='string'&&url&&!isVideoUrl(url)))]
+  if(!photos.length)return [{url:placeholder,label,cropPreset:'full'}]
+  return photos.map(url=>({url,label,cropPreset:'full'}))
+}
 
 export async function loadStudioStorefront(locale:Locale){
   const data=await storefront()
   const db=service()
-  const published=db?await db.from('product_reviews').select('id,product,rating,body,created_at').eq('approved',true).order('created_at',{ascending:false}).limit(30):null
+  const published=db?await db.from('product_reviews').select('*').eq('approved',true).order('created_at',{ascending:false}).limit(200):null
   const baseline=designData.design as StoreDesignConfig
   const configuredHome=data.studioHome
   const design=configuredHome?{...baseline,copy:{
@@ -37,15 +46,10 @@ export async function loadStudioStorefront(locale:Locale){
         ...color,
         enabled:Boolean(row&&variants.length),
         name:variants[0]?.color??color.name,
-        images:(()=>{
-          const images=(row?.media??[]).filter(url=>!url.match(/\.(mp4|webm)(\?|$)/i))
-          const uploads=images.filter(url=>url.includes('/storage/v1/object/public/mips-media/'))
-          return [
-            ...uploads.map(url=>({url,label:color.name})),
-            ...color.images.filter(image=>!uploads.includes(image.url)),
-            ...images.filter(url=>!uploads.includes(url)&&!color.images.some(image=>image.url===url)).map(url=>({url,label:color.name})),
-          ]
-        })(),
+        // products.media is the single source of truth for photos once the product exists in the database:
+        // design.json defaults are only used when the store runs without Supabase (seed/demo mode).
+        images:productImages(row?.media,color.images,Boolean(db),color.name),
+        description:row?.description,
         stockBySize:Object.fromEntries(variants.map(variant=>[variant.size,data.configured?variant.stock:0])),
         variants:Object.fromEntries(variants.map(variant=>[variant.size,{sku:variant.sku,price:variant.price,compareAt:variant.old_price??0}])),
       }
@@ -53,7 +57,7 @@ export async function loadStudioStorefront(locale:Locale){
   }
   const reviews:ReviewItem[]=(published?.data??[]).flatMap(row=>{
     const colorKey=studioColor(row.product)
-    return colorKey?[{id:row.id,colorKey,authorName:'',rating:row.rating,comment:row.body,approved:true,createdAt:row.created_at}]:[]
+    return colorKey?[{id:row.id,colorKey,authorName:String(row.author_name??'').trim(),rating:row.rating,comment:row.body,approved:true,createdAt:row.created_at,photoUrl:row.photo_path?'/api/review-photo/'+row.id:undefined}]:[]
   })
   return {
     product:productConfig,

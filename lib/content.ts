@@ -48,7 +48,7 @@ export const defaultHome:Home={announcement:words.cod,announcements:[tr('Collect
   {title:words.title,text:words.intro,image:'/assets/lifestyle-1.webp'},
   {title:words.finish,text:words.detail,image:'/assets/lifestyle-2.webp'},
   {title:words.colorTitle,text:words.colorText,image:'/assets/lifestyle-3.webp'}
-],video:'/assets/aistudio/WhatsApp_Video_2026-12-06_at_16.25.00_52228903.mp4',videoPoster:'/assets/real-studio/beige-sides.jpg',story:words.detail}
+],video:'/assets/aistudio/WhatsApp_Video_2026-12-06_at_16.25.00_52228903.mp4',videoPoster:'/assets/real-studio/beige-sides.webp',story:words.detail}
 /** Six trust promises of the storefront (editable in Admin › AI Studio homepage › trust). */
 export const defaultTrust:TrustItem[]=[
   {title:tr('Livraison gratuite','توصيل مجاني','Free delivery'),text:tr('Partout au Maroc, sans minimum.','لكل مدن المغرب، دون حد أدنى.','Everywhere in Morocco, no minimum.')},

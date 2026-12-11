@@ -32,6 +32,8 @@ export const Footer: React.FC<FooterProps> = ({ contact, design, locale, t, onNa
           <div className="lg:col-span-1 space-y-4">
             <div className="space-y-2">
               <img
+              loading="lazy"
+              decoding="async"
                 src={design?.logo.fullLightUrl || '/assets/logo-full-transparent.png'}
                 alt={contact.brandName || 'MIPS STORE'}
                 className="h-28 w-auto object-contain shrink-0"

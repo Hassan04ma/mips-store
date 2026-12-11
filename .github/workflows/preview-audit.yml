@@ -40,11 +40,15 @@ jobs:
             for(const f of fs.readdirSync('audit').filter(f=>f.startsWith('lh-'))){const r=JSON.parse(fs.readFileSync('audit/'+f));
               rows.push({report:f.replace('.json',''),...Object.fromEntries(Object.entries(r.categories).map(([k,v])=>[k,Math.round(v.score*100)])),
                 LCP:r.audits['largest-contentful-paint'].displayValue,CLS:r.audits['cumulative-layout-shift'].displayValue,TBT:r.audits['total-blocking-time'].displayValue,
+                lcpElement:(r.audits['largest-contentful-paint-element']?.details?.items?.[0]?.items?.[0]?.node?.snippet??'').slice(0,160),
+                heavy:(r.audits['total-byte-weight']?.details?.items??[]).slice(0,4).map(i=>i.url.split('/').pop().slice(-50)+' '+Math.round(i.totalBytes/1024)+'KB'),
                 seoFails:Object.values(r.audits).filter(a=>a.score===0&&r.categories.seo.auditRefs.some(ref=>ref.id===a.id)).map(a=>a.id)})}
             fs.writeFileSync('audit/lighthouse.json',JSON.stringify(rows,null,1));console.log(JSON.stringify(rows,null,1))"
           rm audit/lh-*.json
       - name: Publish results to the audit-results branch
+        env: {GH_TOKEN: '${{ github.token }}'}
         run: |
-          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
-          mv audit /tmp/audit && git checkout --orphan audit-results && git rm -rqf . && cp -r /tmp/audit/. . 
-          git add -A && git commit -qm "Preview audit ${{ github.sha }}" && git push -f origin audit-results
+          mkdir -p /tmp/out && cp -r audit/. /tmp/out/ && cd /tmp/out
+          git init -q -b audit-results && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm "Preview audit ${{ github.sha }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" audit-results

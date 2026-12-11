@@ -63,7 +63,7 @@
         "enabled": true,
         "images": [
           {
-            "url": "/assets/real-studio/beige-sides.jpg",
+            "url": "/assets/real-studio/beige-sides.webp",
             "label": {
               "ar": "واجهة الزوج (يمين ويسار)",
               "fr": "Vue paire (Gauche & Droite)",
@@ -72,7 +72,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.png",
+            "url": "/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.webp",
             "label": {
               "ar": "الجانب الأيمن — الزر النحاسي",
               "fr": "Côté droit — Bouton laiton",
@@ -90,7 +90,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.png",
+            "url": "/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.webp",
             "label": {
               "ar": "الجانب الأيسر (معكوس)",
               "fr": "Profil gauche (miroir)",
@@ -129,7 +129,7 @@
         "enabled": true,
         "images": [
           {
-            "url": "/assets/real-studio/black-sides.jpg",
+            "url": "/assets/real-studio/black-sides.webp",
             "label": {
               "ar": "واجهة الزوج (يمين ويسار)",
               "fr": "Vue paire (Gauche & Droite)",
@@ -138,7 +138,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_noir_en_su_de__d_tails_en_li_ge-1_35ca87ac.png",
+            "url": "/assets/aistudio/Sabot_noir_en_su_de__d_tails_en_li_ge-1_35ca87ac.webp",
             "label": {
               "ar": "الجانب الأيمن — الزر النحاسي",
               "fr": "Côté droit — Stud & couture",
@@ -147,7 +147,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_noir_en_daim___boucle_m_tallis_e_38677ec7.png",
+            "url": "/assets/aistudio/Sabot_noir_en_daim___boucle_m_tallis_e_38677ec7.webp",
             "label": {
               "ar": "الجانب الأيسر — الإبزيم",
               "fr": "Côté gauche — Boucle métal",
@@ -156,7 +156,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_noir_en_su_de__d_tails_en_li_ge-1_35ca87ac.png",
+            "url": "/assets/aistudio/Sabot_noir_en_su_de__d_tails_en_li_ge-1_35ca87ac.webp",
             "label": {
               "ar": "الجانب الأيسر (معكوس)",
               "fr": "Profil gauche (miroir)",
@@ -165,7 +165,7 @@
             "cropPreset": "mirror"
           },
           {
-            "url": "/assets/aistudio/Matte_black_suede_clog_close-up_f56a4168.png",
+            "url": "/assets/aistudio/Matte_black_suede_clog_close-up_f56a4168.webp",
             "label": {
               "ar": "صورة حقيقية باليد",
               "fr": "Photo réelle en main",
@@ -195,7 +195,7 @@
         "enabled": true,
         "images": [
           {
-            "url": "/assets/real-studio/brown-sides.jpg",
+            "url": "/assets/real-studio/brown-sides.webp",
             "label": {
               "ar": "واجهة الزوج (يمين ويسار)",
               "fr": "Vue paire (Gauche & Droite)",
@@ -204,7 +204,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_en_daim_brun__vue_rapproch_e-4_8ac58671.png",
+            "url": "/assets/aistudio/Sabot_en_daim_brun__vue_rapproch_e-4_8ac58671.webp",
             "label": {
               "ar": "الجانب الأيمن — الستوديو",
               "fr": "Côté droit — Vue studio",
@@ -213,7 +213,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_en_daim_brun___semelle_li_ge_30ee8a19.png",
+            "url": "/assets/aistudio/Sabot_en_daim_brun___semelle_li_ge_30ee8a19.webp",
             "label": {
               "ar": "الجانب الأيسر — الإبزيم",
               "fr": "Côté gauche — Boucle",
@@ -222,7 +222,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_en_daim_brun__vue_rapproch_e-4_8ac58671.png",
+            "url": "/assets/aistudio/Sabot_en_daim_brun__vue_rapproch_e-4_8ac58671.webp",
             "label": {
               "ar": "الجانب الأيسر (معكوس)",
               "fr": "Profil gauche (miroir)",
@@ -261,7 +261,7 @@
         "enabled": true,
         "images": [
           {
-            "url": "/assets/real-studio/grey-sides.jpg",
+            "url": "/assets/real-studio/grey-sides.webp",
             "label": {
               "ar": "واجهة الزوج (يمين ويسار)",
               "fr": "Vue paire (Gauche & Droite)",
@@ -270,7 +270,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_Birkenstock_en_daim_gris-3_bd16f0d6.png",
+            "url": "/assets/aistudio/Sabot_Birkenstock_en_daim_gris-3_bd16f0d6.webp",
             "label": {
               "ar": "الجانب الأيمن — الستوديو",
               "fr": "Côté droit — Vue studio",
@@ -279,7 +279,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_gris_en_su_de_Birkenstock_dda4a0a4.png",
+            "url": "/assets/aistudio/Sabot_gris_en_su_de_Birkenstock_dda4a0a4.webp",
             "label": {
               "ar": "الجانب الأيسر — الإبزيم",
               "fr": "Côté gauche — Boucle",
@@ -288,7 +288,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_Birkenstock_en_daim_gris-3_bd16f0d6.png",
+            "url": "/assets/aistudio/Sabot_Birkenstock_en_daim_gris-3_bd16f0d6.webp",
             "label": {
               "ar": "الجانب الأيسر (معكوس)",
               "fr": "Profil gauche (miroir)",
@@ -327,7 +327,7 @@
         "enabled": true,
         "images": [
           {
-            "url": "/assets/real-studio/olive-sides.jpg",
+            "url": "/assets/real-studio/olive-sides.webp",
             "label": {
               "ar": "واجهة الزوج (يمين ويسار)",
               "fr": "Vue paire (Gauche & Droite)",
@@ -336,7 +336,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_en_daim_vert_olive__vue_studio-2_e52202d7.png",
+            "url": "/assets/aistudio/Sabot_en_daim_vert_olive__vue_studio-2_e52202d7.webp",
             "label": {
               "ar": "الجانب الأيمن — الستوديو",
               "fr": "Côté droit — Vue studio",
@@ -345,7 +345,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_olive_en_su_de_Buckle_en_laiton_antique_9d11eb45.png",
+            "url": "/assets/aistudio/Sabot_olive_en_su_de_Buckle_en_laiton_antique_9d11eb45.webp",
             "label": {
               "ar": "الجانب الأيسر — الإبزيم",
               "fr": "Côté gauche — Boucle laiton",
@@ -354,7 +354,7 @@
             "cropPreset": "full"
           },
           {
-            "url": "/assets/aistudio/Sabot_en_daim_vert_olive__vue_studio-2_e52202d7.png",
+            "url": "/assets/aistudio/Sabot_en_daim_vert_olive__vue_studio-2_e52202d7.webp",
             "label": {
               "ar": "الجانب الأيسر (معكوس)",
               "fr": "Profil gauche (miroir)",
@@ -385,7 +385,7 @@
   "slides": [
     {
       "id": "slide-lifestyle-1",
-      "image": "/assets/editorial/hero-duo-architectural.jpg",
+      "image": "/assets/editorial/hero-duo-architectural.webp",
       "title": {
         "ar": "راحة الجلد والفلين بتصميم عصري",
         "fr": "L’icône en suède & liège — Collection 2026",
@@ -405,7 +405,7 @@
     },
     {
       "id": "slide-lifestyle-2",
-      "image": "/assets/editorial/slider-wearing-beige.jpg",
+      "image": "/assets/editorial/slider-wearing-beige.webp",
       "title": {
         "ar": "إطلالة البيج اليومية بكل خفة",
         "fr": "Beige Sable — Porté avec légèreté",
@@ -425,7 +425,7 @@
     },
     {
       "id": "slide-lifestyle-3",
-      "image": "/assets/editorial/slider-wearing-black.jpg",
+      "image": "/assets/editorial/slider-wearing-black.webp",
       "title": {
         "ar": "الكحل الأصلي بإطلالة أنيقة",
         "fr": "Noir Mat — Allure urbaine au quotidien",
@@ -445,7 +445,7 @@
     },
     {
       "id": "slide-lifestyle-4",
-      "image": "/assets/editorial/slider-wearing-olive.jpg",
+      "image": "/assets/editorial/slider-wearing-olive.webp",
       "title": {
         "ar": "الزيتوني الترابي بخفة طبيعية",
         "fr": "Olive — Teinte nature & confort durable",
@@ -465,7 +465,7 @@
     },
     {
       "id": "slide-lifestyle-5",
-      "image": "/assets/aistudio/Sabot_en_daim_brun__vue_rapproch_e-4_8ac58671.png",
+      "image": "/assets/aistudio/Sabot_en_daim_brun__vue_rapproch_e-4_8ac58671.webp",
       "title": {
         "ar": "البني الدافئ بجودة عالية",
         "fr": "Marron Tabac — Suède velouté",
@@ -497,7 +497,7 @@
       "en": "Real handheld inspection clips highlighting genuine suede grain, brass hardware, natural cork, and 360-degree stitching."
     },
     "videoUrl": "/assets/aistudio/WhatsApp_Video_2026-12-06_at_16.25.00_52228903.mp4",
-    "posterUrl": "/assets/real-studio/beige-sides.jpg"
+    "posterUrl": "/assets/real-studio/beige-sides.webp"
   },
   "delivery": {
     "defaultFeeMad": 0,
@@ -1852,7 +1852,7 @@
       "en": "Shop MIPS STORE genuine suede & cork clogs with full perimeter stitching. Five signature shades with Cash on Delivery across Morocco."
     },
     "keywords": "MIPS STORE, sabot maroc, sabot suede, clogs morocco, صابو طبي, صابو جلد",
-    "ogImage": "/assets/editorial/hero-duo-architectural.jpg"
+    "ogImage": "/assets/editorial/hero-duo-architectural.webp"
   },
   "categories": [
     {

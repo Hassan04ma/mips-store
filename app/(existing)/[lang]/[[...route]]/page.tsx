@@ -34,7 +34,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
     extras[route[0] as keyof typeof extras]?.[lang]??(route.length?words[key][lang]:data.seo.title[lang])
   const canonical='/'+lang+path
   const description=selected?.seo_description?.[lang]||selected?.description[lang]||data.seo.description[lang]
-  const images=selected?productThumbs(selected).thumb:'/assets/hero.jpg'
+  const images=selected?productThumbs(selected).thumb:'/assets/hero.webp'
   return {title,description,keywords:selected?.tags,alternates:{canonical,languages:languages(path)},
     openGraph:{type:'website',siteName:'MIPS STORE',locale:ogLocale[lang],url:canonical,title,description,images:[images]},twitter:{card:'summary_large_image',title,description,images:[images]}}
 }

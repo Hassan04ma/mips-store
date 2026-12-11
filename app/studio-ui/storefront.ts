@@ -7,6 +7,7 @@ import type {ColorKey,ProductAngleImage,CategoryItem,Locale,CustomerPublicProfil
 import designData from './design.json'
 import {defaultTrust,type GalleryItem} from '@/lib/content'
 import {activeOffer} from '@/lib/offers'
+import {optimizedAsset} from '@/lib/asset-map'
 
 const isVideoUrl=(url:string)=>/\.(mp4|webm)(\?|$)/i.test(url)
 const placeholder='/assets/logo-full-dark-transparent.png'
@@ -47,7 +48,7 @@ export async function loadStudioStorefront(locale:Locale){
     ...(configuredHome.faq?{faqItems:configuredHome.faq.map((item,index)=>({id:String(index),q:item.question,a:item.answer}))}:{}),
   }}:baseline
   const slides:HeroSlide[]=configuredHome?.slides.map((slide,index)=>({
-    id:String(index),image:slide.image,mobileImage:slide.mobileImage,mobilePosition:slide.mobilePosition,title:slide.title,subtitle:slide.text,
+    id:String(index),image:optimizedAsset(slide.image),mobileImage:optimizedAsset(slide.mobileImage),mobilePosition:slide.mobilePosition,title:slide.title,subtitle:slide.text,
     ctaLabel:slide.cta??(designData.slides as HeroSlide[])[0].ctaLabel,
     targetColor:studioColor(slide.href?.split('/').at(-1)??''),
   }))??designData.slides as HeroSlide[]

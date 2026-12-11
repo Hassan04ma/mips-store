@@ -40,7 +40,7 @@ export const CraftVideoSection: React.FC<CraftVideoSectionProps> = ({
           {
             id: 'main-video',
             url: video.videoUrl,
-            poster: video.posterUrl || '/assets/real-studio/beige-sides.jpg',
+            poster: video.posterUrl || '/assets/real-studio/beige-sides.webp',
             label: { ar: 'التشكيلة كاملة', fr: 'Collection complète', en: 'Full Lineup' },
           },
         ]
@@ -48,25 +48,25 @@ export const CraftVideoSection: React.FC<CraftVideoSectionProps> = ({
     {
       id: 'clip-beige',
       url: '/assets/aistudio/WhatsApp_Video_2026-12-06_at_16.25.02_e61db693.mp4',
-      poster: '/assets/real-studio/beige-sides.jpg',
+      poster: '/assets/real-studio/beige-sides.webp',
       label: { ar: 'بيج 360°', fr: 'Beige 360°', en: 'Beige 360°' },
     },
     {
       id: 'clip-grey',
       url: '/assets/aistudio/WhatsApp_Video_2026-12-06_at_16.24.50_a268192f.mp4',
-      poster: '/assets/real-studio/grey-sides.jpg',
+      poster: '/assets/real-studio/grey-sides.webp',
       label: { ar: 'رمادي 360°', fr: 'Gris 360°', en: 'Grey 360°' },
     },
     {
       id: 'clip-olive-brown',
       url: '/assets/aistudio/WhatsApp_Video_2026-12-06_at_16.24.57_5ff5ab36.mp4',
-      poster: '/assets/real-studio/olive-sides.jpg',
+      poster: '/assets/real-studio/olive-sides.webp',
       label: { ar: 'زيتوني وبني', fr: 'Olive & Marron', en: 'Olive & Brown' },
     },
     {
       id: 'clip-hands',
       url: '/assets/aistudio/WhatsApp_Video_2026-12-06_at_16.24.52_8066d7db.mp4',
-      poster: '/assets/real-studio/brown-sides.jpg',
+      poster: '/assets/real-studio/brown-sides.webp',
       label: { ar: 'فحص عن قرب', fr: 'Vue réelle', en: 'Close-Up' },
     },
   ];
@@ -108,6 +108,8 @@ export const CraftVideoSection: React.FC<CraftVideoSectionProps> = ({
             ) : (
               <>
                 <img
+              loading="lazy"
+              decoding="async"
                   src={activeColor.images[0]?.url || video.posterUrl}
                   alt={pickText(activeColor.name, locale)}
                   referrerPolicy="no-referrer"

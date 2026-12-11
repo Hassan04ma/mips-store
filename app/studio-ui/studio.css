@@ -6,7 +6,7 @@
     --font-sans: "Plus Jakarta Sans", "Cairo", system-ui, -apple-system, sans-serif;
     --font-serif: "Cormorant Garamond", "Cairo", Georgia, serif;
     --font-condensed: "Barlow Condensed", "Cairo", system-ui, sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --beige-soft: #FAF8F1;
     --beige-surface: #F3EFE2;
     --beige-sand: #E6DFCE;

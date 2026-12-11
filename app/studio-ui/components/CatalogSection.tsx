@@ -265,7 +265,7 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
             const hoverImg = color.images[1]?.thumb || color.images[1]?.url;
             const mainImg =
               color.images[0]?.thumb || color.images[0]?.url ||
-              '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.png';
+              '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.webp';
             const inWishlist = wishlist.includes(color.key);
 
             return (

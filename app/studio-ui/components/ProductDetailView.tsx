@@ -205,7 +205,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     ? activeColor.images
     : [
         {
-          url: '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.png',
+          url: '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.webp',
           label: { ar: 'الصابو', fr: 'Sabot', en: 'Clog' },
           cropPreset: 'full' as const,
         },
@@ -335,6 +335,12 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             <img
               key={currentImg.url}
               src={currentImg.url}
+              srcSet={currentImg.thumb ? `${currentImg.thumb} 800w, ${currentImg.url} 1600w` : undefined}
+              sizes="(max-width: 767px) 100vw, 50vw"
+              width={1600}
+              height={1600}
+              fetchPriority="high"
+              decoding="async"
               data-testid="pdp-main-image"
               alt={currentImg.alt ? pickText(currentImg.alt, locale) : `${pickText(product.title, locale)} - ${pickText(activeColor.name, locale)} - ${pickText(currentImg.label, locale)}`}
               referrerPolicy="no-referrer"

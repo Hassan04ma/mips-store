@@ -96,7 +96,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               const maxAllowed = getEffectiveMaxQuantity(product, item.colorKey, item.size);
               const img =
                 color.images[0]?.thumb || color.images[0]?.url ||
-                '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.png';
+                '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.webp';
 
               return (
                 <div

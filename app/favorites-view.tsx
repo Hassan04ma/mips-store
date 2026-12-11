@@ -83,7 +83,8 @@ export function FavoritesView({lang,products,signedIn,initial=[]}:{lang:Lang;pro
         const stock=product.sizes.reduce((sum,entry)=>sum+entry.stock,0)
         const available=product.sizes.filter(entry=>entry.stock>0)
         const href='/'+lang+'/product/'+product.slug
-        const label=product.title[lang].includes(product.name[lang])?product.title[lang]:product.title[lang]+' · '+product.name[lang]
+        // The colour is shown on its own line just below, so the title is the product name only.
+        const label=product.title[lang]
         return <li key={product.slug} className="fav-card" data-testid={'favorite-'+product.slug}>
           <a href={href} className="fav-media" tabIndex={-1} aria-hidden="true">
             <img src={product.thumb} alt="" width={800} height={800} loading="lazy"/>

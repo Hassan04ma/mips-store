@@ -125,7 +125,8 @@ export async function accountChange(lang:string,form:FormData){
   }
   revalidatePath(url)
   if(back){revalidatePath(back);redirect(back+'?review='+reviewStatus+'#reviews')}
-  redirect(url+(failed?'?error=1':'?saved=1'))
+  const view=['dashboard','profile','orders','addresses','reviews','security'].includes(field(form,'view'))?'view='+field(form,'view')+'&':''
+  redirect(url+'?'+view+(failed?'error=1':'saved=1'))
 }
 
 export async function writeWishlist(product:string,desired:boolean){
@@ -136,4 +137,19 @@ export async function writeWishlist(product:string,desired:boolean){
   const saved=desired?await client.from('customer_wishlist').upsert({user_id,product}):
     await client.from('customer_wishlist').delete().eq('user_id',user_id).eq('product',product)
   return !saved.error
+}
+
+/** Merges the browser favourites into the signed-in account (no duplicates) and returns the account list. */
+export async function syncFavorites(slugs:string[]){
+  const wanted=[...new Set((Array.isArray(slugs)?slugs:[]).filter(slug=>typeof slug==='string'&&/^[a-z0-9-]{1,80}$/.test(slug)))].slice(0,100)
+  const client=await session(), result=client?await client.auth.getUser():null
+  if(!client||!result?.data.user)return null
+  const user_id=result.data.user.id
+  if(wanted.length){
+    const existing=await client.from('products').select('slug').in('slug',wanted)
+    const valid=(existing.data??[]).map(row=>row.slug as string)
+    if(valid.length)await client.from('customer_wishlist').upsert(valid.map(product=>({user_id,product})),{onConflict:'user_id,product',ignoreDuplicates:true})
+  }
+  const saved=await client.from('customer_wishlist').select('product').eq('user_id',user_id).limit(100)
+  return saved.error?null:(saved.data??[]).map(row=>row.product as string)
 }

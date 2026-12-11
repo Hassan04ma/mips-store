@@ -466,3 +466,128 @@ test('Pack offers are priced on the server: 1 pair 220, 2 pairs 399, 3 pairs 499
     for(const row of baseline.data??[])await db.from('variants').update({price:row.price,stock:row.stock}).eq('sku',row.sku)
   }
 })
+
+test('guest favourites: old browser lists are migrated once, link to the new product pages and feed the cart',async({page},info)=>{
+  await page.addInitScript(()=>{
+    if(sessionStorage.getItem('mips-qa-seeded'))return
+    sessionStorage.setItem('mips-qa-seeded','1')
+    localStorage.setItem('mips_wishlist_v1','["black","olive"]')
+    localStorage.setItem('mips-device-wishlist','["olive","noir","../old-product"]')
+  })
+  await page.goto('/fr/wishlist')
+  const list=page.getByTestId('favorites-list')
+  await expect(list.locator('.fav-card')).toHaveCount(2)
+  await expect(page.getByTestId('favorite-noir')).toBeVisible()
+  await expect(page.getByTestId('favorite-olive')).toBeVisible()
+  for(const href of await list.locator('a').evaluateAll(links=>links.map(link=>link.getAttribute('href'))))expect(href).toMatch(/^\/fr\/product\/(noir|olive)$/)
+  expect(await page.evaluate(()=>[localStorage.getItem('mips_favorites_v2'),localStorage.getItem('mips_wishlist_v1'),localStorage.getItem('mips-device-wishlist')])).toEqual(['["noir","olive"]',null,null])
+  const noir=page.getByTestId('favorite-noir')
+  const sizes=await noir.getByRole('combobox').locator('option:not([disabled]):not([value=""])').evaluateAll(options=>options.map(option=>option.getAttribute('value')))
+  if(sizes.length>1){
+    await noir.getByRole('button',{name:'Ajouter au panier'}).click()
+    await expect(noir.getByRole('alert')).toContainText('Choisissez une pointure')
+  }
+  const size=sizes[0]
+  if(size){
+    await noir.getByRole('combobox').selectOption(size)
+    await noir.getByRole('button',{name:'Ajouter au panier'}).click()
+    await expect(noir.getByRole('status')).toContainText('Ajouté au panier')
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('mips-next-cart')??'[]').length)).toBe(1)
+  }
+  await page.getByTestId('favorite-olive').getByRole('button',{name:'Supprimer des favoris'}).click()
+  await expect(list.locator('.fav-card')).toHaveCount(1)
+  await page.reload()
+  await expect(page.getByTestId('favorites-list').locator('.fav-card')).toHaveCount(1)
+  // The guest sees the same list on the account page, in every language and direction.
+  await page.goto('/ar/account')
+  await expect(page.locator('html')).toHaveAttribute('dir','rtl')
+  await expect(page.getByTestId('favorite-noir')).toBeVisible()
+  await expect(page.getByRole('button',{name:'أضف إلى السلة'})).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
+  if(info.project.name==='mobile')await expect(page.getByTestId('favorite-noir').locator('img').first()).toBeVisible()
+})
+
+test('customer account: old account and new account, favourites sync, orders, addresses and returns',async({page},info)=>{
+  test.skip(!connected||info.project.name!=='desktop','Uses synthetic customers in isolated local Postgres')
+  const db=testDatabase()
+  const code='qa'+randomInt(1000000,10000000)
+  const email='mips-account-'+code+'@example.com',password=code+'-Account12'
+  const customer=await db.auth.admin.createUser({email,password,email_confirm:true,role:'authenticated'})
+  expect(customer.error).toBeNull()
+  const user=customer.data.user!.id
+  const order=randomUUID()
+  try{
+    // "Old" account: a favourite saved on the server before this version, a profile and a delivered order.
+    expect((await db.from('customer_wishlist').insert({user_id:user,product:'beige'})).error).toBeNull()
+    expect((await db.from('customer_profiles').upsert({user_id:user,name:'Sara QA',phone:'0611112222'})).error).toBeNull()
+    expect((await db.from('orders').insert({id:order,request_hash:'qa-'+order,customer:'Sara QA '+code,phone:'0611112222',city:'Agadir',address:'QA only',notes:'QA ONLY',
+      subtotal:220,shipping:0,discount:0,total:220,status:'delivered',customer_id:user,status_updated_at:new Date(Date.now()-864e5).toISOString()})).error).toBeNull()
+    expect((await db.from('order_items').insert({order_id:order,sku:'MIPS-BEIGE-41',quantity:1,price:220,
+      product_snapshot:{title:{fr:'Sabot MIPS',ar:'سابو MIPS',en:'MIPS clog'},color:{fr:'Beige',ar:'بيج',en:'Beige'},size:41,image:'/assets/mips-logo-transparent.png'}})).error).toBeNull()
+
+    // Before signing in, the visitor adds a favourite on this device (and the same one the account already has).
+    await page.goto('/fr')
+    await page.evaluate(()=>localStorage.setItem('mips_favorites_v2','["noir","beige"]'))
+    await page.goto('/fr/account')
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Mot de passe').fill(password)
+    await page.locator('form').filter({has:page.getByLabel('Mot de passe')}).getByRole('button',{name:'Se connecter'}).click()
+    await expect(page.getByTestId('account-shell')).toBeVisible()
+    await expect(page.getByRole('heading',{level:1})).toContainText('Sara QA')
+    await expect(page.getByTestId('account-order')).toContainText('Sabot MIPS')
+
+    await page.getByTestId('account-nav-favorites').click()
+    await expect(page.getByTestId('favorites-list').locator('.fav-card')).toHaveCount(2)
+    await expect.poll(async()=>((await db.from('customer_wishlist').select('product').eq('user_id',user)).data??[]).map(row=>row.product).sort()).toEqual(['beige','noir'])
+
+    await page.getByTestId('account-nav-orders').click()
+    const card=page.getByTestId('account-order')
+    await expect(card).toContainText('Pointure 41')
+    await expect(card.getByRole('link',{name:'WhatsApp'})).toHaveAttribute('href',/^https:\/\/wa\.me\//)
+    await expect(card.getByRole('button',{name:'Commander à nouveau'})).toBeVisible()
+
+    await page.goto('/fr/account?view=addresses')
+    const form=page.getByTestId('address-form')
+    await form.getByLabel('Nom de l’adresse (Maison, Travail…)').fill('Maison')
+    await form.getByLabel('Ville').fill('Agadir')
+    await form.getByLabel('Adresse',{exact:true}).fill('Rue Test 12, Talborjt')
+    await form.getByRole('button',{name:'Enregistrer'}).click()
+    await expect(page.getByTestId('account-address')).toHaveCount(1)
+    await expect(page.getByTestId('account-address')).toContainText('Par défaut')
+    await form.getByLabel('Nom de l’adresse (Maison, Travail…)').fill('Travail')
+    await form.getByLabel('Ville').fill('Inezgane')
+    await form.getByLabel('Adresse',{exact:true}).fill('Avenue Test 3')
+    await form.getByRole('button',{name:'Enregistrer'}).click()
+    await expect(page.getByTestId('account-address')).toHaveCount(2)
+    await page.getByTestId('account-address').filter({hasText:'Travail'}).getByRole('button',{name:'Définir par défaut'}).click()
+    await expect(page.getByTestId('account-address').filter({hasText:'Travail'})).toContainText('Par défaut')
+    expect((await db.from('customer_addresses').select('label').eq('user_id',user).eq('is_default',true)).data).toEqual([{label:'Travail'}])
+
+    await page.goto('/fr/account?view=returns')
+    await page.getByTestId('return-form').getByLabel('Nouvelle pointure souhaitée').selectOption('42')
+    await page.getByTestId('return-form').getByRole('button',{name:'Envoyer la demande'}).click()
+    await expect(page.getByText('Demande reçue')).toBeVisible()
+    expect((await db.from('return_requests').select('kind,reason,exchange_size,status').eq('order_id',order)).data).toEqual([{kind:'exchange',reason:'size',exchange_size:'42',status:'requested'}])
+
+    await page.goto('/en/account?view=reviews')
+    await expect(page.getByRole('link',{name:'Write a review'})).toHaveAttribute('href','/en/product/beige?review=1#reviews')
+    for(const lang of ['ar','en']){
+      await page.goto('/'+lang+'/account?view=orders')
+      await expect(page.getByTestId('account-order')).toBeVisible()
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
+    }
+    await page.setViewportSize({width:390,height:844})
+    await page.goto('/fr/account')
+    await page.locator('.acct-mobile-nav summary').click()
+    await page.locator('.acct-mobile-nav').getByRole('link',{name:'Mes adresses'}).click()
+    await expect(page).toHaveURL(/view=addresses/)
+  }finally{
+    await db.from('return_requests').delete().eq('order_id',order)
+    await db.from('order_items').delete().eq('order_id',order)
+    await db.from('orders').delete().eq('id',order)
+    await db.from('customer_addresses').delete().eq('user_id',user)
+    await db.from('customer_wishlist').delete().eq('user_id',user)
+    await db.from('customer_profiles').delete().eq('user_id',user)
+    await db.auth.admin.deleteUser(user)
+  }
+})

@@ -10,8 +10,9 @@ import {Receipt} from '@/app/receipt'
 import {checkoutCopy} from '@/lib/checkout'
 import {Benefits,Faq,Footer,ReviewSection} from '@/app/store-sections'
 import {defaultFaq,refinements} from '@/lib/refinement'
-import {Account} from '@/app/account'
-import {WishButton,LocalWishlist} from '@/app/wishlist'
+import {Account,favoriteProducts} from '@/app/account'
+import {FavoritesView} from '@/app/favorites-view'
+import {WishButton} from '@/app/wishlist'
 import {Announcement,Icon} from '@/app/components'
 import {labels,pages,type StorePage} from '@/lib/experience'
 type Props={params:Promise<{lang:string;route?:string[]}>;searchParams:Promise<Record<string,string|undefined>>}
@@ -80,11 +81,13 @@ export default async function Page({params,searchParams}:Props){
   const [editable,reviewRows,logged]=await Promise.all([
     draft&&db?db.from('store_pages').select('*').eq('slug',draft.slug).maybeSingle():null,
     db&&(product||!section)?(product?db.from('product_reviews').select('id,rating,body,created_at,photo_path').eq('product',product.slug):db.from('product_reviews').select('id,rating,body,created_at,photo_path').in('product',data.products.map(p=>p.slug))).eq('approved',true).order('created_at',{ascending:false}).limit(product?20:6):null,
-    product||section==='checkout'?session():null
+    product||section==='checkout'||section==='wishlist'?session():null
   ])
   const identity=logged?await logged.auth.getUser():null
+  const wishUser=section==='wishlist'?identity?.data.user:null
   const wish=product&&identity?.data.user?await logged!.from('customer_wishlist').select('product').eq('product',product.slug).eq('user_id',identity.data.user.id).maybeSingle():null
-  const savedAddresses=(product||section==='checkout')&&identity?.data.user?await logged!.from('customer_addresses').select('id,city,address').eq('user_id',identity.data.user.id).limit(50):null
+  const savedAddresses=(product||section==='checkout')&&identity?.data.user?await logged!.from('customer_addresses').select('id,city,address').eq('user_id',identity.data.user.id).order('id').limit(50)
+    .then(async result=>{const ranked=await logged!.from('customer_addresses').select('id,is_default').eq('user_id',identity.data.user!.id).eq('is_default',true).maybeSingle();const top=ranked.data?.id;return top&&result.data?{...result,data:[...result.data].sort((a,b)=>Number(b.id===top)-Number(a.id===top))}:result}):null
   const customPage=editable?.data as StorePage|null
   const storedPage=customPage?.approved?customPage:draft
   const title=storedPage?.title[lang]??extras[section as keyof typeof extras]?.[lang]??product?.title[lang]??category?.title[lang]??words[sectionKeys[section as keyof typeof sectionKeys]??'home'][lang]
@@ -137,8 +140,8 @@ export default async function Page({params,searchParams}:Props){
           <label>{labels.sort[lang]}<select name="sort" defaultValue={query.sort??''}><option value="">{labels.recommended[lang]}</option><option value="asc">{labels.ascending[lang]}</option><option value="desc">{labels.descending[lang]}</option></select></label>
           <label className="stock-filter"><input type="checkbox" name="stock" value="1" defaultChecked={query.stock==='1'}/>{labels.inStock[lang]}</label>
           <button className="button">{words.search[lang]}</button><Link href={base+'/shop'}>{labels.clear[lang]}</Link></form>}
-          {section==='account'&&<Account lang={lang} query={query} products={data.products}/>}
-          {section==='wishlist'&&<><LocalWishlist products={data.products} lang={lang}/><Link href={base+'/account'}>{labels.account[lang]}</Link></>}
+          {section==='account'&&<Account lang={lang} query={query} products={data.products} variants={data.variants} whatsapp={data.contact.whatsapp}/>}
+          {section==='wishlist'&&<><FavoritesView lang={lang} products={favoriteProducts(data.products,data.variants)} signedIn={Boolean(wishUser)}/><Link href={base+'/account?view=favorites'}>{labels.account[lang]}</Link></>}
           {storedPage&&<article className="legal stack">
             {!storedPage.approved&&<p className="draft">{labels.draft[lang]}</p>}
             {storedPage.slug==='faq'?<Faq lang={lang} items={data.home.faq??defaultFaq} heading={false}/>:<p>{storedPage.body[lang]}</p>}

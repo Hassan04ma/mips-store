@@ -101,13 +101,15 @@ export async function loadStudioCustomer():Promise<CustomerPublicProfile|null>{
   if(!user)return null
   const [profile,addresses,wishlist]=await Promise.all([
     client.from('customer_profiles').select('name,phone').eq('user_id',user.id).maybeSingle(),
-    client.from('customer_addresses').select('id,city,address').eq('user_id',user.id).limit(50),
+    // Default address first (autofills checkout); falls back while the 20261211200000 columns are not applied.
+    client.from('customer_addresses').select('id,city,address,label,phone,is_default').eq('user_id',user.id).order('is_default',{ascending:false}).limit(50)
+      .then(result=>result.error?client.from('customer_addresses').select('id,city,address').eq('user_id',user.id).limit(50):result),
     client.from('customer_wishlist').select('product').eq('user_id',user.id).limit(100),
   ])
   return {
     id:user.id,email:user.email??'',createdAt:user.created_at,
     fullName:profile.data?.name??'',phone:profile.data?.phone??'',
-    addresses:(addresses.data??[]).map(address=>({id:address.id,label:address.city,cityId:address.city,address:address.address,phone:profile.data?.phone??''})),
+    addresses:((addresses.data??[]) as {id:string;city:string;address:string;label?:string|null;phone?:string|null}[]).map(address=>({id:address.id,label:address.label||address.city,cityId:address.city,address:address.address,phone:address.phone||profile.data?.phone||''})),
     wishlist:(wishlist.data??[]).flatMap(row=>{const color=studioColor(row.product);return color?[color]:[]}),
   }
 }

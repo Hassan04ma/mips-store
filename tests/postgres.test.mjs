@@ -332,3 +332,53 @@ test('Pack offers: server pricing, coupon rule, checkout v2 and offers admin acc
     await assert.rejects(db.query('select * from public.offers'),/permission denied/)
   }finally{await db.close()}
 })
+
+test('Customer account: addresses with one default, 7-day return requests and store replies to reviews',async()=>{
+  const db=new PGlite()
+  try{
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+    create table storage.objects(id uuid,bucket_id text); alter table storage.objects enable row level security;`)
+    const dir=new URL('../supabase/migrations/',import.meta.url)
+    for(const file of (await readdir(dir)).sort())await db.exec(await readFile(new URL(file,dir),'utf8'))
+    const [sara,omar,owner]=[randomUUID(),randomUUID(),randomUUID()]
+    await db.query('insert into auth.users values ($1),($2),($3)',[sara,omar,owner])
+    await db.query("insert into public.staff values ($1,'owner')",[owner])
+    const fresh=randomUUID(),old=randomUUID(),pending=randomUUID()
+    const order=(id,status,days)=>db.query(`insert into public.orders(id,request_hash,customer,phone,city,address,notes,subtotal,shipping,discount,total,status,customer_id,status_updated_at)
+      values ($1,$1::text,'Sara','0611112222','Agadir','Rue 1','',220,0,0,220,$2,$3,now()-make_interval(days=>$4))`,[id,status,sara,days])
+    await order(fresh,'delivered',2);await order(old,'delivered',9);await order(pending,'shipped',1)
+    await db.query("insert into public.product_reviews(user_id,product,rating,body,approved) values ($1,'noir',5,'Très confortable',true)",[sara])
+
+    const as=async user=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);await db.exec('set role authenticated')}
+    await as(sara)
+    const a1=(await db.query("insert into public.customer_addresses(user_id,city,address,label,phone) values ($1,'Agadir','Rue 1','Maison','0611112222') returning id",[sara])).rows[0].id
+    const a2=(await db.query("insert into public.customer_addresses(user_id,city,address,label) values ($1,'Rabat','Av 2','Travail') returning id",[sara])).rows[0].id
+    assert.equal((await db.query('select public.set_default_address($1) as ok',[a1])).rows[0].ok,true)
+    assert.equal((await db.query('select public.set_default_address($1) as ok',[a2])).rows[0].ok,true)
+    assert.deepEqual((await db.query('select id from public.customer_addresses where is_default')).rows,[{id:a2}],'only one default address')
+
+    await db.query("insert into public.return_requests(order_id,user_id,kind,reason,exchange_size) values ($1,$2,'exchange','size','42')",[fresh,sara])
+    await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason) values ($1,$2,'return','other')",[fresh,sara]),/duplicate key/,'one open request per order')
+    await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason) values ($1,$2,'return','size')",[old,sara]),/row-level security/,'more than 7 days after delivery')
+    await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason) values ($1,$2,'return','size')",[pending,sara]),/row-level security/,'not delivered yet')
+    await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason,status) values ($1,$2,'return','size','approved')",[fresh,sara]),/row-level security|duplicate key/)
+    assert.equal((await db.query("update public.return_requests set status='approved' returning id")).rows.length,0,'customers cannot approve their own request')
+    await assert.rejects(db.query("update public.product_reviews set reply='Merci'"),/permission denied|row-level security/)
+
+    await as(omar)
+    assert.equal((await db.query('select * from public.return_requests')).rows.length,0)
+    assert.equal((await db.query('select * from public.customer_addresses')).rows.length,0)
+    assert.equal((await db.query('select public.set_default_address($1) as ok',[a1])).rows[0].ok,false)
+    await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason) values ($1,$2,'return','size')",[fresh,omar]),/row-level security/)
+
+    await as(owner)
+    assert.equal((await db.query("update public.return_requests set status='approved',staff_note='Échange 42 confirmé' returning status")).rows[0].status,'approved')
+    assert.equal((await db.query("update public.product_reviews set reply='Merci Sara !',replied_at=now() returning reply")).rows[0].reply,'Merci Sara !')
+    await db.exec('reset role')
+    assert.ok((await db.query("select count(*)::int as n from public.store_audit where entity='return_requests'")).rows[0].n>=1,'return changes are audited')
+    await db.query("insert into public.settings(key,value) values ('whatsapp_templates','{}'::jsonb)")
+  }finally{await db.close()}
+})

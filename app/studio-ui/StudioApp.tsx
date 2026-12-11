@@ -32,7 +32,8 @@ import {
 import { TRANSLATIONS } from './shared/i18n';
 
 
-import {writeWishlist} from '@/app/customer-actions';
+import {syncFavorites,writeWishlist} from '@/app/customer-actions';
+import {readFavorites,writeFavorites} from '@/lib/favorites-client';
 import {loadCart,storeCart} from '@/lib/browser-cart';
 import {colorSlugs,studioColor,studioPrice,studioVariant} from './catalog';
 import {track,type TrackingItem} from '@/lib/tracking-shared';
@@ -92,9 +93,15 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
         }
       }
       setCart([...unique.values()]);
-      const saved=readStorage('mips_wishlist_v1');
-      if(Array.isArray(saved)){
-        setWishlist(previous=>[...new Set([...previous,...saved.filter(color=>storefront.product.colors.some(item=>item.key===color))])]);
+      // Favourites: one list for the whole store (old browser lists are migrated once), merged into the account.
+      const local=readFavorites().map(slug=>studioColor(slug)).filter((color):color is ColorKey=>Boolean(color)&&storefront.product.colors.some(item=>item.key===color));
+      setWishlist(previous=>[...new Set([...previous,...local])]);
+      if(customer){
+        syncFavorites(local.map(color=>colorSlugs[color])).then(saved=>{
+          if(!active||!saved)return;
+          const fromAccount=saved.map(slug=>studioColor(slug)).filter((color):color is ColorKey=>Boolean(color));
+          setWishlist(previous=>[...new Set([...previous,...fromAccount])]);
+        }).catch(()=>{});
       }
       setReady(true);
     });
@@ -119,6 +126,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
     };
     window.addEventListener('popstate',onPop);
     return ()=>{active=false;window.removeEventListener('popstate',onPop);};
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per product data; customer is fixed for the page
   },[storefront.product]);
 
   useEffect(()=>{
@@ -132,7 +140,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
         storeCart([...cartOutsideStudio(storefront.product),...lines]);
         window.localStorage.removeItem('mips_cart_v1');
       }
-      window.localStorage.setItem('mips_wishlist_v1',JSON.stringify(wishlist));
+      writeFavorites(wishlist.map(color=>colorSlugs[color]));
     }catch{}
   },[cart,wishlist,ready,storefront.configured,storefront.product]);
 

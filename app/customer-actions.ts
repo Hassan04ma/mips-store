@@ -3,7 +3,7 @@ import {cookies,headers} from 'next/headers'
 import {redirect} from 'next/navigation'
 import {revalidatePath} from 'next/cache'
 import {z} from 'zod'
-import {session,service} from '@/lib/db'
+import {session,service,storefront} from '@/lib/db'
 import {isLang} from '@/lib/content'
 
 const base=(lang:string)=>'/'+(isLang(lang)?lang:'fr')
@@ -146,8 +146,9 @@ export async function syncFavorites(slugs:string[]){
   if(!client||!result?.data.user)return null
   const user_id=result.data.user.id
   if(wanted.length){
-    const existing=await client.from('products').select('slug').in('slug',wanted)
-    const valid=(existing.data??[]).map(row=>row.slug as string)
+    // Customers cannot read the products table: check against the public catalogue (the foreign key still guards the insert).
+    const known=new Set((await storefront()).products.filter(product=>product.active).map(product=>product.slug))
+    const valid=wanted.filter(slug=>known.has(slug))
     if(valid.length)await client.from('customer_wishlist').upsert(valid.map(product=>({user_id,product})),{onConflict:'user_id,product',ignoreDuplicates:true})
   }
   const saved=await client.from('customer_wishlist').select('product').eq('user_id',user_id).limit(100)

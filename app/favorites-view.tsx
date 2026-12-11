@@ -83,14 +83,15 @@ export function FavoritesView({lang,products,signedIn,initial=[]}:{lang:Lang;pro
         const stock=product.sizes.reduce((sum,entry)=>sum+entry.stock,0)
         const available=product.sizes.filter(entry=>entry.stock>0)
         const href='/'+lang+'/product/'+product.slug
+        const label=product.title[lang].includes(product.name[lang])?product.title[lang]:product.title[lang]+' · '+product.name[lang]
         return <li key={product.slug} className="fav-card" data-testid={'favorite-'+product.slug}>
-          <a href={href} className="fav-media" aria-label={product.title[lang]+' · '+product.name[lang]}>
-            <img src={product.thumb} alt={product.title[lang]+' · '+product.name[lang]} width={800} height={800} loading="lazy"/>
+          <a href={href} className="fav-media" tabIndex={-1} aria-hidden="true">
+            <img src={product.thumb} alt="" width={800} height={800} loading="lazy"/>
             {product.hover&&<img src={product.hover} alt="" aria-hidden="true" width={800} height={800} loading="lazy" className="fav-hover"/>}
           </a>
           <button type="button" className="fav-remove" aria-label={t.remove[lang]} title={t.remove[lang]} onClick={()=>void remove(product.slug)}>✕</button>
           <div className="fav-body">
-            <a href={href} className="fav-title">{product.title[lang]}</a>
+            <a href={href} className="fav-title">{label}</a>
             <span className="fav-colour"><span style={{background:product.hex}} aria-hidden="true"/>{product.name[lang]}</span>
             <span className="fav-price">{product.compareAt>product.price&&<s>{product.compareAt} MAD</s>}<b>{product.price} MAD</b></span>
             <span className={'fav-stock '+(stock===0?'out':stock<=3?'low':'')}>{stock===0?t.out[lang]:stock<=3?t.low(stock)[lang]:t.inStock[lang]}</span>

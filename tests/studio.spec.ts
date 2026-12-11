@@ -543,9 +543,9 @@ test('customer account: old account and new account, favourites sync, orders, ad
       product_snapshot:{title:{fr:'Sabot MIPS',ar:'سابو MIPS',en:'MIPS clog'},color:{fr:'Beige',ar:'بيج',en:'Beige'},size:41,image:'/assets/mips-logo-transparent.png'}})).error).toBeNull()
 
     // Before signing in, the visitor adds a favourite on this device (and the same one the account already has).
-    await page.goto('/fr')
-    await page.evaluate(()=>localStorage.setItem('mips_favorites_v2','["noir","beige"]'))
     await page.goto('/fr/account')
+    await page.evaluate(()=>localStorage.setItem('mips_favorites_v2','["noir","beige"]'))
+    await page.reload()
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Mot de passe').fill(password)
     await page.locator('form').filter({has:page.getByLabel('Mot de passe')}).getByRole('button',{name:'Se connecter'}).click()

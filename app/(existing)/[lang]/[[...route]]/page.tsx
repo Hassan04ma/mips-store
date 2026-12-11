@@ -10,7 +10,7 @@ import {Receipt} from '@/app/receipt'
 import {checkoutCopy} from '@/lib/checkout'
 import {Benefits,Faq,Footer,ReviewSection} from '@/app/store-sections'
 import {defaultFaq,refinements} from '@/lib/refinement'
-import {Account,favoriteProducts} from '@/app/account'
+import {Account,favoriteProducts,productThumbs} from '@/app/account'
 import {FavoritesView} from '@/app/favorites-view'
 import {WishButton} from '@/app/wishlist'
 import {Announcement,Icon} from '@/app/components'
@@ -38,9 +38,8 @@ function List({products,variants,lang}:{products:Product[];variants:Variant[];la
   return <div className="product-grid">{products.map(p=>{
     const variantsForProduct=variants.filter(v=>v.product===p.slug).sort((a,b)=>a.price-b.price)
     const price=variantsForProduct[0]
-    const photos=p.media.filter(src=>!isVideo(src)&&!src.endsWith('-pierre.jpg'))
-    const primary=photos[0]??p.media.find(src=>!isVideo(src))??'/assets/mips-logo-transparent.png'
-    const secondary=photos[1]
+    // New product photos (gallery) first; legacy media only for products without a gallery.
+    const {thumb:primary,hover:secondary}=productThumbs(p)
     const inStock=variantsForProduct.some(v=>v.stock>0)
     return <article key={p.slug} className="product-card"><Link href={'/'+lang+'/product/'+p.slug}>
       <div className="product-picture">
@@ -146,7 +145,7 @@ export default async function Page({params,searchParams}:Props){
             {!storedPage.approved&&<p className="draft">{labels.draft[lang]}</p>}
             {storedPage.slug==='faq'?<Faq lang={lang} items={data.home.faq??defaultFaq} heading={false}/>:<p>{storedPage.body[lang]}</p>}
             {storedPage.slug==='shipping'&&estimate?.[lang]&&<p>{labels.estimate[lang]} · {estimate[lang]}</p>}
-            {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp}>WhatsApp</a></>}
+            {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}
           </article>}
           {section==='categories'&&!slug?<div className="category-links">{data.categories.map(c=><Link className="button secondary category-link" key={c.slug} href={base+'/categories/'+c.slug}>{c.image&&<img src={c.image} alt="" width="56" height="56" loading="lazy"/>}{c.title[lang]}</Link>)}</div>:['shop','categories','offers'].includes(section)&&<List products={filtered} variants={data.variants} lang={lang}/>}
           {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} configured={data.configured} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} savedAddresses={savedAddresses?.data??[]} estimate={estimate}/>}
@@ -155,6 +154,6 @@ export default async function Page({params,searchParams}:Props){
       </div>}
     </main>
     <Footer lang={lang} contact={data.contact}/>
-    <a className="floating-whatsapp" href={'https://wa.me/'+data.contact.whatsapp} aria-label="WhatsApp"><Icon name="chat"/></a>
+    <a className="floating-whatsapp" href={'https://wa.me/'+data.contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><Icon name="chat"/></a>
   </>
 }

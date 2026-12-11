@@ -122,3 +122,26 @@ export function ordersSummaryMessage(lang:MsgLang,orders:{id:string;tracking_cod
     `• ${orderNumber(order.id)} · ${order.tracking_code} · ${day(order.created_at)} · ${mad(order.total,lang)} · ${order.statusLabel}\n  ${site.replace(/\/$/,'')}/${lang}/tracking?code=${order.tracking_code}`)
   return [head,...rows].join('\n')
 }
+
+/** Customer → store: confirms a saved order with every detail the team needs (Thank You page). */
+export function orderConfirmationMessage(lang:MsgLang,order:{id:string;customer:string;tracking_code?:string|null;total:number;city?:string|null;address?:string|null;
+  items:(MessageLine&{url?:string|null})[]},trackUrl?:string|null){
+  const L=lang==='ar'
+    ?{hi:'السلام عليكم MIPS STORE، أؤكد طلبي:',order:'رقم الطلب',name:'الاسم',products:'المنتجات',total:'المجموع',pay:'الدفع عند الاستلام',city:'المدينة',address:'العنوان',track:'رابط التتبع',tracking:'رقم التتبع'}
+    :lang==='en'
+    ?{hi:'Hello MIPS STORE, I confirm my order:',order:'Order',name:'Name',products:'Products',total:'Total',pay:'cash on delivery',city:'City',address:'Address',track:'Tracking link',tracking:'Tracking no.'}
+    :{hi:'Bonjour MIPS STORE, je confirme ma commande :',order:'Commande',name:'Nom',products:'Produits',total:'Total',pay:'paiement à la livraison',city:'Ville',address:'Adresse',track:'Lien de suivi',tracking:'N° de suivi'}
+  const size=lang==='ar'?'المقاس':lang==='en'?'Size':'Pointure', qty=lang==='ar'?'الكمية':lang==='en'?'Qty':'Qté'
+  const lines=order.items.map(line=>{
+    const title=line.title?.[lang]||line.title?.fr||'MIPS STORE', color=line.color?.[lang]||line.color?.fr
+    return '• '+[title,color,line.size?size+' '+line.size:null,qty+' '+line.quantity].filter(Boolean).join(' · ')+(line.url?'\n  '+line.url:'')
+  })
+  return [L.hi,
+    L.order+' : '+orderNumber(order.id)+(order.tracking_code?' · '+L.tracking+' : '+order.tracking_code:''),
+    L.name+' : '+order.customer.trim(),
+    L.products+' :',...lines,
+    L.total+' : '+mad(order.total,lang)+' ('+L.pay+')',
+    order.city?L.city+' : '+order.city:null,order.address?L.address+' : '+order.address:null,
+    trackUrl?L.track+' : '+trackUrl:null,
+  ].filter(Boolean).join('\n')
+}

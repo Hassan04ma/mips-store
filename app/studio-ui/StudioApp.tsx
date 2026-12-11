@@ -103,6 +103,11 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
           setWishlist(previous=>[...new Set([...previous,...fromAccount])]);
         }).catch(()=>{});
       }
+      // Links from the old store pages: /fr?cart=1 opens the cart, /fr?q=… pre-fills the search.
+      const params=new URLSearchParams(window.location.search);
+      if(params.get('cart')==='1')setCartOpen(true);
+      const q=params.get('q');
+      if(q)setSearchQuery(q.slice(0,60));
       setReady(true);
     });
     const loadDirect=()=>{
@@ -497,6 +502,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
             onBackHome={() => navigateTo('home', '/')}
             onAddToCart={addToCart}
             offer={storefront.offer}
+            whatsapp={storefront.contact.whatsapp?.replace(/\D/g,'')}
             onOrderNow={orderNowDirect}
           />
         )}

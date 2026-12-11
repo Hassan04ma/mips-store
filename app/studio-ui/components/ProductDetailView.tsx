@@ -30,6 +30,7 @@ import {
 } from '../shared/commerce';
 import {accountChange} from '@/app/customer-actions';
 import {colorSlugs,studioPrice,studioVariant} from '../catalog';
+import {whatsappLink} from '@/lib/whatsapp-messages';
 import type { Translations } from '../shared/i18n';
 import {OfferPacks,displayTotal,type StudioOffer} from './OfferPacks';
 
@@ -47,6 +48,8 @@ interface ProductDetailViewProps {
   onAddToCart: (item: CartItemInput) => void;
   onOrderNow: (item: CartItemInput) => void;
   offer?: StudioOffer;
+  /** Store WhatsApp number (digits). The product question opens WhatsApp in a new tab. */
+  whatsapp?: string;
 }
 
 /** Shown by the loader when a colour has no photo left in products.media. */
@@ -140,6 +143,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   onAddToCart,
   onOrderNow,
   offer,
+  whatsapp,
 }) => {
   const enabledColors = useMemo(
     () => product.colors.filter((c) => c.enabled),
@@ -667,6 +671,22 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 <span>{t.pdp.addToCart}</span>
               )}
             </button>
+            {whatsapp && (
+              <a
+                data-testid="pdp-whatsapp"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={whatsappLink(whatsapp, [
+                  locale === 'ar' ? 'السلام عليكم MIPS STORE، أريد هذا المنتج:' : locale === 'en' ? 'Hello MIPS STORE, I would like this product:' : 'Bonjour MIPS STORE, je souhaite ce produit :',
+                  `${pickText(product.title, locale)} · ${pickText(activeColor.name, locale)} · ${locale === 'ar' ? 'المقاس' : locale === 'en' ? 'Size' : 'Pointure'} ${selectedSize} · ${locale === 'ar' ? 'الكمية' : locale === 'en' ? 'Qty' : 'Qté'} ${displayQty}`,
+                  `${totalMad} MAD`,
+                  `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://mipsstore.com').replace(/\/$/, '')}/${locale}/product/${colorSlugs[activeColor.key]}`,
+                ].join('\n'))}
+                className="w-full py-3 px-6 bg-[#25D366] text-white text-xs font-bold uppercase tracking-wider theme-cta-radius hover:bg-[#1EBE5D] inline-flex items-center justify-center gap-2"
+              >
+                {locale === 'ar' ? 'اطلب أو اسأل عبر واتساب' : locale === 'en' ? 'Order or ask on WhatsApp' : 'Commander ou poser une question sur WhatsApp'}
+              </a>
+            )}
           </div>
 
           <p className="text-xs text-[#5C574F] leading-relaxed">

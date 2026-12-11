@@ -6,11 +6,18 @@ import {CopyTrackingCode,CopyTrackingLink} from './copy-tracking-code'
 import {money,tr,words,type Contact,type Lang} from '@/lib/content'
 import {readReceipt} from '@/lib/receipt'
 import {PurchaseEvent} from './tracking'
-import {supportMessage,whatsappLink} from '@/lib/whatsapp-messages'
+import {orderConfirmationMessage,whatsappLink} from '@/lib/whatsapp-messages'
+import {storefront} from '@/lib/db'
 
 export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
   const receipt=await readReceipt()
-  if(!receipt)redirect('/'+lang+'/shop')
+  if(!receipt)redirect('/'+lang)
+  // Official links only (never a preview or old store address), built from the configured site URL.
+  const site=(process.env.NEXT_PUBLIC_SITE_URL??'https://mipsstore.com').replace(/\/$/,'')
+  const productOf=new Map((await storefront()).variants.map(variant=>[variant.sku,variant.product]))
+  const trackUrl=receipt.tracking_code?site+'/'+lang+'/tracking?code='+encodeURIComponent(receipt.tracking_code):null
+  const confirmation=whatsappLink(contact.whatsapp,orderConfirmationMessage(lang,{...receipt,items:receipt.order_items.map(line=>({title:line.product_snapshot.title,color:line.product_snapshot.color,
+    size:line.product_snapshot.size,quantity:line.quantity,url:productOf.get(line.sku)?site+'/'+lang+'/product/'+productOf.get(line.sku):null}))},trackUrl))
 
   return <main style={{minHeight:"100dvh",display:"grid",placeItems:"center",padding:"24px 16px",background:"#faf9f6",color:"#171717",fontFamily:"Arial, sans-serif"}}><section style={{display:"grid",gap:16,width:"100%",maxWidth:560,boxSizing:"border-box",background:"white",borderRadius:24,padding:"28px 20px",textAlign:"center",border:"1px solid #e7e5e4",boxShadow:"0 12px 40px #00000008"}} aria-labelledby="receipt-title">
     <img style={{margin:"0 auto",maxWidth:"65%",height:"auto"}} className="receipt-logo" src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="220"/>
@@ -44,8 +51,8 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
     </dl>
     <p>{words.cod[lang]}</p>
     <div className="receipt-actions">
-      <Link className="button" href={'/'+lang}>{checkoutCopy.continue[lang]}</Link>
-      <a className="button" data-testid="receipt-whatsapp" style={{background:"#15803d",color:"white"}} target="_blank" rel="noopener noreferrer" href={whatsappLink(contact.whatsapp,supportMessage(lang,{id:receipt.id,tracking_code:receipt.tracking_code}))}>{tr('Contactez-nous sur WhatsApp','تواصلوا معنا عبر واتساب','Contact us on WhatsApp')[lang]}</a>
+      <a className="button" data-testid="receipt-whatsapp" style={{background:"#15803d",color:"white"}} target="_blank" rel="noopener noreferrer" href={confirmation}>{tr('Confirmer ma commande sur WhatsApp','تأكيد طلبي عبر واتساب','Confirm my order on WhatsApp')[lang]}</a>
+      <Link className="button secondary" href={'/'+lang}>{tr('Retour à la boutique','العودة إلى المتجر','Back to the shop')[lang]}</Link>
     </div>
   </section></main>
 }

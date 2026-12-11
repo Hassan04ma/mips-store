@@ -34,16 +34,16 @@ export function Footer({lang,contact}:{lang:Lang;contact:Contact}){
   const links=(slugs:string[])=>slugs.map(slug=><Link key={slug} href={base+'/pages/'+slug}>{p(slug).title[lang]}</Link>)
   const groups=[
     {title:refinements.shopping[lang],items:<><Link href={base+'/shop'}>{words.shop[lang]}</Link><Link href={base+'/categories'}>{words.categories[lang]}</Link><Link href={base+'/offers'}>{words.offers[lang]}</Link>{links(['size-guide','about'])}</>},
-    {title:refinements.customer[lang],items:<><Link href={base+'/tracking'}>{words.track[lang]}</Link>{links(['faq','contact'])}<a href={'mailto:'+contact.email}>{contact.email}</a><a href={'https://wa.me/'+contact.whatsapp}>WhatsApp · <bdi>+{contact.whatsapp}</bdi></a></>},
+    {title:refinements.customer[lang],items:<><Link href={base+'/tracking'}>{words.track[lang]}</Link>{links(['faq','contact'])}<a href={'mailto:'+contact.email}>{contact.email}</a><a href={'https://wa.me/'+contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp · <bdi>+{contact.whatsapp}</bdi></a></>},
     {title:refinements.legal[lang],items:links(['privacy','terms','shipping','returns','payment','cookies'])},
   ]
   return <footer className="store-footer">
     <div className="wrap footer-columns">
       <div className="footer-brand"><Link href={base}><img src="/assets/mips-logo-transparent.png" width="144" height="48" alt="MIPS STORE"/></Link><p>{refinements.brand[lang]}</p>
         <div className="footer-socials">
-          <a href={contact.instagram} aria-label="Instagram"><Icon name="instagram"/></a>
-          <a href={contact.tiktok} aria-label="TikTok"><Icon name="tiktok"/></a>
-          <a href={'https://wa.me/'+contact.whatsapp} aria-label="WhatsApp"><Icon name="chat"/></a>
+          <a href={contact.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram"><Icon name="instagram"/></a>
+          <a href={contact.tiktok} target="_blank" rel="noopener noreferrer" aria-label="TikTok"><Icon name="tiktok"/></a>
+          <a href={'https://wa.me/'+contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><Icon name="chat"/></a>
         </div></div>
       {groups.map(group=><div className="footer-group" key={group.title}>
         <div className="footer-desktop"><h2>{group.title}</h2><div className="footer-links">{group.items}</div></div>

@@ -74,6 +74,10 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
     const contact=decodeURIComponent((await page.getByTestId('receipt-whatsapp').getAttribute('href'))!.split('?text=')[1])
     expect(contact).toContain(code)
     expect(contact).toContain('#'+orderId.replace(/-/g,'').slice(0,8).toUpperCase())
+    // The confirmation message lists the order (product, size, quantity, total, city) with official product and tracking links.
+    for(const part of ['I confirm my order','Aït Baha','Qty 2','399 MAD','/en/product/','/en/tracking?code='+code])expect(contact).toContain(part)
+    await expect(page.getByTestId('receipt-whatsapp')).toHaveAttribute('target','_blank')
+    await expect(page.getByRole('link',{name:'Back to the shop'})).toHaveAttribute('href','/en')
     // Refreshing the Thank You page keeps the receipt and must not record a second Purchase.
     await page.reload()
     await expect(page.getByTestId('receipt-tracking-code')).toContainText(code)
@@ -603,4 +607,29 @@ test('customer account: old account and new account, favourites sync, orders, ad
     await db.from('customer_profiles').delete().eq('user_id',user)
     await db.auth.admin.deleteUser(user)
   }
+})
+
+test('old store pages redirect to the new design, keeping campaign parameters, and unknown pages show the branded 404',async({page,request})=>{
+  for(const [from,to] of [['/fr/shop?utm_source=meta&utm_campaign=boston','/fr?utm_source=meta&utm_campaign=boston'],['/ar/offers','/ar'],['/en/categories/signature','/en'],['/fr/cart?fbclid=abc12345xyz','/fr?fbclid=abc12345xyz&cart=1']] as const){
+    const response=await request.get(from,{maxRedirects:0})
+    expect(response.status(),from).toBe(308)
+    const location=new URL(response.headers().location,'http://localhost')
+    expect(location.pathname+location.search,from).toBe(to)
+  }
+  await page.goto('/fr/cart')
+  await expect(page.getByRole('dialog').first()).toBeVisible()
+  for(const lang of ['fr','ar','en'] as const){
+    const response=await page.goto('/'+lang+'/page-qui-nexiste-pas')
+    expect(response?.status()).toBe(404)
+    await expect(page.getByTestId('status-404')).toBeVisible()
+    await expect(page.getByTestId('status-404')).toHaveAttribute('dir',lang==='ar'?'rtl':'ltr')
+    await expect(page.getByTestId('status-404').getByRole('link',{name:'WhatsApp'})).toHaveAttribute('target','_blank')
+  }
+  await page.goto('/fr/product/noir')
+  const whatsapp=page.getByTestId('pdp-whatsapp')
+  await expect(whatsapp).toHaveAttribute('target','_blank')
+  const href=(await whatsapp.getAttribute('href'))!
+  expect(href).toMatch(/^https:\/\/wa\.me\/212663368805\?text=/)
+  expect(decodeURIComponent(href.split('?text=')[1])).toMatch(/\/fr\/product\/noir$/)
+  expect(href).not.toMatch(/localhost|workers\.dev|vercel/)
 })

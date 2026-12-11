@@ -65,6 +65,11 @@ export async function metaEventBody(name:TrackingEventName,eventId:string,payloa
   if(payload.orderId)custom.order_id=payload.orderId
   if(payload.searchString)custom.search_string=payload.searchString.slice(0,100)
   if(payload.contentName)custom.content_name=payload.contentName.slice(0,200)
+  // First UTM parameters of the visit (cookie set by the proxy on the official domain).
+  try{
+    const utm=JSON.parse(context.cookies.get('mips_utm')??'{}') as Record<string,unknown>
+    for(const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'])if(typeof utm[key]==='string')custom[key]=(utm[key] as string).slice(0,100)
+  }catch{}
   return {
     event_name:name,event_time:Math.floor(Date.now()/1000),event_id:eventId,action_source:'website',
     ...(context.url&&/^https:\/\//.test(context.url)?{event_source_url:context.url.slice(0,1000)}:{}),

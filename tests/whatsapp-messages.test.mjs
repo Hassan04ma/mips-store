@@ -58,3 +58,14 @@ test('Links and customer messages are safely encoded',()=>{
   const summary=ordersSummaryMessage('fr',[{...order,statusLabel:'Livrée',created_at:'2026-12-01T10:00:00Z'},{...order,id:'1b8f5a4e-7c1d-4e2a-9f3b-1a2b3c4d5e6f',tracking_code:'MIPS-2026-000050',statusLabel:'Confirmée',created_at:'2026-12-09T10:00:00Z'}],'https://mipsstore.com')
   assert.ok(summary.indexOf('MIPS-2026-000050')<summary.indexOf('MIPS-2026-000042'),'newest first')
 })
+
+test('order confirmation message carries every order detail and official links',async()=>{
+  const {orderConfirmationMessage}=await import('../lib/whatsapp-messages.ts')
+  const text=orderConfirmationMessage('fr',{id:'a1b2c3d4-0000-4000-8000-000000000000',customer:' Sara  Alami ',tracking_code:'MIPS-2026-000004',total:399,city:'Agadir',address:'Rue 12, Talborjt',
+    items:[{title:{fr:'Sabot MIPS'},color:{fr:'Noir'},size:41,quantity:2,url:'https://mipsstore.com/fr/product/noir'}]},'https://mipsstore.com/fr/tracking?code=MIPS-2026-000004')
+  for(const part of ['Commande : #A1B2C3D4','MIPS-2026-000004','Nom : Sara  Alami','Sabot MIPS · Noir · Pointure 41 · Qté 2','https://mipsstore.com/fr/product/noir','399 MAD','Ville : Agadir','Adresse : Rue 12, Talborjt','Lien de suivi : https://mipsstore.com/fr/tracking?code=MIPS-2026-000004'])
+    assert.ok(text.includes(part),part)
+  const ar=orderConfirmationMessage('ar',{id:'a1b2c3d4-0000-4000-8000-000000000000',customer:'سارة',total:220,items:[{title:{fr:'Sabot',ar:'سابو'},color:{ar:'أسود'},size:40,quantity:1}]})
+  assert.ok(ar.includes('سابو · أسود · المقاس 40 · الكمية 1')&&ar.includes('220 درهم'))
+  assert.ok(!ar.includes('undefined')&&!ar.includes('null'))
+})

@@ -354,8 +354,8 @@ test('Customer account: addresses with one default, 7-day return requests and st
 
     const as=async user=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);await db.exec('set role authenticated')}
     await as(sara)
-    const a1=(await db.query("insert into public.customer_addresses(user_id,city,address,label,phone) values ($1,'Agadir','Rue 1','Maison','0611112222') returning id",[sara])).rows[0].id
-    const a2=(await db.query("insert into public.customer_addresses(user_id,city,address,label) values ($1,'Rabat','Av 2','Travail') returning id",[sara])).rows[0].id
+    const a1=(await db.query("insert into public.customer_addresses(user_id,city,address,label,phone) values ($1,'Agadir','Rue 1 Talborjt','Maison','0611112222') returning id",[sara])).rows[0].id
+    const a2=(await db.query("insert into public.customer_addresses(user_id,city,address,label) values ($1,'Rabat','Avenue 2','Travail') returning id",[sara])).rows[0].id
     assert.equal((await db.query('select public.set_default_address($1) as ok',[a1])).rows[0].ok,true)
     assert.equal((await db.query('select public.set_default_address($1) as ok',[a2])).rows[0].ok,true)
     assert.deepEqual((await db.query('select id from public.customer_addresses where is_default')).rows,[{id:a2}],'only one default address')

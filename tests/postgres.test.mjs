@@ -348,7 +348,7 @@ test('Customer account: addresses with one default, 7-day return requests and st
     await db.query("insert into public.staff values ($1,'owner')",[owner])
     const fresh=randomUUID(),old=randomUUID(),pending=randomUUID()
     const order=(id,status,days)=>db.query(`insert into public.orders(id,request_hash,customer,phone,city,address,notes,subtotal,shipping,discount,total,status,customer_id,status_updated_at)
-      values ($1,$1::text,'Sara','0611112222','Agadir','Rue 1','',220,0,0,220,$2,$3,now()-make_interval(days=>$4))`,[id,status,sara,days])
+      values ($1::uuid,$5::text,'Sara','0611112222','Agadir','Rue 1','',220,0,0,220,$2,$3::uuid,now()-make_interval(days=>$4::int))`,[id,status,sara,days,'hash-'+id])
     await order(fresh,'delivered',2);await order(old,'delivered',9);await order(pending,'shipped',1)
     await db.query("insert into public.product_reviews(user_id,product,rating,body,approved) values ($1,'noir',5,'Très confortable',true)",[sara])
 

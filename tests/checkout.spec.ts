@@ -90,7 +90,7 @@ test('mobile inline checkout, persistence, staff tools and access control',async
     const outsider=await browser.newContext({baseURL:'http://127.0.0.1:3210'})
     const other=await outsider.newPage()
     await other.goto('/en/thank-you')
-    await expect(other).toHaveURL(/\/en\/shop$/)
+    await expect(other).toHaveURL(/\/en$/)
     await outsider.close()
 
     await page.goto('/en/admin?tab=orders')

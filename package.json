@@ -10,7 +10,7 @@
     "test": "playwright test",
     "lint": "eslint app lib proxy.ts next.config.ts open-next.config.ts tests scripts",
     "test:db": "node --test tests/postgres.test.mjs",
-    "test:tracking": "node --test tests/tracking.test.mjs tests/order-tracking.test.mjs",
+    "test:tracking": "node --test tests/tracking.test.mjs tests/order-tracking.test.mjs tests/whatsapp-messages.test.mjs",
     "build:cloudflare": "opennextjs-cloudflare build",
     "preview:cloudflare": "opennextjs-cloudflare preview",
     "deploy:cloudflare": "opennextjs-cloudflare deploy"

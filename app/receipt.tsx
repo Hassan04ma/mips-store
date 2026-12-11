@@ -6,6 +6,7 @@ import {CopyTrackingCode} from './copy-tracking-code'
 import {money,tr,words,type Contact,type Lang} from '@/lib/content'
 import {readReceipt} from '@/lib/receipt'
 import {PurchaseEvent} from './tracking'
+import {supportMessage,whatsappLink} from '@/lib/whatsapp-messages'
 
 export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
   const receipt=await readReceipt()
@@ -39,7 +40,7 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
     <p>{words.delivery[lang]} · {receipt.shipping===0?tr('Gratuite','مجاني','Free')[lang]:money(receipt.shipping,lang)}<br/>{words.cod[lang]}</p>
     <div className="receipt-actions">
       <Link className="button" href={'/'+lang}>{checkoutCopy.continue[lang]}</Link>
-      <a className="button" style={{background:"#15803d",color:"white"}} href={'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent('MIPS STORE · '+(receipt.tracking_code??receipt.id)+'\nhttps://mipsstore.com/'+lang+'/tracking'+(receipt.tracking_code?'?code='+receipt.tracking_code:''))}>WhatsApp</a>
+      <a className="button" data-testid="receipt-whatsapp" style={{background:"#15803d",color:"white"}} target="_blank" rel="noopener noreferrer" href={whatsappLink(contact.whatsapp,supportMessage(lang,{id:receipt.id,tracking_code:receipt.tracking_code}))}>{tr('Contactez-nous sur WhatsApp','تواصلوا معنا عبر واتساب','Contact us on WhatsApp')[lang]}</a>
     </div>
   </section></main>
 }

@@ -2,6 +2,7 @@
 import {useState} from 'react'
 import {commerce} from '@/lib/commerce-client'
 import {isOrderReference,isTrackingCode,stageLabels,stageOf,timeline,type TrackLang} from '@/lib/order-tracking-shared'
+import {ordersRequestMessage,supportMessage,whatsappLink} from '@/lib/whatsapp-messages'
 
 type Localized={fr?:string;ar?:string;en?:string}|null
 type TrackedOrder={
@@ -21,12 +22,12 @@ const t={
   phone:{fr:'Numéro de téléphone',ar:'رقم الهاتف',en:'Phone number'},
   submit:{fr:'Suivre ma commande',ar:'تتبع طلبي',en:'Track my order'},
   searching:{fr:'Recherche…',ar:'جارٍ البحث…',en:'Searching…'},
-  otpTitle:{fr:'Vérification par SMS bientôt disponible',ar:'التحقق عبر رسالة SMS سيتوفر قريباً',en:'SMS verification coming soon'},
-  otpText:{fr:'Pour protéger vos données, nous n’affichons pas de commandes avec le téléphone seul tant que la vérification par code SMS n’est pas active. Ajoutez le numéro de suivi reçu après votre commande : toutes vos commandes s’afficheront ensuite.',
-    ar:'لحماية بياناتك، لا نعرض الطلبات برقم الهاتف وحده إلى أن يتم تفعيل التحقق برمز SMS. أضف رقم التتبع الذي توصلت به بعد الطلب، وستظهر بعدها جميع طلباتك.',
-    en:'To protect your data, orders are not shown from a phone number alone until SMS code verification is active. Add the tracking number you received after ordering and all your orders will then appear.'},
-  useCode:{fr:'Continuer avec le numéro de suivi',ar:'المتابعة برقم التتبع',en:'Continue with the tracking number'},
-  lost:{fr:'Numéro de suivi perdu ? Contactez-nous sur WhatsApp',ar:'ضاع منك رقم التتبع؟ تواصل معنا عبر واتساب',en:'Lost your tracking number? Message us on WhatsApp'},
+  waTitle:{fr:'Toutes vos commandes sur WhatsApp',ar:'جميع طلباتك عبر واتساب',en:'All your orders on WhatsApp'},
+  waText:{fr:'Sans numéro de suivi : envoyez-nous un message WhatsApp depuis le numéro utilisé pour commander. Pour protéger vos données, nous vous répondons uniquement sur ce numéro, avec la liste et l’état de toutes vos commandes.',
+    ar:'بدون رقم التتبع: أرسل لنا رسالة واتساب من نفس الرقم الذي استعملته في الطلب. لحماية بياناتك، نرد فقط على ذلك الرقم بقائمة جميع طلباتك وحالتها.',
+    en:'No tracking number? Send us a WhatsApp message from the number you ordered with. To protect your data, we only reply to that number, with the list and status of all your orders.'},
+  waButton:{fr:'Demander mes commandes sur WhatsApp',ar:'اطلب طلباتي عبر واتساب',en:'Ask for my orders on WhatsApp'},
+  useCode:{fr:'J’ai mon numéro de suivi',ar:'لدي رقم التتبع',en:'I have my tracking number'},
   missing:{fr:'Aucune commande ne correspond à ce numéro de suivi et à ce téléphone.',ar:'لا يوجد طلب يطابق رقم التتبع ورقم الهاتف.',en:'No order matches this tracking number and phone.'},
   limited:{fr:'Trop de tentatives. Réessayez dans 10 minutes.',ar:'محاولات كثيرة. حاول مرة أخرى بعد 10 دقائق.',en:'Too many attempts. Try again in 10 minutes.'},
   error:{fr:'Service momentanément indisponible. Réessayez.',ar:'الخدمة غير متاحة حالياً. حاول مرة أخرى.',en:'Service temporarily unavailable. Please try again.'},
@@ -118,7 +119,7 @@ function OrderCard({order,lang,support}:{order:TrackedOrder;lang:TrackLang;suppo
     <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
       <Copy value={order.tracking_code} lang={lang}/>
       {support&&<a className="button" style={{background:'#15803d',color:'#fff',minHeight:40,padding:'8px 14px'}} target="_blank" rel="noopener noreferrer"
-        href={'https://wa.me/'+support+'?text='+encodeURIComponent('MIPS STORE · '+order.tracking_code)}>{t.help[lang]}</a>}
+        href={whatsappLink(support,supportMessage(lang,{id:order.id,tracking_code:order.tracking_code}))}>{t.help[lang]}</a>}
     </div>
   </article>
 }
@@ -161,12 +162,12 @@ export function OrderTracker({lang,support,initialCode=''}:{lang:TrackLang;suppo
       <label>{t.phone[lang]}<input name="phone" type="tel" value={phone} onChange={event=>setPhone(event.target.value)} inputMode="tel" autoComplete="tel" dir="ltr" maxLength={25} placeholder="06 00 00 00 00" required/></label>
       <button className="button tracking-submit" disabled={busy}>{busy?t.searching[lang]:t.submit[lang]}</button>
     </form>:<div style={{display:'grid',gap:12}}>
-      <label style={{display:'grid',gap:6,fontWeight:650}}>{t.phone[lang]}<input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} inputMode="tel" autoComplete="tel" dir="ltr" maxLength={25} placeholder="06 00 00 00 00"/></label>
-      <div role="note" style={{padding:'12px 14px',borderRadius:12,background:'#fff8e8',border:'1px solid #f0dfb5',display:'grid',gap:6}}>
-        <strong>{t.otpTitle[lang]}</strong><span style={{fontSize:14,lineHeight:1.6}}>{t.otpText[lang]}</span>
+      <div role="note" style={{padding:'12px 14px',borderRadius:12,background:'#f1f6ed',border:'1px solid #d9e2d1',display:'grid',gap:6}}>
+        <strong>{t.waTitle[lang]}</strong><span style={{fontSize:14,lineHeight:1.6}}>{t.waText[lang]}</span>
       </div>
-      <button type="button" className="button tracking-submit" onClick={()=>setMode('code')}>{t.useCode[lang]}</button>
-      {support&&<a href={'https://wa.me/'+support+'?text='+encodeURIComponent('MIPS STORE · '+t.lost[lang])} target="_blank" rel="noopener noreferrer" style={{textAlign:'center',color:'#166534',fontWeight:600}}>{t.lost[lang]}</a>}
+      {support&&<a className="button tracking-submit" data-testid="whatsapp-orders-request" style={{background:'#15803d',color:'#fff',display:'grid',placeItems:'center',textAlign:'center'}} target="_blank" rel="noopener noreferrer"
+        href={whatsappLink(support,ordersRequestMessage(lang))}>{t.waButton[lang]}</a>}
+      <button type="button" className="button secondary" onClick={()=>setMode('code')}>{t.useCode[lang]}</button>
     </div>}
 
     <div role="status" aria-live="polite" style={{display:'grid',gap:14}}>

@@ -68,6 +68,9 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
     await expect(page.getByText(orderId)).toBeVisible()
     await expect(page.getByTestId('receipt-tracking-code')).toContainText(code)
     await expect(page.getByRole('link',{name:'Track my orders',exact:true})).toHaveAttribute('href','/en/tracking?code='+code)
+    const contact=decodeURIComponent((await page.getByTestId('receipt-whatsapp').getAttribute('href'))!.split('?text=')[1])
+    expect(contact).toContain(code)
+    expect(contact).toContain('#'+orderId.replace(/-/g,'').slice(0,8).toUpperCase())
     // Refreshing the Thank You page keeps the receipt and must not record a second Purchase.
     await page.reload()
     await expect(page.getByTestId('receipt-tracking-code')).toContainText(code)
@@ -115,7 +118,8 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
     await expect(card).toContainText('CB123')
     await expect(card.getByRole('link',{name:/Track with carrier/})).toHaveAttribute('href','https://example.com/track/CB123')
     await page.getByRole('tab',{name:'Phone number only'}).click()
-    await expect(page.getByRole('note')).toContainText('SMS')
+    await expect(page.getByRole('note')).toContainText('WhatsApp')
+    await expect(page.getByTestId('whatsapp-orders-request')).toHaveAttribute('href',/^https:\/\/wa\.me\/212\d{9}\?text=/)
     // Opening the tracking page never fires Purchase again.
     expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('mips_tracked_orders')??'[]'))).toEqual([orderId])
     expect((await request.get('/api/admin/orders/export')).status()).toBe(403)

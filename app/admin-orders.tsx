@@ -5,7 +5,7 @@ import {OrderBulkBar,OrderDelete} from './admin-moderation'
 import {money,tr,words,type Lang,type Translation} from '@/lib/content'
 import {orderLabel,orderStatuses,orderTransitions,type Order} from '@/lib/orders'
 import type {OrderCustomer,OrderMetrics} from '@/lib/admin-orders'
-import {trackingMessage,trackingUrl} from '@/lib/order-tracking-shared'
+import {orderNumber,ordersSummaryMessage,whatsappLink,whatsappNumber} from '@/lib/whatsapp-messages'
 import {OrderShare} from './admin-order-share'
 
 const copy={
@@ -39,20 +39,15 @@ export function Pager({url,page,more,lang}:{url:string;page:number;more:boolean;
 }
 
 const site=(process.env.NEXT_PUBLIC_SITE_URL??'https://mipsstore.com').replace(/\/$/,'')
-function waPhone(value:string){
-  const raw=value.replace(/[^\d]/g,'')
-  const phone=raw.startsWith('00')?raw.slice(2):raw.startsWith('0')?'212'+raw.slice(1):raw
-  return /^[1-9]\d{7,14}$/.test(phone)?phone:null
-}
 const when=(value:string,lang:Lang)=>new Date(value).toLocaleString(lang,{timeZone:'Africa/Casablanca'})
 
 function OrderTracking({order,lang}:{order:Order;lang:Lang}){
   if(!order.tracking_code)return null
-  const message=trackingMessage(lang,{name:order.customer.split(' ')[0]||order.customer,code:order.tracking_code,status:order.status,url:trackingUrl(site,lang,order.tracking_code)})
   const events=[...(order.order_status_events??[])].sort((a,b)=>a.created_at.localeCompare(b.created_at))
   return <section style={{marginBlock:8}}>
-    <p style={{margin:0}}>{copy.code[lang]} : <strong dir="ltr" data-testid="admin-tracking-code">{order.tracking_code}</strong></p>
-    <OrderShare lang={lang} phone={waPhone(order.phone)} message={message} code={order.tracking_code}/>
+    <p style={{margin:0}}>{copy.code[lang]} : <strong dir="ltr" data-testid="admin-tracking-code">{order.tracking_code}</strong> · <bdi>{orderNumber(order.id)}</bdi></p>
+    <OrderShare lang={lang} phone={whatsappNumber(order.phone)} status={order.status} site={site}
+      order={{id:order.id,customer:order.customer,tracking_code:order.tracking_code,total:order.total,carrier_name:order.carrier_name,tracking_number:order.tracking_number}}/>
     {events.length>0&&<details><summary>{copy.history[lang]} ({events.length})</summary>
       <ol style={{margin:'8px 0',paddingInlineStart:18,display:'grid',gap:4}}>{events.map((event,index)=><li key={index}>
         <span className={'admin-status status-'+event.status}>{orderLabel(event.status)[lang]}</span> <time dateTime={event.created_at}>{when(event.created_at,lang)}</time>
@@ -63,14 +58,10 @@ function OrderTracking({order,lang}:{order:Order;lang:Lang}){
 }
 
 function OrderContact({order,lang}:{order:Order;lang:Lang}){
-  const raw=order.phone.replace(/[^\d]/g,'')
-  const phone=raw.startsWith('00')?raw.slice(2):raw.startsWith('0')?'212'+raw.slice(1):raw
-  const valid=/^[1-9]\d{7,14}$/.test(phone)
-  const message=tr('Bonjour, ici MIPS STORE. Pouvez-vous confirmer votre commande #'+order.id+' ?','السلام عليكم، معكم MIPS STORE. واش ممكن تأكدو الطلب رقم '+order.id+'؟','Hello, this is MIPS STORE. Could you confirm order #'+order.id+'?')[lang]
+  const phone=whatsappNumber(order.phone)
   return <div style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',marginBlock:8}}>
     <bdi>{order.phone}</bdi>
-    {valid&&<><a className="admin-primary-button" href={'tel:+'+phone} style={{textDecoration:'none'}}>☎ {tr('Appeler','اتصال','Call')[lang]}</a>
-    <a className="admin-primary-button" href={'https://wa.me/'+phone+'?text='+encodeURIComponent(message)} target="_blank" rel="noopener noreferrer" style={{background:'#08783e',color:'#fff',textDecoration:'none'}}>WhatsApp</a></>}
+    {phone&&<a className="admin-primary-button" href={'tel:+'+phone} style={{textDecoration:'none'}}>☎ {tr('Appeler','اتصال','Call')[lang]}</a>}
   </div>
 }
 
@@ -89,6 +80,17 @@ export function Orders({lang,orders,filter,carriers,page,count,canDelete=false}:
       <button className="admin-primary-button">{words.search[lang]}</button>
       <a href={'/api/admin/orders/export?lang='+lang+'&'+params}>{copy.export[lang]}</a>
     </form>
+    {(()=>{
+      const phone=whatsappNumber(filter.q)
+      const own=phone?orders.filter(order=>whatsappNumber(order.phone)===phone&&order.tracking_code):[]
+      if(!phone||!own.length)return null
+      const text=ordersSummaryMessage(lang,own.map(order=>({id:order.id,tracking_code:order.tracking_code!,total:order.total,statusLabel:orderLabel(order.status)[lang],created_at:order.created_at})),site)
+      return <div className="admin-panel" style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',justifyContent:'space-between'}}>
+        <span>{tr('Commandes de ce numéro','طلبات هذا الرقم','Orders of this number')[lang]} : <strong>{own.length}</strong></span>
+        <a className="admin-primary-button" data-testid="whatsapp-orders-summary" style={{background:'#08783e',color:'#fff',textDecoration:'none'}} target="_blank" rel="noopener noreferrer"
+          href={whatsappLink(phone,text)}>{tr('Envoyer la liste de ses commandes (WhatsApp)','إرسال قائمة طلباته عبر واتساب','Send their order list (WhatsApp)')[lang]}</a>
+      </div>
+    })()}
     {canDelete&&orders.length>0&&<OrderBulkBar lang={lang} action={remove} back={back}/>}
     {!orders.length&&<p className="admin-empty-state">{words.empty[lang]}</p>}
     <div className="admin-orders-grid">{orders.map(o=><article className="admin-order-card" key={o.id}>

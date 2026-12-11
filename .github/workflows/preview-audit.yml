@@ -24,16 +24,23 @@ jobs:
         with: {node-version: 22, cache: npm}
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Screens and layout at 320–1920 px
+      - name: Screens and layout at 320–1920 px (preview)
         env: {AUDIT_URL: '${{ env.PREVIEW_URL }}', AUDIT_OUT: audit}
+        run: node tests/audit/preview-audit.mjs
+      - name: Screens and layout at 320–1920 px (mipsstore.com, trackers blocked)
+        env: {AUDIT_URL: 'https://mipsstore.com', AUDIT_OUT: audit/production}
         run: node tests/audit/preview-audit.mjs
       - name: Lighthouse (mobile and desktop)
         run: |
           CHROME=$(node -e "console.log(require('@playwright/test').chromium.executablePath())")
-          for page in fr fr/product/olive fr/account; do
-            name=$(echo $page | tr '/' '-')
-            npx -y lighthouse@12 "$PREVIEW_URL/$page" --chrome-path="$CHROME" --chrome-flags="--headless=new --no-sandbox" --output=json --output-path="audit/lh-$name-mobile.json" --only-categories=performance,accessibility,best-practices,seo --quiet || true
-            npx -y lighthouse@12 "$PREVIEW_URL/$page" --chrome-path="$CHROME" --chrome-flags="--headless=new --no-sandbox" --preset=desktop --output=json --output-path="audit/lh-$name-desktop.json" --only-categories=performance,accessibility,best-practices,seo --quiet || true
+          BLOCK='--blocked-url-patterns=*facebook.net* --blocked-url-patterns=*facebook.com/tr* --blocked-url-patterns=*tiktok* --blocked-url-patterns=*googletagmanager* --blocked-url-patterns=*google-analytics* --blocked-url-patterns=*/api/track*'
+          for target in "$PREVIEW_URL|preview" "https://mipsstore.com|prod"; do
+            url=${target%%|*}; tag=${target##*|}
+            for page in fr fr/product/olive fr/account; do
+              name=$tag-$(echo $page | tr '/' '-')
+              npx -y lighthouse@12 "$url/$page" $BLOCK --chrome-path="$CHROME" --chrome-flags="--headless=new --no-sandbox" --output=json --output-path="audit/lh-$name-mobile.json" --only-categories=performance,accessibility,best-practices,seo --quiet || true
+              npx -y lighthouse@12 "$url/$page" $BLOCK --chrome-path="$CHROME" --chrome-flags="--headless=new --no-sandbox" --preset=desktop --output=json --output-path="audit/lh-$name-desktop.json" --only-categories=performance,accessibility,best-practices,seo --quiet || true
+            done
           done
           node -e "
             const fs=require('fs');const rows=[];

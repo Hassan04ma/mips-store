@@ -55,7 +55,6 @@ export function V4Shell({lang,path,contact,title,children}:{lang:Lang;path:strin
 
 const mini={
   back:tr('Retour à la boutique','العودة إلى المتجر','Back to the shop'),
-  privacy:tr('Confidentialité','الخصوصية','Privacy'),terms:tr('Conditions','الشروط','Terms'),returns:tr('Retours','الإرجاع','Returns'),
 }
 
 /** Minimal page for account, favourites and order tracking: logo centred at the top, no menus, no dark footer. */
@@ -72,8 +71,7 @@ export function MinimalShell({lang,path,contact,title,children,wide}:{lang:Lang;
       <h1 className="v4m-title">{title}</h1>
       {children}
     </main>
-    <p className="v4m-foot"><span>© {year()} MIPS STORE</span>
-      <Link href={base+'/pages/returns'}>{mini.returns[lang]}</Link><Link href={base+'/pages/privacy'}>{mini.privacy[lang]}</Link><Link href={base+'/pages/terms'}>{mini.terms[lang]}</Link></p>
+    <p className="v4m-foot" data-testid="minimal-footer"><span>© {year()} MIPS STORE</span></p>
     <a className="v4-whatsapp" href={'https://wa.me/'+contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><Icon name="chat"/></a>
   </div>
 }

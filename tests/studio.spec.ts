@@ -647,6 +647,8 @@ test('v4 shell, trust items, customer reviews slider and more models on the prod
     await expect(page.getByTestId('minimal-shell'),path).toBeVisible()
     await expect(page.locator('header.top, .v4-header, .v4-footer, footer')).toHaveCount(0)
     await expect(page.locator('.v4m-logo img')).toBeVisible()
+    await expect(page.getByTestId('minimal-footer')).toHaveText(/^© \d{4} MIPS STORE$/)
+    await expect(page.getByTestId('minimal-footer').locator('a')).toHaveCount(0)
     await expect(page.locator('.v4-whatsapp')).toHaveAttribute('href','https://wa.me/212663368805')
     await expect(page.getByRole('link',{name:/Retour à la boutique|العودة إلى المتجر|Back to the shop/}).first()).toBeVisible()
     const logo=(await page.locator('.v4m-logo').boundingBox())!,title=(await page.locator('.v4m-title').boundingBox())!

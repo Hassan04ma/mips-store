@@ -22,3 +22,15 @@ export function ReorderButton({lang,lines,label,done}:{lang:string;lines:{sku:st
 export function PrintButton({label}:{label:string}){
   return <button type="button" className="acct-link" onClick={()=>window.print()}>{label}</button>
 }
+
+/** Prints one admin order card (packing slip) or every card shown, without the admin chrome. */
+export function PrintOrders({id,label}:{id?:string;label:string}){
+  return <button type="button" className="admin-print-button" data-testid={id?'print-order':'print-orders'} onClick={()=>{
+    const cards=[...document.querySelectorAll<HTMLElement>('[data-order]')]
+    cards.forEach(card=>card.classList.toggle('print-skip',Boolean(id)&&card.dataset.order!==id))
+    document.body.classList.add('printing-orders')
+    window.print()
+    document.body.classList.remove('printing-orders')
+    cards.forEach(card=>card.classList.remove('print-skip'))
+  }}>{label}</button>
+}

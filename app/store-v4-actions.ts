@@ -122,3 +122,39 @@ export async function updateReturnRequest(lang:string,id:string,form:FormData){
   if(result.error||!result.data?.length)redirect(page(lang,'returns')+'&error='+(result.error?'database':'forbidden'))
   redirect(page(lang,'returns')+'&saved=1')
 }
+
+/* ---------- Finance (owner) ---------- */
+export async function saveProductCosts(lang:string,form:FormData){
+  const user=await allowed(lang,'finance',['owner'])
+  const rows:{sku:string;unit_cost_mad:number;updated_at:string}[]=[]
+  for(const [key,raw] of form.entries()){
+    if(!key.startsWith('cost:'))continue
+    const sku=key.slice(5),text=String(raw).trim()
+    if(!text)continue
+    const cost=Number(text)
+    if(!/^[A-Z0-9-]{1,60}$/.test(sku)||!Number.isInteger(cost)||cost<0||cost>100000)redirect(page(lang,'finance')+'&error=validation&field='+encodeURIComponent(sku))
+    rows.push({sku,unit_cost_mad:cost,updated_at:new Date().toISOString()})
+  }
+  if(rows.length){
+    const result=await user.client.from('product_costs').upsert(rows.slice(0,500),{onConflict:'sku'})
+    if(result.error)redirect(page(lang,'finance')+'&error=database&code='+encodeURIComponent(result.error.code??''))
+  }
+  redirect(page(lang,'finance')+'&saved=1')
+}
+export async function saveFinanceSettings(lang:string,form:FormData){
+  const user=await allowed(lang,'finance',['owner'])
+  const value=z.object({delivery_cost_per_order:z.coerce.number().int().min(0).max(10000),return_cost_per_order:z.coerce.number().int().min(0).max(10000)})
+    .safeParse({delivery_cost_per_order:form.get('delivery_cost_per_order')||0,return_cost_per_order:form.get('return_cost_per_order')||0})
+  if(!value.success)redirect(page(lang,'finance')+'&error=validation')
+  const result=await user.client.from('finance_settings').update({...value.data,updated_at:new Date().toISOString()}).eq('id',true).select('id')
+  redirect(page(lang,'finance')+(result.error||!result.data?.length?'&error=database':'&saved=1'))
+}
+export async function addCategorizedExpense(lang:string,form:FormData){
+  const user=await allowed(lang,'finance',['owner'])
+  const value=z.object({incurred_on:z.iso.date(),description:z.string().trim().min(1).max(200),amount_mad:z.coerce.number().int().min(1).max(100000000),
+    category:z.enum(['ads','delivery','stock','packaging','returns','salaries','tools','other'])})
+    .safeParse({incurred_on:form.get('incurred_on'),description:form.get('description'),amount_mad:form.get('amount_mad'),category:form.get('category')})
+  if(!value.success)redirect(page(lang,'finance')+'&error=validation')
+  const result=await user.client.from('store_expenses').insert(value.data)
+  redirect(page(lang,'finance')+(result.error?'&error=database':'&saved=1'))
+}

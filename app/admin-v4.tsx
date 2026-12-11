@@ -1,8 +1,10 @@
-import {tr,type GalleryItem,type Lang} from '@/lib/content'
+import {money,tr,type GalleryItem,type Lang} from '@/lib/content'
 import {service,type staff} from '@/lib/db'
 import {defaultTemplates,kindLabels,messageKinds,placeholders,type MessageTemplates} from '@/lib/whatsapp-messages'
 import {GalleryEditor} from './admin-gallery-editor'
-import {deleteOffer,saveGallery,saveOffer,saveWhatsappTemplates,updateReturnRequest} from './store-v4-actions'
+import {addCategorizedExpense,deleteOffer,saveFinanceSettings,saveGallery,saveOffer,saveProductCosts,saveWhatsappTemplates,updateReturnRequest} from './store-v4-actions'
+import {settleOrder} from './actions'
+import type {ReactNode} from 'react'
 import {orderNumber,whatsappLink,whatsappNumber} from '@/lib/whatsapp-messages'
 
 type Client=NonNullable<Awaited<ReturnType<typeof staff>>>['client']
@@ -126,4 +128,112 @@ export async function ReturnsSection({lang,client}:{lang:Lang;client:Client}){
       <div style={row}><button className="admin-primary-button">{returnText.save[lang]}</button>
         {phone&&<a href={whatsappLink(phone,'MIPS STORE — '+orderNumber(entry.order_id))} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div>
     </form>})}</section>
+}
+
+/* ---------- Finance: net profit with product, delivery, ads and other costs ---------- */
+const fin={
+  revenue:tr('Ventes livrées','المبيعات المسلّمة','Delivered sales'),cogs:tr('Coût des produits','تكلفة المنتجات','Product cost'),
+  gross:tr('Marge brute','الهامش الإجمالي','Gross profit'),ads:tr('Publicité','الإعلانات','Advertising'),
+  delivery:tr('Livraison','التوصيل','Delivery'),other:tr('Autres dépenses','مصاريف أخرى','Other expenses'),
+  net:tr('Bénéfice net','الربح الصافي','Net profit'),margin:tr('Marge nette','الهامش الصافي','Net margin'),
+  average:tr('Panier moyen','متوسط الطلب','Average order'),outstanding:tr('COD à recevoir (toutes dates)','مستحقات الدفع عند الاستلام (كل التواريخ)','COD to collect (all dates)'),
+  pipeline:tr('Commandes en cours','طلبات قيد التنفيذ','Orders in progress'),settled:tr('COD reversé','الدفع عند الاستلام المحوَّل','COD remitted'),
+  delivered:tr('commande(s) livrée(s)','طلب مسلَّم','delivered order(s)'),returned:tr('retour(s)','إرجاع','return(s)'),
+  missing:tr('ligne(s) vendue(s) sans coût d’achat : saisissez les coûts ci-dessous pour un bénéfice exact.','سطر مبيع بدون تكلفة شراء: أدخل التكاليف أسفله للحصول على ربح دقيق.','sold line(s) without a purchase cost: enter costs below for an exact profit.'),
+  costs:tr('Coût d’achat par pointure (MAD)','تكلفة الشراء لكل مقاس (درهم)','Purchase cost per size (MAD)'),
+  costsHint:tr('Visible uniquement par le propriétaire. Laissez vide si inconnu.','مرئي للمالك فقط. اتركه فارغاً إن لم يكن معروفاً.','Owner only. Leave empty when unknown.'),
+  settings:tr('Coûts par commande (estimation)','تكاليف لكل طلب (تقدير)','Per-order costs (estimate)'),
+  settingsHint:tr('Utilisés seulement si aucune dépense « Livraison » ou « Retours » n’est saisie sur la période (pas de double comptage).','تُستعمل فقط إذا لم تُسجَّل مصاريف «توصيل» أو «إرجاع» في الفترة (دون احتساب مزدوج).','Used only when no "Delivery" or "Returns" expense is recorded for the period (no double counting).'),
+  deliveryCost:tr('Livraison par commande livrée','التوصيل لكل طلب مسلَّم','Delivery per delivered order'),returnCost:tr('Coût par retour','التكلفة لكل إرجاع','Cost per return'),
+  expense:tr('Ajouter une dépense','إضافة مصروف','Add an expense'),category:tr('Catégorie','الفئة','Category'),
+  description:tr('Description','الوصف','Description'),amount:tr('Montant (MAD)','المبلغ (درهم)','Amount (MAD)'),date:tr('Date','التاريخ','Date'),
+  settle:tr('Reversement COD reçu','تحويل مستلم من الدفع عند الاستلام','COD remittance received'),order:tr('N° de commande (UUID)','رقم الطلب (UUID)','Order ID (UUID)'),reference:tr('Référence','المرجع','Reference'),
+  top:tr('Meilleurs produits','أفضل المنتجات','Top products'),pairs:tr('paires','أزواج','pairs'),breakdown:tr('Dépenses par catégorie','المصاريف حسب الفئة','Expenses by category'),
+  save:tr('Enregistrer','حفظ','Save'),from:tr('Du','من','From'),to:tr('Au','إلى','To'),apply:tr('Afficher','عرض','Show'),
+  recent:tr('Dernières dépenses','آخر المصاريف','Latest expenses'),
+}
+const categories={ads:tr('Publicité (Meta, TikTok…)','إعلانات (ميتا، تيك توك…)','Ads (Meta, TikTok…)'),delivery:tr('Livraison','التوصيل','Delivery'),stock:tr('Achat de stock','شراء السلع','Stock purchase'),
+  packaging:tr('Emballage','التغليف','Packaging'),returns:tr('Retours','الإرجاع','Returns'),salaries:tr('Salaires','الأجور','Salaries'),tools:tr('Outils & abonnements','أدوات واشتراكات','Tools & subscriptions'),other:tr('Autre','أخرى','Other')}
+type Fin={from:string;to:string;revenue:number;delivered:number;returned:number;cogs:number;missing_costs:number;gross_profit:number;expenses:number;by_category:Record<string,number>;
+  delivery_estimate:number;returns_estimate:number;net_profit:number;margin:number;average_order:number;settled:number;outstanding:number;pipeline:number;top:{product:string;pairs:number;revenue:number}[]}
+
+export async function FinanceV2({lang,client,query,fallback}:{lang:Lang;client:Client;query:Record<string,string|undefined>;fallback:ReactNode}){
+  const iso=(value?:string)=>value&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:undefined
+  const today=new Date().toISOString().slice(0,10)
+  const preset=['7','30','90','365'].includes(query.period??'')?Number(query.period):30
+  const to=iso(query.to)??today
+  const from=iso(query.from)??new Date(Date.parse(to)-(preset-1)*864e5).toISOString().slice(0,10)
+  const [stats,costs,variants,settings,expenses]=await Promise.all([
+    client.rpc('mips_finance_v2',{p_from:from,p_to:to}),
+    client.from('product_costs').select('sku,unit_cost_mad'),
+    client.from('variants').select('sku,product,size,price').order('product').order('size'),
+    client.from('finance_settings').select('delivery_cost_per_order,return_cost_per_order').maybeSingle(),
+    client.from('store_expenses').select('id,incurred_on,description,amount_mad,category').order('incurred_on',{ascending:false}).limit(20),
+  ])
+  if(stats.error||!stats.data)return fallback
+  const f=stats.data as Fin
+  const ads=f.by_category.ads??0,deliveryReal=f.by_category.delivery??0
+  const other=f.expenses-ads-deliveryReal
+  const cost=new Map((costs.data??[]).map(row=>[row.sku,row.unit_cost_mad]))
+  const products=[...new Set((variants.data??[]).map(row=>row.product))]
+  const tone=(value:number)=>({color:value<0?'#b42318':'#067647'})
+  const cards:[string,ReactNode,string?][]=[
+    [fin.revenue[lang],money(f.revenue,lang),f.delivered+' '+fin.delivered[lang]],
+    [fin.cogs[lang],'−'+money(f.cogs,lang)],[fin.gross[lang],money(f.gross_profit,lang)],
+    [fin.ads[lang],'−'+money(ads,lang)],[fin.delivery[lang],'−'+money(deliveryReal+f.delivery_estimate,lang),f.delivery_estimate?tr('dont estimation','منها تقدير','incl. estimate')[lang]+' '+money(f.delivery_estimate,lang):undefined],
+    [fin.other[lang],'−'+money(other+f.returns_estimate,lang),f.returned+' '+fin.returned[lang]],
+  ]
+  return <div style={{display:'grid',gap:18}} data-testid="finance-v2">
+    <form style={{...row,...card}} method="get">
+      <input type="hidden" name="tab" value="finance"/>
+      {(['7','30','90','365'] as const).map(days=><a key={days} href={'?tab=finance&period='+days} aria-current={!query.from&&preset===Number(days)?'page':undefined} className="admin-chip">{days} {tr('jours','يوماً','days')[lang]}</a>)}
+      <label style={field}>{fin.from[lang]}<input type="date" name="from" defaultValue={from} max={today}/></label>
+      <label style={field}>{fin.to[lang]}<input type="date" name="to" defaultValue={to} max={today}/></label>
+      <button className="admin-primary-button">{fin.apply[lang]}</button>
+    </form>
+    <section className="admin-stats-grid">
+      {cards.map(([label,value,hint])=><div key={label} className="admin-stat-card"><span>{label}</span><strong>{value}</strong>{hint&&<small>{hint}</small>}</div>)}
+      <div className="admin-stat-card" style={{outline:'2px solid #111'}} data-testid="finance-net"><span>{fin.net[lang]}</span><strong style={tone(f.net_profit)}>{money(f.net_profit,lang)}</strong><small>{fin.margin[lang]} {f.margin}%</small></div>
+      <div className="admin-stat-card"><span>{fin.average[lang]}</span><strong>{money(f.average_order,lang)}</strong></div>
+      <div className="admin-stat-card"><span>{fin.pipeline[lang]}</span><strong>{money(f.pipeline,lang)}</strong></div>
+      <div className="admin-stat-card"><span>{fin.outstanding[lang]}</span><strong>{money(f.outstanding,lang)}</strong><small>{fin.settled[lang]} {money(f.settled,lang)}</small></div>
+    </section>
+    {f.missing_costs>0&&<p className="admin-alert error" role="status">{f.missing_costs} {fin.missing[lang]}</p>}
+    <div className="admin-grid">
+      <section style={card}><h2 style={{margin:0}}>{fin.breakdown[lang]}</h2>
+        {Object.keys(f.by_category).length?<ul style={{margin:0,paddingInlineStart:18}}>{Object.entries(f.by_category).sort((a,b)=>b[1]-a[1]).map(([key,value])=><li key={key}>{categories[key as keyof typeof categories]?.[lang]??key} · <b>{money(value,lang)}</b></li>)}</ul>:<p>—</p>}
+      </section>
+      <section style={card}><h2 style={{margin:0}}>{fin.top[lang]}</h2>
+        {f.top.length?<ol style={{margin:0,paddingInlineStart:18}}>{f.top.map(item=><li key={item.product}>{item.product} · {item.pairs} {fin.pairs[lang]} · <b>{money(item.revenue,lang)}</b></li>)}</ol>:<p>—</p>}
+      </section>
+    </div>
+    <div className="admin-grid">
+      <form style={card} action={addCategorizedExpense.bind(null,lang)}><h2 style={{margin:0}}>{fin.expense[lang]}</h2>
+        <label style={field}>{fin.category[lang]}<select name="category" defaultValue="ads">{Object.entries(categories).map(([key,label])=><option key={key} value={key}>{label[lang]}</option>)}</select></label>
+        <label style={field}>{fin.date[lang]}<input type="date" name="incurred_on" defaultValue={today} max={today} required/></label>
+        <label style={field}>{fin.description[lang]}<input name="description" maxLength={200} required placeholder="Meta Ads — campagne Boston"/></label>
+        <label style={field}>{fin.amount[lang]}<input type="number" name="amount_mad" min={1} max={100000000} required/></label>
+        <div><button className="admin-primary-button">{fin.save[lang]}</button></div>
+        {Boolean(expenses.data?.length)&&<details><summary>{fin.recent[lang]}</summary><ul style={{paddingInlineStart:18}}>{expenses.data!.map(row=><li key={row.id}><time>{row.incurred_on}</time> · {categories[row.category as keyof typeof categories]?.[lang]} · {row.description} · <b>{money(row.amount_mad,lang)}</b></li>)}</ul></details>}
+      </form>
+      <form style={card} action={saveFinanceSettings.bind(null,lang)}><h2 style={{margin:0}}>{fin.settings[lang]}</h2><p style={{margin:0,fontSize:12}}>{fin.settingsHint[lang]}</p>
+        <label style={field}>{fin.deliveryCost[lang]}<input type="number" name="delivery_cost_per_order" min={0} max={10000} defaultValue={settings.data?.delivery_cost_per_order??0}/></label>
+        <label style={field}>{fin.returnCost[lang]}<input type="number" name="return_cost_per_order" min={0} max={10000} defaultValue={settings.data?.return_cost_per_order??0}/></label>
+        <div><button className="admin-primary-button">{fin.save[lang]}</button></div>
+      </form>
+      <form style={card} action={settleOrder.bind(null,lang)}><h2 style={{margin:0}}>{fin.settle[lang]}</h2>
+        <label style={field}>{fin.order[lang]}<input name="order" maxLength={36} required dir="ltr"/></label>
+        <label style={field}>{fin.amount[lang]}<input name="amount" type="number" min={1} required/></label>
+        <label style={field}>{fin.reference[lang]}<input name="reference" maxLength={120} required/></label>
+        <div><button className="admin-primary-button">{fin.save[lang]}</button></div>
+      </form>
+    </div>
+    <form style={card} action={saveProductCosts.bind(null,lang)} data-testid="finance-costs"><h2 style={{margin:0}}>{fin.costs[lang]}</h2><p style={{margin:0,fontSize:12}}>{fin.costsHint[lang]}</p>
+      {products.map(product=><fieldset key={product} style={{border:'1px solid #e7e5e4',borderRadius:10,padding:10}}><legend><b>{product}</b></legend>
+        <div style={{display:'flex',flexWrap:'wrap',gap:8}}>{(variants.data??[]).filter(v=>v.product===product).map(v=><label key={v.sku} style={{...field,width:84,fontSize:12}}>{v.size}
+          <input type="number" name={'cost:'+v.sku} min={0} max={100000} defaultValue={cost.get(v.sku)??''} inputMode="numeric"/></label>)}</div>
+      </fieldset>)}
+      <div><button className="admin-primary-button">{fin.save[lang]}</button></div>
+    </form>
+  </div>
 }

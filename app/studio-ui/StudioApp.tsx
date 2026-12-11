@@ -408,6 +408,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
                     t={t}
                     copy={design?.copy}
                     onOpenProduct={openProductColor}
+                    sales={storefront.sales}
                   />
                 );
               case 'anglesGallery':

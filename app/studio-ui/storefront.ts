@@ -1,7 +1,7 @@
 import 'server-only'
 import {service,session,storefront} from '@/lib/db'
 import {studioColor,colorSlugs} from './catalog'
-import type {ProductAngleImage,CategoryItem,Locale,CustomerPublicProfile,ContactInfo,DeliverySettings,HeroSlide,ProductConfig,ReviewItem,SeoSettings,StoreDesignConfig,VideoSettings} from './shared/commerce'
+import type {ColorKey,ProductAngleImage,CategoryItem,Locale,CustomerPublicProfile,ContactInfo,DeliverySettings,HeroSlide,ProductConfig,ReviewItem,SeoSettings,StoreDesignConfig,VideoSettings} from './shared/commerce'
 import designData from './design.json'
 import type {GalleryItem} from '@/lib/content'
 import {activeOffer} from '@/lib/offers'
@@ -29,7 +29,15 @@ function productImages(media:string[]|undefined,defaults:ProductAngleImage[],fro
 export async function loadStudioStorefront(locale:Locale){
   const [data,offer]=await Promise.all([storefront(),activeOffer()])
   const db=service()
-  const published=db?await db.from('product_reviews').select('*').eq('approved',true).order('created_at',{ascending:false}).limit(200):null
+  const since=new Date(Date.now()-90*864e5).toISOString()
+  const [published,sold]=await Promise.all([
+    db?db.from('product_reviews').select('*').eq('approved',true).order('created_at',{ascending:false}).limit(200):null,
+    // Pairs sold per colour over 90 days (service role, aggregated: no customer data leaves the server).
+    db?db.from('order_items').select('sku,quantity,orders!inner(status,created_at)').gte('orders.created_at',since).not('orders.status','in','(cancelled,refunded,returned)').limit(5000):null,
+  ])
+  const productOfSku=new Map(data.variants.map(variant=>[variant.sku,variant.product]))
+  const sales:Partial<Record<ColorKey,number>>={}
+  for(const row of sold?.data??[]){const color=studioColor(productOfSku.get(row.sku)??'');if(color)sales[color]=(sales[color]??0)+row.quantity}
   const baseline=designData.design as StoreDesignConfig
   const configuredHome=data.studioHome
   const design=configuredHome?{...baseline,copy:{
@@ -86,6 +94,7 @@ export async function loadStudioStorefront(locale:Locale){
       ...(configuredHome?{announcements:[configuredHome.announcement,...(configuredHome.announcements??[])]}:{})},
     seo:designData.seo as SeoSettings,
     reviews,
+    sales,
     configured:data.configured,
     categories:designData.categories as CategoryItem[],
     offer,

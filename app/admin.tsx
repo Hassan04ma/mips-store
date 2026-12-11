@@ -15,7 +15,7 @@ import type {Order} from '@/lib/orders'
 import {Audit,CarrierSettings,Finance,LowStock} from './admin-operations'
 import {AdminRefresh} from './admin-refresh'
 import {TrackingSettings} from './admin-tracking'
-import {GallerySection,OffersSection,ReturnsSection,WhatsappSection} from './admin-v4'
+import {FinanceV2,GallerySection,OffersSection,ReturnsSection,WhatsappSection} from './admin-v4'
 import studioDesign from './studio-ui/design.json'
 
 const tabs={
@@ -142,12 +142,12 @@ export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|u
         {section==='dashboard'&&allowed.includes('variants')&&<LowStock lang={lang} client={user.client}/>}
         {section==='orders'&&!loadError&&<Orders lang={lang} orders={orders} filter={filter} carriers={carriers?.data??[]} page={page} count={orderRows?.count??0} canDelete={user.role==='owner'} templates={(waTemplates?.data?.value??null) as MessageTemplates|null}/>}
         {section==='customers'&&!loadError&&<Customers lang={lang} customers={(customers?.data??[]) as OrderCustomer[]} page={page} count={customers?.count??0}/>}
-        {!['dashboard','orders','customers'].includes(section)&&<Editor lang={lang} section={section} client={user.client}/>}
+        {!['dashboard','orders','customers'].includes(section)&&<Editor lang={lang} section={section} client={user.client} query={query}/>}
       </main>
     </div>
   </div>
 }
-async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNullable<Awaited<ReturnType<typeof staff>>>['client']}) {
+async function Editor({lang,section,client,query={}}:{lang:Lang;section:Tab;client:NonNullable<Awaited<ReturnType<typeof staff>>>['client'];query?:Record<string,string|undefined>}) {
   const edit=updateRecord.bind(null,lang,section)
   if(section==='marketing'){
     return <section className="admin-panel stack">
@@ -161,7 +161,7 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
   if(section==='whatsapp')return <WhatsappSection lang={lang}/>
   if(section==='returns')return <ReturnsSection lang={lang} client={client}/>
   if(section==='carriers')return <CarrierSettings lang={lang} client={client}/>
-  if(section==='finance')return <Finance lang={lang} client={client}/>
+  if(section==='finance')return <FinanceV2 lang={lang} client={client} query={query} fallback={<Finance lang={lang} client={client}/>}/>
   if(section==='audit')return <Audit lang={lang} client={client}/>
   if(section==='shipping'){
     const result=await client.from('shipping').select('estimate,fee,free_from,active').eq('code','morocco').maybeSingle()

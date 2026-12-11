@@ -79,7 +79,7 @@ test('mobile inline checkout, persistence, staff tools and access control',async
     await expect(line).toBeVisible()
     await expect(line.locator('img')).toHaveAttribute('src',/beige/)
     await expect(page.getByTestId('receipt-totals')).toContainText('399')
-    await expect(page.getByTestId('receipt-totals')).toContainText('−41')
+    await expect(page.getByTestId('receipt-totals')).toContainText(/Pack offer discount\s*−\s*(MAD\s*)?41/)
     await page.reload()
     await expect(page.getByText(receipt.id)).toBeVisible()
     const rows=await db.from('orders').select('id,total,shipping,city,order_items(sku,quantity)').eq('phone',testPhone)

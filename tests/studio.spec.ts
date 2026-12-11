@@ -46,7 +46,9 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
     await page.getByRole('button',{name:'Increase quantity',exact:true}).click()
     await page.getByRole('button',{name:/order now/i}).filter({visible:true}).last().click()
     await expect(page).toHaveURL(/\/en\/checkout\?direct=1$/)
-    await expect(page.getByTestId('checkout-total')).toContainText('462')
+    // Two pairs: the pack price (399) is computed by the server and shown as a discount line.
+    await expect(page.getByTestId('checkout-total')).toContainText('399')
+    await expect(page.getByTestId('checkout-offer-discount')).toContainText('63')
     // Promo code entry was removed from the Studio checkout (3ce9c65): the live price is charged as quoted.
     await expect(page.getByLabel('Promo Code')).toHaveCount(0)
     await page.getByLabel(/full name/i).fill('MIPS Studio QA')
@@ -61,12 +63,13 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
     await expect(page).toHaveURL(/\/en\/thank-you$/)
     const stored=await db.from('orders').select('id,tracking_code,total,shipping,discount,coupon_code,city,order_items(sku,quantity)').eq('phone',phone).single()
     expect(stored.error).toBeNull()
-    expect(stored.data).toMatchObject({total:462,shipping:0,discount:0,coupon_code:null,city:'Aït Baha',order_items:[{sku,quantity:2}]})
+    expect(stored.data).toMatchObject({total:399,shipping:0,discount:63,coupon_code:null,city:'Aït Baha',order_items:[{sku,quantity:2}]})
     const orderId=stored.data!.id
     const code=stored.data!.tracking_code as string
     expect(code).toMatch(/^MIPS-\d{4}-\d{6}$/)
     await expect(page.getByText(orderId)).toBeVisible()
     await expect(page.getByTestId('receipt-tracking-code')).toContainText(code)
+    await expect(page.getByTestId('receipt-totals')).toContainText('399')
     await expect(page.getByRole('link',{name:'Track my orders',exact:true})).toHaveAttribute('href','/en/tracking?code='+code)
     const contact=decodeURIComponent((await page.getByTestId('receipt-whatsapp').getAttribute('href'))!.split('?text=')[1])
     expect(contact).toContain(code)
@@ -87,7 +90,7 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
     const byCode=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',code,phone:international}})
     expect(byCode.ok()).toBe(true)
     const body=await byCode.json()
-    expect(body.orders[0]).toMatchObject({tracking_code:code,status:'new',matched:true,total:462})
+    expect(body.orders[0]).toMatchObject({tracking_code:code,status:'new',matched:true,total:399})
     expect(body.orders[0].phone).toBeUndefined()
     const wrong=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',code,phone:'0699999999'}})
     expect(wrong.status()).toBe(404)
@@ -429,4 +432,28 @@ test('admin shows product and category thumbnails, saves category images and hid
     await page.goto('/en/admin?tab=products')
     await page.screenshot({path:'screenshots/admin-products-mobile.png'})
   }
+})
+
+
+test('Pack offers are priced on the server: 1 pair 220, 2 pairs 399, 3 pairs 499, mixed colours and sizes',async({request,page},info)=>{
+  test.skip(!connected||info.project.name!=='desktop','Uses synthetic inventory in isolated local Postgres')
+  const quote=async(items:{sku:string;qty:number}[],coupon='')=>{
+    const response=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'quote',items,...(coupon?{coupon}:{})}})
+    return {status:response.status(),body:await response.json()}
+  }
+  expect((await quote([{sku:'MIPS-NOIR-40',qty:1}])).body).toMatchObject({subtotal:220,discount:0,total:220,shipping:0})
+  expect((await quote([{sku:'MIPS-NOIR-40',qty:1},{sku:'MIPS-OLIVE-44',qty:1}])).body).toMatchObject({subtotal:440,offer_discount:41,total:399,offer:'packs-2026'})
+  expect((await quote([{sku:'MIPS-NOIR-40',qty:1},{sku:'MIPS-OLIVE-44',qty:1},{sku:'MIPS-GRIS-41',qty:1}])).body).toMatchObject({subtotal:660,offer_discount:161,total:499})
+  expect((await quote([{sku:'MIPS-NOIR-40',qty:2},{sku:'MIPS-GRIS-41',qty:2}])).body).toMatchObject({total:719})
+  const stacked=await quote([{sku:'MIPS-NOIR-40',qty:2}],'MIPS10')
+  expect(stacked.status).toBe(409)
+  expect(stacked.body.error).toBe('coupon_not_combinable')
+  expect((await quote([{sku:'MIPS-NOIR-40',qty:1}],'MIPS10')).body).toMatchObject({coupon_discount:22,total:198})
+  // The product page shows the three packs.
+  await page.goto('/fr/product/noir')
+  const packs=page.getByTestId('offer-packs')
+  await expect(packs).toContainText('399 MAD')
+  await expect(packs).toContainText('499 MAD')
+  await packs.getByRole('radio',{name:/3 paires/}).click()
+  await expect(page.getByTestId('pdp-quantity')).toHaveText('3')
 })

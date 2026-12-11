@@ -487,6 +487,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
 
             onBackHome={() => navigateTo('home', '/')}
             onAddToCart={addToCart}
+            offer={storefront.offer}
             onOrderNow={orderNowDirect}
           />
         )}
@@ -549,6 +550,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
         t={t}
         onUpdateQty={updateCartItemQty}
         onRemoveItem={removeCartItem}
+        offer={storefront.offer}
         onProceedCheckout={() => {
           setCartOpen(false);
           setDirectItems(null);

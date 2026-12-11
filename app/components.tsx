@@ -104,7 +104,16 @@ export function AddProduct({lang,variants,configured,savedAddresses,estimate}:{l
   </div>
 }
 
-function CheckoutForm({lang,items,total,savedAddresses,estimate,afterOrder}:{lang:Lang;items:Line[];total:number;savedAddresses:SavedAddress[];estimate?:Translation|null;afterOrder?:()=>void}){
+function CheckoutForm({lang,items,total:listTotal,savedAddresses,estimate,afterOrder}:{lang:Lang;items:Line[];total:number;savedAddresses:SavedAddress[];estimate?:Translation|null;afterOrder?:()=>void}){
+  // The server prices the basket (pack offers, coupons); the list total is only shown until the quote arrives.
+  const itemsKey=JSON.stringify([...items].sort((a,b)=>a.sku.localeCompare(b.sku)))
+  const [quoted,setQuoted]=useState<{key:string;total:number}|null>(null)
+  useEffect(()=>{
+    let active=true
+    commerce({action:'quote',items:JSON.parse(itemsKey)}).then(data=>{if(active&&typeof data.total==='number')setQuoted({key:itemsKey,total:data.total})}).catch(()=>{})
+    return ()=>{active=false}
+  },[itemsKey])
+  const total=quoted?.key===itemsKey?quoted.total:listTotal
   const [city,setCity]=useState(''),[otherCity,setOtherCity]=useState(''),[address,setAddress]=useState('')
   const [message,setMessage]=useState(''),[busy,setBusy]=useState(false)
   const submitting=useRef(false),router=useRouter(),started=useRef(false)
@@ -155,8 +164,9 @@ function CheckoutForm({lang,items,total,savedAddresses,estimate,afterOrder}:{lan
       <label>{words.address[lang]}<input name="address" value={address} onChange={e=>setAddress(e.target.value)} autoComplete="street-address" minLength={5} maxLength={240} required/></label>
       <label>{words.notes[lang]}<textarea name="notes" maxLength={400}/></label>
     </fieldset>
+    {total<listTotal&&<p data-testid="legacy-offer-discount" style={{color:'#2F6B3A',fontWeight:700,margin:0}}>{({fr:'Remise offre packs',ar:'تخفيض عرض الأزواج',en:'Pack offer discount'})[lang]} · −{money(listTotal-total,lang)}</p>}
     <strong aria-live="polite">{words.total[lang]} · {money(total,lang)}</strong>
-    <button className="button" disabled={busy}>{checkoutCopy.place[lang]}</button>
+    <button className="button" disabled={busy||quoted?.key!==itemsKey}>{checkoutCopy.place[lang]}</button>
     {message&&<p role="alert">{message}</p>}
   </form>
 }

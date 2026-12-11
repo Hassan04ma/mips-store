@@ -10,7 +10,7 @@ export function orderFilters(query:{q?:string|null;status?:string|null}){
 
 export function searchOrders(client:StaffClient,filter:ReturnType<typeof orderFilters>){
   return client.rpc('mips_order_search',{p_query:filter.q,p_status:filter.status},{count:'exact'})
-    .select('id,created_at,customer,phone,city,address,notes,total,status,carrier_name,tracking_number,fulfillment_note,tracking_code,carrier_tracking_url,status_updated_at,order_items(sku,quantity,price),order_status_events(status,previous_status,created_at)')
+    .select('id,created_at,customer,phone,city,address,notes,total,status,carrier_name,tracking_number,fulfillment_note,tracking_code,carrier_tracking_url,status_updated_at,order_items(sku,quantity,price,product_snapshot),order_status_events(status,previous_status,created_at)')
     .order('created_at',{ascending:false}).order('id',{ascending:false})
 }
 

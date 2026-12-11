@@ -1,4 +1,5 @@
-import {previewHostPattern} from './hosts'
+// Same pattern as lib/hosts.ts (kept local: this file is also loaded directly by node --test).
+const previewHostPattern=/^[a-z0-9-]+\.mipsstore-ma\.workers\.dev$/
 
 export function sameOrigin(req:Request){
   const source=req.headers.get('origin'),host=req.headers.get('host')

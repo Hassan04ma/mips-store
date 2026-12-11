@@ -193,8 +193,9 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
             const availableSizes = product.sizes.filter(
               (s) => (color.stockBySize[s] || 0) > 0,
             );
+            const hoverImg = color.images[1]?.thumb || color.images[1]?.url;
             const mainImg =
-              color.images[0]?.url ||
+              color.images[0]?.thumb || color.images[0]?.url ||
               '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.png';
             const inWishlist = wishlist.includes(color.key);
 
@@ -223,10 +224,27 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
                   <div className="relative aspect-square w-full bg-[#F3EFE2] overflow-hidden">
                     <img
                       src={mainImg}
-                      alt={`${pickText(product.title, locale)} - ${pickText(color.name, locale)}`}
+                      alt={color.images[0]?.alt ? pickText(color.images[0].alt, locale) : `${pickText(product.title, locale)} - ${pickText(color.name, locale)}`}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                      loading="lazy"
+                      decoding="async"
+                      width={800}
+                      height={800}
+                      className={`w-full h-full object-cover object-center transition-all duration-300 group-hover:scale-[1.03] ${hoverImg ? 'group-hover:opacity-0' : ''}`}
                     />
+                    {hoverImg && (
+                      <img
+                        src={hoverImg}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        decoding="async"
+                        width={800}
+                        height={800}
+                        data-testid="catalog-hover-image"
+                        className="absolute inset-0 w-full h-full object-cover object-center opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                      />
+                    )}
                   </div>
 
                   <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3">

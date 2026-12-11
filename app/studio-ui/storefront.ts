@@ -3,18 +3,31 @@ import {service,session,storefront} from '@/lib/db'
 import {studioColor,colorSlugs} from './catalog'
 import type {ProductAngleImage,CategoryItem,Locale,CustomerPublicProfile,ContactInfo,DeliverySettings,HeroSlide,ProductConfig,ReviewItem,SeoSettings,StoreDesignConfig,VideoSettings} from './shared/commerce'
 import designData from './design.json'
+import type {GalleryItem} from '@/lib/content'
+import {activeOffer} from '@/lib/offers'
 
 const isVideoUrl=(url:string)=>/\.(mp4|webm)(\?|$)/i.test(url)
 const placeholder='/assets/logo-full-dark-transparent.png'
-function productImages(media:string[]|undefined,defaults:ProductAngleImage[],fromDatabase:boolean,label:ProductAngleImage['label']):ProductAngleImage[]{
+/** Ordered gallery: main photo first, hover photo second, then the rest in admin order. */
+export function galleryImages(gallery:GalleryItem[]|null|undefined,label:ProductAngleImage['label']):ProductAngleImage[]{
+  const photos=(Array.isArray(gallery)?gallery:[]).filter(item=>item&&item.kind==='image'&&typeof item.url==='string'&&item.url)
+  if(!photos.length)return []
+  const main=photos.find(item=>item.main)??photos[0]
+  const hover=photos.find(item=>item.hover&&item!==main)
+  const ordered=[main,...(hover?[hover]:[]),...photos.filter(item=>item!==main&&item!==hover)]
+  return ordered.map(item=>({url:item.url,thumb:item.thumb||item.url,alt:item.alt,label,cropPreset:'full' as const}))
+}
+function productImages(media:string[]|undefined,defaults:ProductAngleImage[],fromDatabase:boolean,label:ProductAngleImage['label'],gallery?:GalleryItem[]|null):ProductAngleImage[]{
   if(!fromDatabase)return defaults
+  const fromGallery=galleryImages(gallery,label)
+  if(fromGallery.length)return fromGallery
   const photos=[...new Set((Array.isArray(media)?media:[]).filter(url=>typeof url==='string'&&url&&!isVideoUrl(url)))]
   if(!photos.length)return [{url:placeholder,label,cropPreset:'full'}]
   return photos.map(url=>({url,label,cropPreset:'full'}))
 }
 
 export async function loadStudioStorefront(locale:Locale){
-  const data=await storefront()
+  const [data,offer]=await Promise.all([storefront(),activeOffer()])
   const db=service()
   const published=db?await db.from('product_reviews').select('*').eq('approved',true).order('created_at',{ascending:false}).limit(200):null
   const baseline=designData.design as StoreDesignConfig
@@ -48,7 +61,7 @@ export async function loadStudioStorefront(locale:Locale){
         name:variants[0]?.color??color.name,
         // products.media is the single source of truth for photos once the product exists in the database:
         // design.json defaults are only used when the store runs without Supabase (seed/demo mode).
-        images:productImages(row?.media,color.images,Boolean(db),color.name),
+        images:productImages(row?.media,color.images,Boolean(db),color.name,row?.gallery),
         description:row?.description,
         stockBySize:Object.fromEntries(variants.map(variant=>[variant.size,data.configured?variant.stock:0])),
         variants:Object.fromEntries(variants.map(variant=>[variant.size,{sku:variant.sku,price:variant.price,compareAt:variant.old_price??0}])),
@@ -75,6 +88,7 @@ export async function loadStudioStorefront(locale:Locale){
     reviews,
     configured:data.configured,
     categories:designData.categories as CategoryItem[],
+    offer,
 
   }
 }

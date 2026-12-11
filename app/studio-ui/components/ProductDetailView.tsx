@@ -31,6 +31,7 @@ import {
 import {accountChange} from '@/app/customer-actions';
 import {colorSlugs,studioPrice,studioVariant} from '../catalog';
 import type { Translations } from '../shared/i18n';
+import {OfferPacks,displayTotal,type StudioOffer} from './OfferPacks';
 
 interface ProductDetailViewProps {
   product: ProductConfig;
@@ -45,6 +46,7 @@ interface ProductDetailViewProps {
   onBackHome: () => void;
   onAddToCart: (item: CartItemInput) => void;
   onOrderNow: (item: CartItemInput) => void;
+  offer?: StudioOffer;
 }
 
 /** Shown by the loader when a colour has no photo left in products.media. */
@@ -137,6 +139,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   onBackHome,
   onAddToCart,
   onOrderNow,
+  offer,
 }) => {
   const enabledColors = useMemo(
     () => product.colors.filter((c) => c.enabled),
@@ -271,8 +274,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const displayQty = maxAllowed <= 0 ? 1 : quantity;
   const price=studioPrice(product,activeColor.key,selectedSize);
   const compareAt=studioVariant(product,activeColor.key,selectedSize)?.compareAt??0;
-  const totalMad = price * displayQty;
-  const compareTotalMad = compareAt * displayQty;
+  const packed = displayTotal(offer, Array(displayQty).fill(price));
+  const totalMad = packed.total;
+  const compareTotalMad = Math.max(compareAt * displayQty, packed.list);
 
   return (
     <section className="py-6 sm:py-10 px-4 sm:px-6 max-w-7xl mx-auto pb-28 md:pb-14 space-y-12">
@@ -328,7 +332,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               key={currentImg.url}
               src={currentImg.url}
               data-testid="pdp-main-image"
-              alt={`${pickText(product.title, locale)} - ${pickText(activeColor.name, locale)} - ${pickText(currentImg.label, locale)}`}
+              alt={currentImg.alt ? pickText(currentImg.alt, locale) : `${pickText(product.title, locale)} - ${pickText(activeColor.name, locale)} - ${pickText(currentImg.label, locale)}`}
               referrerPolicy="no-referrer"
               style={
                 hoverZoom
@@ -394,7 +398,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     }`}
                   >
                     <img
-                      src={img.url}
+                      src={img.thumb || img.url}
                       alt=""
                       loading="lazy"
                       referrerPolicy="no-referrer"
@@ -452,6 +456,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               <span>{t.cloneSections.quickShippingNote}</span>
             </span>
           </div>
+
+          <OfferPacks offer={offer} unitPrice={price} locale={locale} quantity={displayQty} maxQuantity={Math.max(1,maxAllowed)}
+            onChoose={(qty) => setQuantity(Math.max(1, Math.min(maxAllowed || 1, qty)))} />
 
           {/* Description & Bullets (long descriptions are collapsed) */}
           <div className="space-y-3 text-sm text-[#3D3933] leading-relaxed" data-testid="pdp-description">

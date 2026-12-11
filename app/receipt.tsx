@@ -2,7 +2,7 @@ import Link from 'next/link'
 import {redirect} from 'next/navigation'
 import {checkoutCopy} from '@/lib/checkout'
 import {CopyOrderReference} from './components'
-import {CopyTrackingCode} from './copy-tracking-code'
+import {CopyTrackingCode,CopyTrackingLink} from './copy-tracking-code'
 import {money,tr,words,type Contact,type Lang} from '@/lib/content'
 import {readReceipt} from '@/lib/receipt'
 import {PurchaseEvent} from './tracking'
@@ -21,7 +21,7 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
       {receipt.tracking_code&&<div data-testid="receipt-tracking-code" style={{display:"grid",gap:8,justifyItems:"center",padding:"12px",borderRadius:12,background:"#fff",border:"1px dashed #c9bfa6"}}>
         <span>{tr('Numéro de suivi','رقم التتبع','Tracking number')[lang]}</span>
         <strong dir="ltr" style={{fontSize:22,letterSpacing:.5}}>{receipt.tracking_code}</strong>
-        <CopyTrackingCode code={receipt.tracking_code} lang={lang}/>
+        <div style={{display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center"}}><CopyTrackingCode code={receipt.tracking_code} lang={lang}/><CopyTrackingLink path={'/'+lang+'/tracking?code='+encodeURIComponent(receipt.tracking_code)} lang={lang}/></div>
       </div>}
       <p><strong>{words.ref[lang]}</strong><br/><bdi style={{overflowWrap:'anywhere'}}>{receipt.id}</bdi><CopyOrderReference id={receipt.id} lang={lang}/></p>
       <p>{tr('Client','الزبون','Customer')[lang]} : <strong>{receipt.customer}</strong></p>
@@ -36,8 +36,13 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
         <span><strong>{item.title[lang]}</strong><br/>{item.color[lang]} · {words.size[lang]} {item.size} · {words.qty[lang]} {quantity}</span>
       </li>)}
     </ul>
-    <strong>{words.total[lang]} · {money(receipt.total,lang)}</strong>
-    <p>{words.delivery[lang]} · {receipt.shipping===0?tr('Gratuite','مجاني','Free')[lang]:money(receipt.shipping,lang)}<br/>{words.cod[lang]}</p>
+    <dl data-testid="receipt-totals" style={{display:"grid",gridTemplateColumns:"1fr auto",gap:"6px 16px",margin:0,textAlign:"start",padding:"12px 16px",borderRadius:12,background:"#fafaf9",border:"1px solid #e7e5e4"}}>
+      <dt>{tr('Sous-total','المجموع الفرعي','Subtotal')[lang]}</dt><dd style={{margin:0}}>{money(receipt.subtotal??receipt.total,lang)}</dd>
+      {receipt.discount>0&&<><dt style={{color:"#2F6B3A"}}>{receipt.offer_code?tr('Remise offre packs','تخفيض عرض الأزواج','Pack offer discount')[lang]:tr('Remise','تخفيض','Discount')[lang]}</dt><dd style={{margin:0,color:"#2F6B3A"}}>−{money(receipt.discount,lang)}</dd></>}
+      <dt>{words.delivery[lang]}</dt><dd style={{margin:0}}>{receipt.shipping===0?tr('Gratuite','مجاني','Free')[lang]:money(receipt.shipping,lang)}</dd>
+      <dt style={{fontWeight:800}}>{words.total[lang]}</dt><dd style={{margin:0,fontWeight:800}}>{money(receipt.total,lang)}</dd>
+    </dl>
+    <p>{words.cod[lang]}</p>
     <div className="receipt-actions">
       <Link className="button" href={'/'+lang}>{checkoutCopy.continue[lang]}</Link>
       <a className="button" data-testid="receipt-whatsapp" style={{background:"#15803d",color:"white"}} target="_blank" rel="noopener noreferrer" href={whatsappLink(contact.whatsapp,supportMessage(lang,{id:receipt.id,tracking_code:receipt.tracking_code}))}>{tr('Contactez-nous sur WhatsApp','تواصلوا معنا عبر واتساب','Contact us on WhatsApp')[lang]}</a>

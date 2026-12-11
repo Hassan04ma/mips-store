@@ -10,6 +10,9 @@ export interface LocalizedText {
 
 export interface ProductAngleImage {
   url: string;
+  /** 800x800 WebP for cards and thumbnails; url is the large zoom image. */
+  thumb?: string;
+  alt?: LocalizedText;
   label: LocalizedText;
   cropPreset?: 'full' | 'stitching' | 'buckle' | 'cork' | 'mirror';
 }

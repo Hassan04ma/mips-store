@@ -284,3 +284,51 @@ test('Order tracking codes, status history and private phone lookup',async()=>{
     await db.close()
   }
 })
+
+test('Pack offers: server pricing, coupon rule, checkout v2 and offers admin access',async()=>{
+  const db=new PGlite()
+  try{
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+    create table storage.objects(id uuid,bucket_id text); alter table storage.objects enable row level security;`)
+    const dir=new URL('../supabase/migrations/',import.meta.url)
+    for(const file of (await readdir(dir)).sort())await db.exec(await readFile(new URL(file,dir),'utf8'))
+    await db.exec("update public.variants set price=220,stock=10,active=true")
+    const quote=async(items,coupon='')=>(await db.query('select public.mips_quote_v2($1::jsonb,$2) as q',[JSON.stringify(items),coupon])).rows[0].q
+    assert.equal((await quote([{sku:'MIPS-NOIR-40',qty:1}])).total,220)
+    assert.equal((await quote([{sku:'MIPS-NOIR-40',qty:1},{sku:'MIPS-BEIGE-42',qty:1}])).total,399)
+    assert.equal((await quote([{sku:'MIPS-NOIR-40',qty:1},{sku:'MIPS-BEIGE-42',qty:1},{sku:'MIPS-OLIVE-44',qty:1}])).total,499)
+    assert.equal((await quote([{sku:'MIPS-MARRON-43',qty:6}])).total,998)
+    await assert.rejects(quote([{sku:'MIPS-NOIR-40',qty:2}],'MIPS10'),/coupon_not_combinable/)
+    assert.equal((await quote([{sku:'MIPS-NOIR-40',qty:1}],'MIPS10')).total,198)
+    // The live checkout function is unchanged until the new storefront is published.
+    assert.equal((await db.query("select public.mips_quote('[{\"sku\":\"MIPS-NOIR-40\",\"qty\":2}]','') as q")).rows[0].q.total,440)
+
+    const id=randomUUID(),items=JSON.stringify([{sku:'MIPS-NOIR-40',qty:1},{sku:'MIPS-BEIGE-42',qty:2}])
+    const placed=(await db.query("select public.checkout_mips_order_v2($1,'h','Sara Alaoui','0611112222','Agadir','Rue test 12','',$2::jsonb,499,null,'') as r",[id,items])).rows[0].r
+    assert.equal(placed.total,499)
+    assert.match(placed.tracking_code,/^MIPS-\d{4}-\d{6}$/)
+    const again=(await db.query("select public.checkout_mips_order_v2($1,'h','Sara Alaoui','0611112222','Agadir','Rue test 12','',$2::jsonb,499,null,'') as r",[id,items])).rows[0].r
+    assert.equal(again.total,499)
+    assert.deepEqual((await db.query("select sku,stock from public.variants where sku in ('MIPS-NOIR-40','MIPS-BEIGE-42') order by sku")).rows,[{sku:'MIPS-BEIGE-42',stock:8},{sku:'MIPS-NOIR-40',stock:9}])
+    const row=(await db.query('select subtotal,discount,total,offer_code from public.orders where id=$1',[id])).rows[0]
+    assert.deepEqual(row,{subtotal:660,discount:161,total:499,offer_code:'packs-2026'})
+    await assert.rejects(db.query("select public.checkout_mips_order_v2($1,'h2','Omar','0700001111','Fès','Rue 2 test','','[{\"sku\":\"MIPS-NOIR-40\",\"qty\":2}]'::jsonb,440,null,'')",[randomUUID()]),/price_changed/)
+
+    await assert.rejects(db.query(`update public.offers set tiers='[{"qty":1,"total":5}]'`),/invalid_tiers/)
+    const owner=randomUUID(),fulfil=randomUUID()
+    await db.query('insert into auth.users values ($1),($2)',[owner,fulfil])
+    await db.query("insert into public.staff values ($1,'owner'),($2,'fulfillment')",[owner,fulfil])
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[fulfil])
+    await db.exec('set role authenticated')
+    assert.equal((await db.query('select * from public.offers')).rows.length,0,'fulfillment staff cannot see offers')
+    await db.exec('reset role')
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+    await db.exec('set role authenticated')
+    assert.equal((await db.query("update public.offers set active=false where code='packs-2026' returning code")).rows.length,1)
+    await db.exec('reset role; set role anon')
+    await assert.rejects(db.query('select * from public.offers'),/permission denied/)
+  }finally{await db.close()}
+})

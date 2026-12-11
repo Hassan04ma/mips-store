@@ -37,7 +37,8 @@ test('size, quantity, every color and its photographs',async({page})=>{
   }
   await page.getByRole('button',{name:'Quantity +'}).click()
   await expect(page.getByRole('spinbutton',{name:'Quantity'})).toHaveValue('2')
-  await expect(page.locator('.checkout-form strong')).toContainText('440')
+  // Two pairs use the pack price computed by the server.
+  await expect(page.locator('.checkout-form strong')).toContainText('399')
 })
 
 test('mobile inline checkout, persistence, staff tools and access control',async({page,request,browser},info)=>{
@@ -77,12 +78,13 @@ test('mobile inline checkout, persistence, staff tools and access control',async
     const line=page.getByRole('listitem').filter({hasText:'Size 42 · Quantity 2'})
     await expect(line).toBeVisible()
     await expect(line.locator('img')).toHaveAttribute('src',/beige/)
-    await expect(page.getByText(/Total · .*440/)).toBeVisible()
+    await expect(page.getByTestId('receipt-totals')).toContainText('399')
+    await expect(page.getByTestId('receipt-totals')).toContainText('−41')
     await page.reload()
     await expect(page.getByText(receipt.id)).toBeVisible()
     const rows=await db.from('orders').select('id,total,shipping,city,order_items(sku,quantity)').eq('phone',testPhone)
     expect(rows.error).toBeNull()
-    expect(rows.data).toEqual([{id:receipt.id,total:440,shipping:0,city:'Aït Baha',order_items:[{sku,quantity:2}]}])
+    expect(rows.data).toEqual([{id:receipt.id,total:399,shipping:0,city:'Aït Baha',order_items:[{sku,quantity:2}]}])
     expect((await db.from('variants').select('stock').eq('sku',sku).single()).data?.stock).toBe(3)
     expect((await request.get('/api/admin/orders/export')).status()).toBe(403)
     const outsider=await browser.newContext({baseURL:'http://127.0.0.1:3210'})
@@ -135,7 +137,7 @@ test('mobile inline checkout, persistence, staff tools and access control',async
     await ready.locator('summary').click()
     await ready.getByRole('button',{name:'العربية'}).click()
     await ready.getByRole('button',{name:'Shipped',exact:true}).click()
-    await expect(ready.locator('textarea')).toHaveValue(/تم شحن طلبكم/)
+    await expect(ready.locator('textarea')).toHaveValue(/تم شحن طلبيتكم/)
     await card.getByText(/Status history/).click()
     await expect(card).toContainText('New order')
   }finally{

@@ -1,0 +1,242 @@
+[
+ {
+  "report": "lh-preview-fr-account-desktop",
+  "performance": 100,
+  "accessibility": 100,
+  "best-practices": 100,
+  "seo": 66,
+  "LCP": "0.8 s",
+  "CLS": "0.004",
+  "TBT": "0 ms",
+  "lcpElement": "<h1 class=\"v4m-title\">",
+  "heavy": [
+   "3f59deov-4q1z.js 73KB",
+   "mips-logo-transparent.png 65KB",
+   "2tey9k5vj17bk.js 38KB",
+   "2p1zki6qbc2c8.js 35KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-preview-fr-account-mobile",
+  "performance": 99,
+  "accessibility": 100,
+  "best-practices": 96,
+  "seo": 66,
+  "LCP": "1.7 s",
+  "CLS": "0",
+  "TBT": "20 ms",
+  "lcpElement": "<img src=\"/assets/mips-logo-transparent.webp\" alt=\"MIPS STORE\" width=\"150\" height=\"50\">",
+  "heavy": [
+   "3f59deov-4q1z.js 73KB",
+   "mips-logo-transparent.png 65KB",
+   "2tey9k5vj17bk.js 38KB",
+   "2p1zki6qbc2c8.js 35KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-preview-fr-desktop",
+  "performance": 97,
+  "accessibility": 93,
+  "best-practices": 100,
+  "seo": 69,
+  "LCP": "1.2 s",
+  "CLS": "0",
+  "TBT": "0 ms",
+  "lcpElement": "<img src=\"/assets/editorial/hero-duo-architectural.webp\" loading=\"eager\" fetchpriority=\"high\" decoding=\"async\" width=\"1376\" height=\"768\" alt=\"L’icône en suède &",
+  "heavy": [
+   "34c21881-ff96-4418-bcf5-f0e964b0a65d.webp 145KB",
+   "Sabot_en_daim_brun__vue_rapproch_e-4_8ac58671.webp 126KB",
+   "editorial-stitch-closeup.webp 125KB",
+   "slider-wearing-olive.webp 125KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-preview-fr-mobile",
+  "performance": 71,
+  "accessibility": 93,
+  "best-practices": 100,
+  "seo": 69,
+  "LCP": "3.7 s",
+  "CLS": "0",
+  "TBT": "720 ms",
+  "lcpElement": "<img src=\"/assets/editorial/hero-duo-architectural.webp\" loading=\"eager\" fetchpriority=\"high\" decoding=\"async\" width=\"1376\" height=\"768\" alt=\"L’icône en suède &",
+  "heavy": [
+   "34c21881-ff96-4418-bcf5-f0e964b0a65d.webp 145KB",
+   "Sabot_en_daim_brun__vue_rapproch_e-4_8ac58671.webp 126KB",
+   "editorial-stitch-closeup.webp 125KB",
+   "slider-wearing-olive.webp 125KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-preview-fr-product-olive-desktop",
+  "performance": 97,
+  "accessibility": 96,
+  "best-practices": 100,
+  "seo": 69,
+  "LCP": "1.1 s",
+  "CLS": "0",
+  "TBT": "0 ms",
+  "lcpElement": "<img src=\"https://hnlkcbplsgjkydrhgmvu.supabase.co/storage/v1/object/public/mips-med…\" srcset=\"https://hnlkcbplsgjkydrhgmvu.supabase.co/storage/v1/object/public",
+  "heavy": [
+   "f81e69ba-32be-4f46-81e2-0e4ef0fca90f.webp 88KB",
+   "3f59deov-4q1z.js 73KB",
+   "f154ca86-c1ab-42eb-959f-6feffc97a172.webp 61KB",
+   "2p1g0m2q75d2y.js 59KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-preview-fr-product-olive-mobile",
+  "performance": 82,
+  "accessibility": 96,
+  "best-practices": 100,
+  "seo": 69,
+  "LCP": "3.9 s",
+  "CLS": "0",
+  "TBT": "20 ms",
+  "lcpElement": "<img src=\"https://hnlkcbplsgjkydrhgmvu.supabase.co/storage/v1/object/public/mips-med…\" srcset=\"https://hnlkcbplsgjkydrhgmvu.supabase.co/storage/v1/object/public",
+  "heavy": [
+   "f81e69ba-32be-4f46-81e2-0e4ef0fca90f.webp 88KB",
+   "3f59deov-4q1z.js 73KB",
+   "f154ca86-c1ab-42eb-959f-6feffc97a172.webp 61KB",
+   "2p1g0m2q75d2y.js 59KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-prod-fr-account-desktop",
+  "performance": 99,
+  "accessibility": 100,
+  "best-practices": 100,
+  "seo": 66,
+  "LCP": "0.9 s",
+  "CLS": "0",
+  "TBT": "0 ms",
+  "lcpElement": "<p style=\"margin: 0px;\">",
+  "heavy": [
+   "3f59deov-4q1z.js 73KB",
+   "mips-logo-transparent.png 65KB",
+   "2tey9k5vj17bk.js 38KB",
+   "0s-9peuo-ygl6.js 35KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-prod-fr-account-mobile",
+  "performance": 92,
+  "accessibility": 100,
+  "best-practices": 100,
+  "seo": 66,
+  "LCP": "3.0 s",
+  "CLS": "0",
+  "TBT": "20 ms",
+  "lcpElement": "<p style=\"margin: 0px;\">",
+  "heavy": [
+   "3f59deov-4q1z.js 73KB",
+   "mips-logo-transparent.png 65KB",
+   "2tey9k5vj17bk.js 38KB",
+   "0s-9peuo-ygl6.js 35KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-prod-fr-desktop",
+  "performance": 97,
+  "accessibility": 90,
+  "best-practices": 100,
+  "seo": 69,
+  "LCP": "1.3 s",
+  "CLS": "0",
+  "TBT": "0 ms",
+  "lcpElement": "<img src=\"/assets/editorial/hero-duo-architectural.webp\" loading=\"eager\" fetchpriority=\"high\" decoding=\"async\" width=\"1376\" height=\"768\" alt=\"L’icône en suède &",
+  "heavy": [
+   "34c21881-ff96-4418-bcf5-f0e964b0a65d.webp 145KB",
+   "Sabot_en_daim_brun__vue_rapproch_e-4_8ac58671.webp 126KB",
+   "editorial-stitch-closeup.webp 125KB",
+   "slider-wearing-olive.webp 125KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-prod-fr-mobile",
+  "performance": 82,
+  "accessibility": 90,
+  "best-practices": 100,
+  "seo": 69,
+  "LCP": "4.7 s",
+  "CLS": "0",
+  "TBT": "30 ms",
+  "lcpElement": "<img src=\"/assets/editorial/hero-duo-architectural.webp\" loading=\"eager\" fetchpriority=\"high\" decoding=\"async\" width=\"1376\" height=\"768\" alt=\"L’icône en suède &",
+  "heavy": [
+   "34c21881-ff96-4418-bcf5-f0e964b0a65d.webp 145KB",
+   "Sabot_en_daim_brun__vue_rapproch_e-4_8ac58671.webp 126KB",
+   "editorial-stitch-closeup.webp 125KB",
+   "slider-wearing-olive.webp 125KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-prod-fr-product-olive-desktop",
+  "performance": 98,
+  "accessibility": 93,
+  "best-practices": 100,
+  "seo": 69,
+  "LCP": "1.1 s",
+  "CLS": "0",
+  "TBT": "0 ms",
+  "lcpElement": "<img src=\"https://hnlkcbplsgjkydrhgmvu.supabase.co/storage/v1/object/public/mips-med…\" srcset=\"https://hnlkcbplsgjkydrhgmvu.supabase.co/storage/v1/object/public",
+  "heavy": [
+   "f81e69ba-32be-4f46-81e2-0e4ef0fca90f.webp 88KB",
+   "3f59deov-4q1z.js 73KB",
+   "f154ca86-c1ab-42eb-959f-6feffc97a172.webp 61KB",
+   "1k_vstuhgt6ar.js 59KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ },
+ {
+  "report": "lh-prod-fr-product-olive-mobile",
+  "performance": 83,
+  "accessibility": 93,
+  "best-practices": 100,
+  "seo": 69,
+  "LCP": "4.5 s",
+  "CLS": "0",
+  "TBT": "50 ms",
+  "lcpElement": "<img src=\"https://hnlkcbplsgjkydrhgmvu.supabase.co/storage/v1/object/public/mips-med…\" srcset=\"https://hnlkcbplsgjkydrhgmvu.supabase.co/storage/v1/object/public",
+  "heavy": [
+   "f81e69ba-32be-4f46-81e2-0e4ef0fca90f.webp 88KB",
+   "3f59deov-4q1z.js 73KB",
+   "f154ca86-c1ab-42eb-959f-6feffc97a172.webp 61KB",
+   "1k_vstuhgt6ar.js 59KB"
+  ],
+  "seoFails": [
+   "is-crawlable"
+  ]
+ }
+]

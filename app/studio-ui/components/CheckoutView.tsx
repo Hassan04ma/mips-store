@@ -127,6 +127,11 @@ export const CheckoutView:React.FC<CheckoutViewProps>=({items,product,delivery,l
           {t.checkout.title}
         </h1>
         <p className="text-sm text-[#5C574F] mt-1">{t.checkout.subtitle}</p>
+        {!customer && (
+          <a href={`/${locale}/account?next=checkout`} data-testid="checkout-sign-in" className="inline-block mt-2 text-xs font-semibold underline underline-offset-4 text-[#141413]">
+            {locale === 'ar' ? 'لديك حساب؟ سجّل الدخول لملء معلوماتك تلقائياً' : locale === 'en' ? 'Have an account? Sign in to fill in your details' : 'Déjà client ? Connectez-vous pour remplir vos informations'}
+          </a>
+        )}
       </div>
 
       {items.length === 0 ? (

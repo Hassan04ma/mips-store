@@ -10,6 +10,7 @@ import {labels} from '@/lib/experience'
 import {orderNumber,supportMessage,whatsappLink} from '@/lib/whatsapp-messages'
 import {FavoritesView,type FavoriteProduct} from './favorites-view'
 import {PrintButton,ReorderButton} from './account-client'
+import {PasswordField} from './password-field'
 
 export const accountViews=['dashboard','profile','orders','track','favorites','addresses','returns','reviews','security'] as const
 type View=typeof accountViews[number]
@@ -54,6 +55,8 @@ const T={
   trackIntro:tr('Suivez vos commandes en un clic, ou utilisez votre numéro de suivi et votre téléphone.','تتبع طلباتك بنقرة، أو استعمل رقم التتبع ورقم هاتفك.','Track your orders in one click, or use your tracking number and phone.'),
   trackForm:tr('Suivre avec un numéro','التتبع برقم','Track with a number'),menu:tr('Menu du compte','قائمة الحساب','Account menu'),
   saved:tr('Enregistré.','تم الحفظ.','Saved.'),
+  fromCheckout:tr('Connectez-vous pour retrouver vos informations, puis terminez votre commande.','سجّل الدخول لاسترجاع معلوماتك، ثم أكمل طلبك.','Sign in to reuse your details, then finish your order.'),
+  backShop:tr('Retour à la boutique','العودة إلى المتجر','Back to the shop'),backCheckout:tr('Retour à la commande','العودة إلى الطلب','Back to checkout'),
   benefitsTitle:tr('Votre espace MIPS STORE','فضاؤك في MIPS STORE','Your MIPS STORE space'),
   benefitOrders:tr('Suivez toutes vos commandes en un clic','تتبع جميع طلباتك بنقرة واحدة','Track all your orders in one click'),
   benefitAddresses:tr('Enregistrez vos adresses pour commander plus vite','احفظ عناوينك لتطلب بسرعة أكبر','Save your addresses to order faster'),
@@ -111,20 +114,20 @@ export async function Account({lang,query,products,variants=[],whatsapp=''}:{lan
   const errorText=query.error?(errors[query.error]??words.error)[lang]:null
   const message=<>{errorText&&<p role="alert" className="acct-alert">{errorText}</p>}{query.sent&&<p role="status" className="acct-ok">{labels.checkMail[lang]}</p>}
     {(query.saved||query.deleted)&&<p role="status" className="acct-ok">✓ {(query.deleted?T.deleted:T.saved)[lang]}</p>}</>
-  if(!client||!user)return <div className="acct-auth">
+  const next=['checkout','account'].includes(query.next??'')?query.next!:''
+  const keep=next?'&next='+next:''
+  if(!client||!user)return <div className="acct-auth" data-testid="account-auth-page">
     <form className="acct-card stack" action={accountAuth.bind(null,lang,authMode)} data-testid="account-auth">
-      <img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="120" height="40"/>
-      <h2>{labels[authMode][lang]}</h2>{message}
+      <h2>{labels[authMode][lang]}</h2>
+      {next==='checkout'&&<p className="acct-hint">{T.fromCheckout[lang]}</p>}
+      {message}
+      <input type="hidden" name="next" value={next}/>
       <label>Email<input name="email" type="email" maxLength={254} autoComplete="email" required/></label>
-      {authMode!=='recover'&&<label>{labels.password[lang]}<input name="password" type="password" minLength={12} maxLength={128} autoComplete={authMode==='register'?'new-password':'current-password'} required/></label>}
-      <button className="acct-button" disabled={!client}>{labels[authMode][lang]}</button>
-      <div className="account-links">{(['login','register','recover'] as const).filter(v=>v!==authMode).map(v=><Link key={v} href={url+'?mode='+v}>{labels[v][lang]}</Link>)}</div>
+      {authMode!=='recover'&&<PasswordField label={labels.password[lang]} lang={lang} autoComplete={authMode==='register'?'new-password':'current-password'}/>}
+      <button className="acct-button acct-wide" disabled={!client}>{labels[authMode][lang]}</button>
+      <div className="account-links">{(['login','register','recover'] as const).filter(v=>v!==authMode).map(v=><Link key={v} href={url+'?mode='+v+keep}>{labels[v][lang]}</Link>)}</div>
     </form>
-    <aside className="acct-card acct-benefits" aria-labelledby="account-benefits">
-      <h2 id="account-benefits">{T.benefitsTitle[lang]}</h2>
-      <ul>{[T.benefitOrders,T.benefitAddresses,T.benefitFavorites,T.benefitReturns].map((item,index)=><li key={index}><span aria-hidden="true">✓</span>{item[lang]}</li>)}</ul>
-      <div className="acct-row"><Link className="acct-button secondary" href={'/'+lang+'/wishlist'}>♡ {T.favorites[lang]}</Link><Link className="acct-button secondary" href={'/'+lang+'/tracking'}>{T.track[lang]}</Link></div>
-    </aside>
+    <p className="acct-auth-foot"><Link href={'/'+lang+(next==='checkout'?'/checkout':'')}>← {(next==='checkout'?T.backCheckout:T.backShop)[lang]}</Link> · <Link href={'/'+lang+'/wishlist'}>♡ {T.favorites[lang]}</Link> · <Link href={'/'+lang+'/tracking'}>{T.track[lang]}</Link></p>
   </div>
 
   const jar=await cookies()

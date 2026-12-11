@@ -52,3 +52,28 @@ export function V4Shell({lang,path,contact,title,children}:{lang:Lang;path:strin
     <a className="v4-whatsapp" href={'https://wa.me/'+contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><Icon name="chat"/></a>
   </div>
 }
+
+const mini={
+  back:tr('Retour à la boutique','العودة إلى المتجر','Back to the shop'),
+  privacy:tr('Confidentialité','الخصوصية','Privacy'),terms:tr('Conditions','الشروط','Terms'),returns:tr('Retours','الإرجاع','Returns'),
+}
+
+/** Minimal page for account, favourites and order tracking: logo centred at the top, no menus, no dark footer. */
+export function MinimalShell({lang,path,contact,title,children,wide}:{lang:Lang;path:string[];contact:Contact;title:string;children:ReactNode;wide?:boolean}){
+  const base='/'+lang
+  const current=path.join('/')
+  return <div className="v4m" data-testid="minimal-shell">
+    <div className="v4m-top">
+      <Link className="v4m-back" href={base}>← {mini.back[lang]}</Link>
+      <Link className="v4m-logo" href={base} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width={150} height={50}/></Link>
+      <span className="v4-langs v4m-langs">{(['fr','ar','en'] as const).map(code=><a key={code} href={'/'+code+(current?'/'+current:'')} hrefLang={code} aria-current={code===lang?'page':undefined}>{code==='ar'?'ع':code.toUpperCase()}</a>)}</span>
+    </div>
+    <main id="main" className={'v4m-main'+(wide?' wide':'')}>
+      <h1 className="v4m-title">{title}</h1>
+      {children}
+    </main>
+    <p className="v4m-foot"><span>© {year()} MIPS STORE</span>
+      <Link href={base+'/pages/returns'}>{mini.returns[lang]}</Link><Link href={base+'/pages/privacy'}>{mini.privacy[lang]}</Link><Link href={base+'/pages/terms'}>{mini.terms[lang]}</Link></p>
+    <a className="v4-whatsapp" href={'https://wa.me/'+contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><Icon name="chat"/></a>
+  </div>
+}

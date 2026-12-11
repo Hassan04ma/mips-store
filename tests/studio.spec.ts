@@ -548,7 +548,13 @@ test('customer account: old account and new account, favourites sync, orders, ad
     await page.reload()
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Mot de passe').fill(password)
+    // The password can be shown before signing in; after signing in the customer goes back to the store.
+    await page.getByTestId('password-toggle').click()
+    await expect(page.getByLabel('Mot de passe')).toHaveAttribute('type','text')
     await page.locator('form').filter({has:page.getByLabel('Mot de passe')}).getByRole('button',{name:'Se connecter'}).click()
+    await expect(page).toHaveURL(/\/fr$/)
+    expect(await page.evaluate(()=>localStorage.getItem('mips_favorites_v2'))).toContain('noir')
+    await page.goto('/fr/account')
     await expect(page.getByTestId('account-shell')).toBeVisible()
     await expect(page.getByTestId('account-welcome')).toContainText('Sara QA')
     await expect(page.getByTestId('account-order')).toContainText('Sabot MIPS')
@@ -635,18 +641,28 @@ test('old store pages redirect to the new design, keeping campaign parameters, a
 })
 
 test('v4 shell, trust items, customer reviews slider and more models on the product page',async({page})=>{
-  // Account and favourites pages: own header (not the old one), title never hidden behind it.
-  for(const path of ['/fr/account','/fr/wishlist','/ar/pages/returns']){
+  // Account, favourites and tracking: logo centred at the top, no menus, no dark footer, WhatsApp button kept.
+  for(const path of ['/fr/account','/fr/wishlist','/fr/tracking','/ar/account','/en/wishlist']){
     await page.goto(path)
-    await expect(page.locator('.v4-header')).toBeVisible()
-    await expect(page.locator('header.top')).toHaveCount(0)
-    const header=(await page.locator('.v4-header').boundingBox())!,title=(await page.locator('.v4-title').boundingBox())!
-    expect(title.y,path).toBeGreaterThanOrEqual(header.y+header.height)
+    await expect(page.getByTestId('minimal-shell'),path).toBeVisible()
+    await expect(page.locator('header.top, .v4-header, .v4-footer, footer')).toHaveCount(0)
+    await expect(page.locator('.v4m-logo img')).toBeVisible()
+    await expect(page.locator('.v4-whatsapp')).toHaveAttribute('href','https://wa.me/212663368805')
+    await expect(page.getByRole('link',{name:/Retour à la boutique|العودة إلى المتجر|Back to the shop/}).first()).toBeVisible()
+    const logo=(await page.locator('.v4m-logo').boundingBox())!,title=(await page.locator('.v4m-title').boundingBox())!
+    expect(title.y,path).toBeGreaterThanOrEqual(logo.y+logo.height)
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path).toBe(true)
   }
-  await page.goto('/fr/account')
+  // Information pages keep the full v4 header and footer.
+  await page.goto('/ar/pages/returns')
+  await expect(page.locator('.v4-header')).toBeVisible()
+  await expect(page.locator('header.top')).toHaveCount(0)
+  await page.goto('/fr/account?next=checkout')
   await expect(page.getByTestId('favorites-list')).toHaveCount(0)
   await expect(page.getByRole('link',{name:'♡ Mes favoris'})).toHaveAttribute('href','/fr/wishlist')
+  await expect(page.locator('input[name=next]')).toHaveValue('checkout')
+  await expect(page.getByRole('link',{name:'← Retour à la commande'})).toHaveAttribute('href','/fr/checkout')
+  await expect(page.getByRole('link',{name:'Créer un compte'})).toHaveAttribute('href','/fr/account?mode=register&next=checkout')
 
   await page.goto('/fr')
   await expect(page.getByTestId('trust-grid').first().locator('li')).toHaveCount(6)

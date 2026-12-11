@@ -12,7 +12,8 @@ import {Benefits,Faq,Footer,ReviewSection} from '@/app/store-sections'
 import {defaultFaq,refinements} from '@/lib/refinement'
 import {Account,favoriteProducts,productThumbs} from '@/app/account'
 import {FavoritesView} from '@/app/favorites-view'
-import {V4Shell} from '@/app/v4-shell'
+import {MinimalShell,V4Shell} from '@/app/v4-shell'
+import {languages,ogLocale} from '@/lib/seo'
 import {WishButton} from '@/app/wishlist'
 import {Announcement,Icon} from '@/app/components'
 import {labels,pages,type StorePage} from '@/lib/experience'
@@ -24,7 +25,8 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
   if(!isLang(lang))return {}
   const path=route.length?'/'+route.join('/'):''
   const key=sectionKeys[route[0] as keyof typeof sectionKeys]??'home'
-  if(['admin','thank-you','account','checkout','cart'].includes(route[0]))return {title:route[0]==='thank-you'?checkoutCopy.receipt[lang]:words[key][lang],robots:{index:false,follow:false}}
+  // Private pages are never indexed (account, favourites, cart, checkout, tracking, admin, confirmation).
+  if(['admin','thank-you','account','checkout','cart','wishlist','tracking'].includes(route[0]))return {title:route[0]==='thank-you'?checkoutCopy.receipt[lang]:route[0]==='wishlist'?labels.wishlist[lang]:route[0]==='tracking'?words.track[lang]:extras[route[0] as keyof typeof extras]?.[lang]??words[key][lang],robots:{index:false,follow:false}}
   const data=await storefront()
   const selected=route[0]==='product'?data.products.find(p=>p.slug===route[1]):undefined
   const title=route[0]==='product'?(selected?.seo_title?.[lang]||selected?.title[lang]||words.shop[lang]):
@@ -32,7 +34,9 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
     extras[route[0] as keyof typeof extras]?.[lang]??(route.length?words[key][lang]:data.seo.title[lang])
   const canonical='/'+lang+path
   const description=selected?.seo_description?.[lang]||selected?.description[lang]||data.seo.description[lang]
-  return {title,description,keywords:selected?.tags,alternates:{canonical,languages:Object.fromEntries(locales.map(l=>[l,'/'+l+path]))},openGraph:{title,description,images:selected?.media.filter(m=>!isVideo(m)).slice(0,4)??['/assets/hero.jpg']}}
+  const images=selected?productThumbs(selected).thumb:'/assets/hero.jpg'
+  return {title,description,keywords:selected?.tags,alternates:{canonical,languages:languages(path)},
+    openGraph:{type:'website',siteName:'MIPS STORE',locale:ogLocale[lang],url:canonical,title,description,images:[images]},twitter:{card:'summary_large_image',title,description,images:[images]}}
 }
 function List({products,variants,lang}:{products:Product[];variants:Variant[];lang:Lang}){
   if(!products.length)return <p>{words.empty[lang]}</p>
@@ -64,13 +68,9 @@ export default async function Page({params,searchParams}:Props){
   if(section==='admin')return <Admin lang={lang} query={query}/>
   const data=await storefront(),base='/'+lang
   if(section==='thank-you')return <Receipt lang={lang} contact={data.contact}/>
-  if(section==='tracking')return <main style={{minHeight:'100dvh',background:'#f7f7f5',display:'grid',placeItems:'center',padding:'24px 16px'}}>
-    <section style={{width:'100%',maxWidth:640,background:'#fff',border:'1px solid #e5e7eb',borderRadius:20,padding:'24px 16px',boxSizing:'border-box'}}>
-      <a href={base} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="132" height="44" style={{objectFit:'contain',display:'block',margin:'0 auto 24px'}}/></a>
-      <h1 style={{textAlign:'center',fontSize:24}}>{words.track[lang]}</h1>
-      <OrderTracker lang={lang} support={data.contact.whatsapp} initialCode={typeof query.code==='string'&&/^MIPS-\d{4}-\d{6,9}$/i.test(query.code)?query.code.toUpperCase():''}/>
-    </section>
-  </main>
+  if(section==='tracking')return <MinimalShell lang={lang} path={route} contact={data.contact} title={words.track[lang]}>
+    <section className="v4m-tracking"><OrderTracker lang={lang} support={data.contact.whatsapp} initialCode={typeof query.code==='string'&&/^MIPS-\d{4}-\d{6,9}$/i.test(query.code)?query.code.toUpperCase():''}/></section>
+  </MinimalShell>
   const product=section==='product'?data.products.find(p=>p.slug===slug):undefined
   const category=section==='categories'&&slug?data.categories.find(c=>c.slug===slug):undefined
   if(section==='product'&&!product||section==='categories'&&slug&&!category)notFound()
@@ -106,10 +106,15 @@ export default async function Page({params,searchParams}:Props){
     ...(variants.length?{offers:variants.map(v=>({'@type':'Offer',priceCurrency:'MAD',price:v.price,sku:v.sku,availability:'https://schema.org/'+(v.stock?'InStock':'OutOfStock')}))}:{})}:
     {'@context':'https://schema.org','@type':'Organization',name:'MIPS STORE',logo:'/assets/mips-logo-transparent.png',email:data.contact.email,sameAs:[data.contact.instagram,data.contact.tiktok]}
   // Account, favourites and information pages use the v4 store shell (the old header and footer are gone there).
-  if(process.env.STORE_FRONTEND!=='legacy'&&['account','wishlist','pages'].includes(section)){
+  if(process.env.STORE_FRONTEND!=='legacy'&&section==='account')return <MinimalShell lang={lang} path={route} contact={data.contact} title={title} wide>
+    <Account lang={lang} query={query} products={data.products} variants={data.variants} whatsapp={data.contact.whatsapp}/>
+  </MinimalShell>
+  if(process.env.STORE_FRONTEND!=='legacy'&&section==='wishlist')return <MinimalShell lang={lang} path={route} contact={data.contact} title={title} wide>
+    <FavoritesView lang={lang} products={favoriteProducts(data.products,data.variants)} signedIn={Boolean(wishUser)}/>
+    <p className="acct-auth-foot"><Link href={base+'#catalog-section'}>← {words.shop[lang]}</Link> · <Link href={base+'/account?view=favorites'}>{labels.account[lang]}</Link></p>
+  </MinimalShell>
+  if(process.env.STORE_FRONTEND!=='legacy'&&section==='pages'){
     return <V4Shell lang={lang} path={route} contact={data.contact} title={title}>
-      {section==='account'&&<Account lang={lang} query={query} products={data.products} variants={data.variants} whatsapp={data.contact.whatsapp}/>}
-      {section==='wishlist'&&<FavoritesView lang={lang} products={favoriteProducts(data.products,data.variants)} signedIn={Boolean(wishUser)}/>}
       {storedPage&&<article className="legal stack v4-legal">
             {!storedPage.approved&&<p className="draft">{labels.draft[lang]}</p>}
             {storedPage.slug==='faq'?<Faq lang={lang} items={data.home.faq??defaultFaq} heading={false}/>:<p>{storedPage.body[lang]}</p>}

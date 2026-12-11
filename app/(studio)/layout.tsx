@@ -7,6 +7,7 @@ import {PreviewBadge} from '@/app/preview-badge'
 
 export const metadata:Metadata={
   title:{default:'MIPS STORE',template:'%s | MIPS STORE'},
+  ...(process.env.NEXT_PUBLIC_SITE_URL?{metadataBase:new URL(process.env.NEXT_PUBLIC_SITE_URL)}:{}),
   robots:{index:process.env.STORE_INDEXING==='1',follow:process.env.STORE_INDEXING==='1'},
   icons:{icon:'/assets/logo-emblem-transparent.png'},
 }

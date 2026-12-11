@@ -1,0 +1,50 @@
+name: preview-audit
+on:
+  push:
+    branches: [feature/store-v4]
+permissions:
+  contents: write
+  checks: read
+env:
+  PREVIEW_URL: https://store-v4-mips-store-staging.mipsstore-ma.workers.dev
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the Cloudflare preview build of this commit
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          for i in $(seq 1 60); do
+            state=$(gh api repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs --jq '[.check_runs[]|select(.name=="Workers Builds: mips-store-staging")|.status+":"+(.conclusion//"")][0]')
+            echo "$state"; case "$state" in completed:success) sleep 20; exit 0;; completed:*) exit 1;; esac; sleep 15
+          done; exit 1
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Screens and layout at 320–1920 px
+        env: {AUDIT_URL: '${{ env.PREVIEW_URL }}', AUDIT_OUT: audit}
+        run: node tests/audit/preview-audit.mjs
+      - name: Lighthouse (mobile and desktop)
+        run: |
+          CHROME=$(node -e "console.log(require('@playwright/test').chromium.executablePath())")
+          for page in fr fr/product/olive fr/account; do
+            name=$(echo $page | tr '/' '-')
+            npx -y lighthouse@12 "$PREVIEW_URL/$page" --chrome-path="$CHROME" --chrome-flags="--headless=new --no-sandbox" --output=json --output-path="audit/lh-$name-mobile.json" --only-categories=performance,accessibility,best-practices,seo --quiet || true
+            npx -y lighthouse@12 "$PREVIEW_URL/$page" --chrome-path="$CHROME" --chrome-flags="--headless=new --no-sandbox" --preset=desktop --output=json --output-path="audit/lh-$name-desktop.json" --only-categories=performance,accessibility,best-practices,seo --quiet || true
+          done
+          node -e "
+            const fs=require('fs');const rows=[];
+            for(const f of fs.readdirSync('audit').filter(f=>f.startsWith('lh-'))){const r=JSON.parse(fs.readFileSync('audit/'+f));
+              rows.push({report:f.replace('.json',''),...Object.fromEntries(Object.entries(r.categories).map(([k,v])=>[k,Math.round(v.score*100)])),
+                LCP:r.audits['largest-contentful-paint'].displayValue,CLS:r.audits['cumulative-layout-shift'].displayValue,TBT:r.audits['total-blocking-time'].displayValue,
+                seoFails:Object.values(r.audits).filter(a=>a.score===0&&r.categories.seo.auditRefs.some(ref=>ref.id===a.id)).map(a=>a.id)})}
+            fs.writeFileSync('audit/lighthouse.json',JSON.stringify(rows,null,1));console.log(JSON.stringify(rows,null,1))"
+          rm audit/lh-*.json
+      - name: Publish results to the audit-results branch
+        run: |
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          mv audit /tmp/audit && git checkout --orphan audit-results && git rm -rqf . && cp -r /tmp/audit/. . 
+          git add -A && git commit -qm "Preview audit ${{ github.sha }}" && git push -f origin audit-results

@@ -25,9 +25,12 @@ export async function saveAddress(lang:string,form:FormData){
   const {id,makeDefault,...fields}=value.data
   const existing=await client.from('customer_addresses').select('id').eq('user_id',user.id).limit(51)
   if(!id&&(existing.data?.length??0)>=50)redirect(back(lang,'addresses','&error=limit'))
-  const saved=id
-    ?await client.from('customer_addresses').update(fields).eq('id',id).eq('user_id',user.id).select('id').maybeSingle()
-    :await client.from('customer_addresses').insert({...fields,user_id:user.id}).select('id').maybeSingle()
+  const write=(values:Record<string,unknown>)=>id
+    ?client.from('customer_addresses').update(values).eq('id',id).eq('user_id',user.id).select('id').maybeSingle()
+    :client.from('customer_addresses').insert({...values,user_id:user.id}).select('id').maybeSingle()
+  let saved=await write(fields)
+  // Before migration 20261211200000 the table has only city and address: save those.
+  if(saved.error&&['PGRST204','42703'].includes(saved.error.code??''))saved=await write({city:fields.city,address:fields.address})
   if(saved.error||!saved.data)redirect(back(lang,'addresses','&error=database'))
   if(makeDefault||!existing.data?.length)await client.rpc('set_default_address',{p_id:saved.data.id})
   revalidatePath('/'+lang,'layout')

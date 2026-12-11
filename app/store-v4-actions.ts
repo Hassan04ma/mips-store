@@ -111,3 +111,14 @@ export async function saveWhatsappTemplates(lang:string,form:FormData){
   if(!result.data?.length)redirect(page(lang,'whatsapp')+'&error=forbidden')
   redirect(page(lang,'whatsapp')+'&saved=1')
 }
+
+/* ---------- Returns and exchanges ---------- */
+export async function updateReturnRequest(lang:string,id:string,form:FormData){
+  const user=await allowed(lang,'returns',['owner','fulfillment'])
+  const value=z.object({id:z.uuid(),status:z.enum(['requested','approved','rejected','completed']),staff_note:z.string().trim().max(400)})
+    .safeParse({id,status:form.get('status'),staff_note:form.get('staff_note')??''})
+  if(!value.success)redirect(page(lang,'returns')+'&error=validation')
+  const result=await user.client.from('return_requests').update({status:value.data.status,staff_note:value.data.staff_note||null,updated_at:new Date().toISOString()}).eq('id',value.data.id).select('id')
+  if(result.error||!result.data?.length)redirect(page(lang,'returns')+'&error='+(result.error?'database':'forbidden'))
+  redirect(page(lang,'returns')+'&saved=1')
+}

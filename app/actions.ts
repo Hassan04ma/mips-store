@@ -138,10 +138,15 @@ export async function updateReview(lang:string,id:string,form:FormData){
   const approved=form.getAll('approved').map(String)
   const values:Record<string,unknown>={...changes,author_name:changes.author_name||null}
   if(approved.length)values.approved=approved.includes('on')
+  // Public store reply (migration 20261211200000): only sent when the form shows the field.
+  if(form.has('reply')){
+    const reply=String(form.get('reply')??'').trim().slice(0,600)
+    values.reply=reply||null;values.replied_at=reply?new Date().toISOString():null
+  }
   let result=await user.client.from('product_reviews').update(values).eq('id',reviewId).select('id')
   if(result.error?.code==='PGRST204'){
     // author_name is added by migration 20261210120000; keep the other edits when it is not applied yet.
-    delete values.author_name
+    delete values.author_name;delete values.reply;delete values.replied_at
     result=await user.client.from('product_reviews').update(values).eq('id',reviewId).select('id')
   }
   if(result.error){

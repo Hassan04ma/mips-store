@@ -730,6 +730,23 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               )}
             </p>
           )}
+          {reviewCount > 0 && (
+            <ul className="grid gap-1 max-w-sm" data-testid="pdp-review-distribution" aria-label={locale === 'ar' ? 'توزيع التقييمات' : locale === 'fr' ? 'Répartition des notes' : 'Rating breakdown'}>
+              {[5, 4, 3, 2, 1].map((stars) => {
+                const count = colorReviews.filter((r) => r.rating === stars).length;
+                const share = Math.round((count / reviewCount) * 100);
+                return (
+                  <li key={stars} className="flex items-center gap-2 text-xs text-[#5C574F]">
+                    <span className="w-8 tabular-nums">{stars}★</span>
+                    <span className="flex-1 h-2 rounded-full bg-[#F1EBDF] overflow-hidden" aria-hidden="true">
+                      <span className="block h-full bg-[#B8892F] rounded-full" style={{ width: share + '%' }} />
+                    </span>
+                    <span className="w-10 text-end tabular-nums">{count}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {reviewCount === 0 ? (
             <p className="text-sm text-[#5C574F]">{t.reviews.noReviews}</p>
           ) : (
@@ -754,6 +771,12 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     <StarRow value={rev.rating} size="w-3.5 h-3.5" />
                   </div>
                   <p className="text-sm text-[#4A453E] whitespace-pre-line break-words">{rev.comment}</p>
+                  {rev.reply && (
+                    <div className="ms-4 ps-3 border-s-2 border-[#B8892F] bg-[#FBFAF8] rounded-e-lg py-2 pe-3" data-testid="pdp-review-reply">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-[#6E655A]">{locale === 'ar' ? 'رد MIPS STORE' : locale === 'fr' ? 'Réponse de MIPS STORE' : 'MIPS STORE reply'}</p>
+                      <p className="text-sm text-[#4A453E] whitespace-pre-line break-words">{rev.reply}</p>
+                    </div>
+                  )}
                   {rev.photoUrl && (
                     <a href={rev.photoUrl} target="_blank" rel="noopener noreferrer" className="inline-block">
                       <img

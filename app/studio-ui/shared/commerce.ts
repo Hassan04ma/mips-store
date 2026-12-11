@@ -122,6 +122,7 @@ export interface ReviewItem {
   approved: boolean;
   createdAt: string;
   photoUrl?: string;
+  reply?: string;
 }
 
 export type PolicySlug =

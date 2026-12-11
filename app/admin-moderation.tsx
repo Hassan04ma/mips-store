@@ -26,6 +26,7 @@ const text={
   author:tr('Nom affiché','الاسم المعروض','Display name'),
   rating:tr('Note','التقييم','Rating'),
   comment:tr('Commentaire','التعليق','Comment'),
+  reply:tr('Réponse publique de la boutique','رد المتجر العلني','Public store reply'),replyHint:tr('Merci pour votre avis…','شكراً على تقييمك…','Thank you for your review…'),
   publish:tr('Publié sur la boutique','منشور في المتجر','Published on the store'),
   anonymous:tr('Client vérifié','زبون موثّق','Verified customer'),
   backup:tr('Une copie de sauvegarde de chaque commande est conservée.','يتم الاحتفاظ بنسخة احتياطية من كل طلبية.','A backup copy of each order is kept.'),
@@ -83,7 +84,7 @@ export function OrderDelete({lang,action,id,back}:{lang:Lang;action:(form:FormDa
   </form>
 }
 
-type Review={id:string;product:string;rating:number;body:string;approved:boolean;photo_path:string|null;created_at:string;author_name?:string|null}
+type Review={id:string;product:string;rating:number;body:string;approved:boolean;photo_path:string|null;created_at:string;author_name?:string|null;reply?:string|null}
 
 function QuickAction({lang,action,id,op,label}:{lang:Lang;action:(form:FormData)=>void;id:string;op:'approve'|'hide'|'delete';label?:string}){
   return <form action={action} className="admin-inline-form">
@@ -106,6 +107,7 @@ function ReviewEditor({lang,review,edit}:{lang:Lang;review:Review;edit:(id:strin
       <label>{text.author[lang]}<input name="author_name" maxLength={60} defaultValue={review.author_name??''}/></label>
       <label>{text.rating[lang]}<select name="rating" defaultValue={String(review.rating)}>{[5,4,3,2,1].map(n=><option key={n} value={n}>{'★'.repeat(n)} {n}/5</option>)}</select></label>
       <label>{text.comment[lang]}<textarea name="body" required minLength={3} maxLength={800} rows={4} defaultValue={review.body}/></label>
+      {'reply' in review&&<label>{text.reply[lang]}<textarea name="reply" maxLength={600} rows={3} defaultValue={review.reply??''} placeholder={text.replyHint[lang]}/></label>}
       <input type="hidden" name="approved" value="off"/>
       <label className="admin-inline-check"><input type="checkbox" name="approved" value="on" defaultChecked={review.approved}/>{text.publish[lang]}</label>
       <SaveReview lang={lang}/>
@@ -138,6 +140,7 @@ export function ReviewModeration({lang,reviews,action,edit}:{lang:Lang;reviews:R
       <p className="admin-review-author">{r.author_name||text.anonymous[lang]}</p>
       <time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString(lang)}</time>
       <p>{r.body}</p>
+      {r.reply&&<blockquote className="admin-review-reply"><small>{text.reply[lang]}</small><p>{r.reply}</p></blockquote>}
       {r.photo_path&&<a href={'/api/review-photo/'+r.id}><img src={'/api/review-photo/'+r.id} alt="" width="180" height="180"/></a>}
       <div className="admin-review-actions">
         {r.approved?<QuickAction lang={lang} action={action} id={r.id} op="hide" label={text.hide[lang]}/>:<QuickAction lang={lang} action={action} id={r.id} op="approve" label={text.approve[lang]}/>}

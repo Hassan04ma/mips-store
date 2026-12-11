@@ -6,7 +6,7 @@ import {isLang} from '@/lib/content'
 import {session} from '@/lib/db'
 
 const back=(lang:string,view:string,extra='')=>'/'+(isLang(lang)?lang:'fr')+'/account?view='+view+extra
-async function customer(lang:string,view:string){
+async function customer(lang:string){
   const client=await session()
   const result=client?await client.auth.getUser():null
   if(!client||!result?.data.user)redirect('/'+(isLang(lang)?lang:'fr')+'/account?error=session')
@@ -16,7 +16,7 @@ const phone=z.string().trim().max(25).transform(value=>value.replace(/[\s().-]/g
   .pipe(z.string().regex(/^(0[5-7]\d{8})?$/))
 
 export async function saveAddress(lang:string,form:FormData){
-  const {client,user}=await customer(lang,'addresses')
+  const {client,user}=await customer(lang)
   const value=z.object({
     id:z.uuid().optional(),label:z.string().trim().max(40),city:z.string().trim().min(2).max(80),
     address:z.string().trim().min(5).max(240),phone,makeDefault:z.boolean(),
@@ -35,21 +35,21 @@ export async function saveAddress(lang:string,form:FormData){
 }
 
 export async function deleteAddress(lang:string,id:string){
-  const {client,user}=await customer(lang,'addresses')
+  const {client,user}=await customer(lang)
   if(!z.uuid().safeParse(id).success)redirect(back(lang,'addresses','&error=1'))
   const removed=await client.from('customer_addresses').delete().eq('id',id).eq('user_id',user.id).select('id')
   redirect(back(lang,'addresses',removed.error||!removed.data?.length?'&error=1':'&deleted=1'))
 }
 
 export async function setDefaultAddress(lang:string,id:string){
-  const {client}=await customer(lang,'addresses')
+  const {client}=await customer(lang)
   if(!z.uuid().safeParse(id).success)redirect(back(lang,'addresses','&error=1'))
   const result=await client.rpc('set_default_address',{p_id:id})
   redirect(back(lang,'addresses',result.error||!result.data?'&error=1':'&saved=1'))
 }
 
 export async function requestReturn(lang:string,form:FormData){
-  const {client,user}=await customer(lang,'returns')
+  const {client,user}=await customer(lang)
   const value=z.object({
     order_id:z.uuid(),kind:z.enum(['exchange','return']),reason:z.enum(['size','defect','different','changed_mind','other']),
     exchange_size:z.string().regex(/^(3[5-9]|4[0-9])$/).nullable(),details:z.string().trim().max(600),
@@ -62,7 +62,7 @@ export async function requestReturn(lang:string,form:FormData){
 }
 
 export async function changePassword(lang:string,form:FormData){
-  const {client,user}=await customer(lang,'security')
+  const {client,user}=await customer(lang)
   const value=z.object({current:z.string().min(1).max(128),next:z.string().min(12).max(128)}).safeParse({current:form.get('current'),next:form.get('next')})
   if(!value.success||!user.email)redirect(back(lang,'security','&error=validation'))
   const check=await client.auth.signInWithPassword({email:user.email,password:value.data.current})

@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useState} from 'react'
+import {useRouter} from 'next/navigation'
 import {loadCart,storeCart} from '@/lib/browser-cart'
 import {readFavorites,subscribeFavorites,writeFavorites} from '@/lib/favorites-client'
 import {track} from '@/lib/tracking-shared'
@@ -29,6 +30,7 @@ export function FavoritesView({lang,products,signedIn,initial=[]}:{lang:Lang;pro
   const [sizes,setSizes]=useState<Record<string,string>>({})
   const [notice,setNotice]=useState<Record<string,string>>({})
   const [synced,setSynced]=useState(false)
+  const router=useRouter()
   useEffect(()=>{
     let active=true
     const refresh=()=>setFavorites(previous=>[...new Set([...readFavorites(),...previous])])
@@ -66,7 +68,7 @@ export function FavoritesView({lang,products,signedIn,initial=[]}:{lang:Lang;pro
   const orderNow=(product:FavoriteProduct)=>{
     const variant=pick(product);if(!variant)return
     try{sessionStorage.setItem('mips-studio-direct',JSON.stringify([{colorKey:product.colorKey,size:variant.size,quantity:1}]))}catch{}
-    window.location.href='/'+lang+'/checkout?direct=1'
+    router.push('/'+lang+'/checkout?direct=1')
   }
 
   if(!list.length)return <div className="acct-empty" data-testid="favorites-empty">

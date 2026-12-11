@@ -347,3 +347,4 @@ html[dir=rtl] .admin-shell{font-family:Tahoma,Arial,sans-serif}.admin-shell [dir
 .acct-mobile-nav summary{padding:.85rem 1rem;font-weight:650;cursor:pointer;list-style:none;display:flex;gap:.5rem}.acct-mobile-nav summary span{margin-inline-start:auto}.acct-mobile-nav nav{padding:0 .5rem .5rem}
 .acct-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.acct-auth{grid-template-columns:1fr}.acct-order-body{grid-template-columns:auto 1fr}.acct-order-total{grid-column:1/-1;text-align:start}}
 @media print{.top,.announcement,footer,.acct-side,.acct-mobile-nav,.acct-order footer,.preview-badge{display:none!important}.acct{display:block}}
+.admin-review-reply{margin:0;border-inline-start:3px solid #bd5c0e;padding:6px 10px;background:#fbf7f2;border-radius:0 6px 6px 0}

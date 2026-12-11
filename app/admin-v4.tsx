@@ -2,7 +2,8 @@ import {tr,type GalleryItem,type Lang} from '@/lib/content'
 import {service,type staff} from '@/lib/db'
 import {defaultTemplates,kindLabels,messageKinds,placeholders,type MessageTemplates} from '@/lib/whatsapp-messages'
 import {GalleryEditor} from './admin-gallery-editor'
-import {deleteOffer,saveGallery,saveOffer,saveWhatsappTemplates} from './store-v4-actions'
+import {deleteOffer,saveGallery,saveOffer,saveWhatsappTemplates,updateReturnRequest} from './store-v4-actions'
+import {orderNumber,whatsappLink,whatsappNumber} from '@/lib/whatsapp-messages'
 
 type Client=NonNullable<Awaited<ReturnType<typeof staff>>>['client']
 const card={display:'grid',gap:12,padding:16,border:'1px solid #e7e5e4',borderRadius:14,background:'#fff'} as const
@@ -96,4 +97,33 @@ export async function WhatsappSection({lang}:{lang:Lang}){
     </details>)}
     <div><button className="admin-primary-button">{tr('Enregistrer les messages','حفظ الرسائل','Save messages')[lang]}</button></div>
   </form>
+}
+
+/* ---------- Returns and exchanges ---------- */
+const returnText={
+  empty:tr('Aucune demande de retour ou d’échange.','لا توجد طلبات إرجاع أو استبدال.','No return or exchange requests.'),
+  migration:tr('Cette section sera active après application de la migration 20261211200000 (en attente de votre accord).','سيُفعَّل هذا القسم بعد تطبيق migration 20261211200000 (في انتظار موافقتك).','This section becomes active once migration 20261211200000 is applied (awaiting your approval).'),
+  exchange:tr('Échange','استبدال','Exchange'),ret:tr('Retour','إرجاع','Return'),note:tr('Note pour le client','ملاحظة للعميل','Note to customer'),save:tr('Enregistrer','حفظ','Save'),
+  status:{requested:tr('Reçue','مستلم','Received'),approved:tr('Acceptée','مقبول','Approved'),rejected:tr('Refusée','مرفوض','Rejected'),completed:tr('Terminée','مكتمل','Completed')},
+  reasons:{size:tr('Pointure','المقاس','Size'),defect:tr('Défaut','عيب','Defect'),different:tr('Produit différent','منتج مختلف','Different product'),changed_mind:tr('Changement d’avis','تغيير الرأي','Changed mind'),other:tr('Autre','آخر','Other')},
+}
+export async function ReturnsSection({lang,client}:{lang:Lang;client:Client}){
+  const requests=await client.from('return_requests').select('id,order_id,kind,reason,details,exchange_size,status,staff_note,created_at,orders(customer,phone,city,tracking_code,total)').order('created_at',{ascending:false}).limit(100)
+  if(requests.error)return <p className="admin-empty-state">{returnText.migration[lang]}</p>
+  if(!requests.data?.length)return <p className="admin-empty-state">{returnText.empty[lang]}</p>
+  return <section className="admin-orders-grid">{requests.data.map(entry=>{
+    const order=(Array.isArray(entry.orders)?entry.orders[0]:entry.orders) as {customer:string;phone:string;city:string;tracking_code:string|null;total:number}|null
+    const reason=returnText.reasons[entry.reason as keyof typeof returnText.reasons]
+    const phone=order?whatsappNumber(order.phone):''
+    return <form key={entry.id} action={updateReturnRequest.bind(null,lang,entry.id)} className="admin-order-card" style={{display:'grid',gap:8}} data-testid="admin-return">
+      <div className="admin-order-heading"><b>{orderNumber(entry.order_id)}</b><span className={'admin-status status-'+(entry.status==='completed'?'delivered':entry.status==='rejected'?'cancelled':'new')}>{returnText.status[entry.status as keyof typeof returnText.status][lang]}</span></div>
+      <strong>{(entry.kind==='exchange'?returnText.exchange:returnText.ret)[lang]}{entry.exchange_size?' → '+entry.exchange_size:''} · {reason?.[lang]}</strong>
+      {order&&<small>{order.customer} · <bdi dir="ltr">{order.phone}</bdi> · {order.city}{order.tracking_code?' · '+order.tracking_code:''}</small>}
+      {entry.details&&<p style={{margin:0}}>{entry.details}</p>}
+      <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString(lang)}</time>
+      <label style={field}>{tr('Statut','الحالة','Status')[lang]}<select name="status" defaultValue={entry.status}>{(['requested','approved','rejected','completed'] as const).map(key=><option key={key} value={key}>{returnText.status[key][lang]}</option>)}</select></label>
+      <label style={field}>{returnText.note[lang]}<textarea name="staff_note" maxLength={400} rows={2} defaultValue={entry.staff_note??''}/></label>
+      <div style={row}><button className="admin-primary-button">{returnText.save[lang]}</button>
+        {phone&&<a href={whatsappLink(phone,'MIPS STORE — '+orderNumber(entry.order_id))} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div>
+    </form>})}</section>
 }

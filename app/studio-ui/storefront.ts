@@ -70,7 +70,7 @@ export async function loadStudioStorefront(locale:Locale){
   }
   const reviews:ReviewItem[]=(published?.data??[]).flatMap(row=>{
     const colorKey=studioColor(row.product)
-    return colorKey?[{id:row.id,colorKey,authorName:String(row.author_name??'').trim(),rating:row.rating,comment:row.body,approved:true,createdAt:row.created_at,photoUrl:row.photo_path?'/api/review-photo/'+row.id:undefined}]:[]
+    return colorKey?[{id:row.id,colorKey,authorName:String(row.author_name??'').trim(),rating:row.rating,comment:row.body,approved:true,createdAt:row.created_at,photoUrl:row.photo_path?'/api/review-photo/'+row.id:undefined,reply:typeof row.reply==='string'&&row.reply.trim()?row.reply.trim():undefined}]:[]
   })
   return {
     product:productConfig,

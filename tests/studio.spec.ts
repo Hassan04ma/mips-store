@@ -3,7 +3,7 @@ import {createClient} from '@supabase/supabase-js'
 import {randomInt,randomUUID} from 'node:crypto'
 
 const connected=process.env.MIPS_TEST_DB==='1'
-const hero='/assets/editorial/hero-duo-architectural.jpg'
+const hero='/assets/editorial/hero-duo-architectural.webp'
 
 function testDatabase(){
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -312,7 +312,7 @@ test('product photos come only from products.media and follow the chosen colour'
     await expect(thumbs).toHaveCount(2)
     expect(await thumbs.evaluateAll(list=>list.map(img=>img.getAttribute('src')))).toEqual(grey)
     // Built-in design images must not come back once the product has its own media.
-    await expect(page.locator('img[src*="/assets/real-studio/grey-sides.jpg"]')).toHaveCount(0)
+    await expect(page.locator('img[src*="/assets/real-studio/grey-sides.webp"]')).toHaveCount(0)
     await page.getByTestId('pdp-thumbnails').locator('button').nth(1).click()
     await expect(main).toHaveAttribute('src',grey[1])
     // Switching colour resets the gallery to the new colour's first photo and brings it into view.

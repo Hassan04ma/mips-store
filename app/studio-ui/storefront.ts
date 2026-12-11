@@ -1,9 +1,11 @@
 import 'server-only'
+import {headers} from 'next/headers'
+import {isPreviewHost} from '@/lib/hosts'
 import {service,session,storefront} from '@/lib/db'
 import {studioColor,colorSlugs} from './catalog'
 import type {ColorKey,ProductAngleImage,CategoryItem,Locale,CustomerPublicProfile,ContactInfo,DeliverySettings,HeroSlide,ProductConfig,ReviewItem,SeoSettings,StoreDesignConfig,VideoSettings} from './shared/commerce'
 import designData from './design.json'
-import type {GalleryItem} from '@/lib/content'
+import {defaultTrust,type GalleryItem} from '@/lib/content'
 import {activeOffer} from '@/lib/offers'
 
 const isVideoUrl=(url:string)=>/\.(mp4|webm)(\?|$)/i.test(url)
@@ -76,10 +78,21 @@ export async function loadStudioStorefront(locale:Locale){
       }
     }),
   }
+  // City of each reviewer from their latest delivered order (service role, only the city leaves the server).
+  const reviewers=[...new Set((published?.data??[]).map(row=>row.user_id).filter(Boolean))] as string[]
+  const cityRows=db&&reviewers.length?await db.from('orders').select('customer_id,city').in('customer_id',reviewers).eq('status','delivered').order('created_at',{ascending:false}).limit(500):null
+  const cityOf=new Map<string,string>()
+  for(const row of cityRows?.data??[])if(row.customer_id&&row.city&&!cityOf.has(row.customer_id))cityOf.set(row.customer_id,String(row.city).trim())
   const reviews:ReviewItem[]=(published?.data??[]).flatMap(row=>{
     const colorKey=studioColor(row.product)
-    return colorKey?[{id:row.id,colorKey,authorName:String(row.author_name??'').trim(),rating:row.rating,comment:row.body,approved:true,createdAt:row.created_at,photoUrl:row.photo_path?'/api/review-photo/'+row.id:undefined,reply:typeof row.reply==='string'&&row.reply.trim()?row.reply.trim():undefined}]:[]
+    return colorKey?[{id:row.id,colorKey,authorName:shortName(String(row.author_name??'')),rating:row.rating,comment:row.body,approved:true,createdAt:row.created_at,
+      photoUrl:row.photo_path?'/api/review-photo/'+row.id:undefined,reply:typeof row.reply==='string'&&row.reply.trim()?row.reply.trim():undefined,
+      // Customers can only post after a delivered order (RLS), so a review with an author account is a verified purchase.
+      verified:Boolean(row.user_id),city:row.user_id?cityOf.get(row.user_id):undefined}]:[]
   })
+  // Preview only: six clearly labelled sample reviews fill the design until real reviews arrive. Never on mipsstore.com.
+  // Kept apart from `reviews` so samples never reach product ratings or structured data.
+  const showcase=reviews.length<6&&isPreviewHost((await headers()).get('host')??'')?[...reviews,...demoReviews(locale,productConfig).slice(0,6-reviews.length)]:reviews
   return {
     product:productConfig,
     design,
@@ -94,6 +107,8 @@ export async function loadStudioStorefront(locale:Locale){
       ...(configuredHome?{announcements:[configuredHome.announcement,...(configuredHome.announcements??[])]}:{})},
     seo:designData.seo as SeoSettings,
     reviews,
+    showcase,
+    trust:(configuredHome?.trust?.length?configuredHome.trust:defaultTrust).slice(0,6),
     sales,
     configured:data.configured,
     categories:designData.categories as CategoryItem[],
@@ -121,4 +136,24 @@ export async function loadStudioCustomer():Promise<CustomerPublicProfile|null>{
     addresses:((addresses.data??[]) as {id:string;city:string;address:string;label?:string|null;phone?:string|null}[]).map(address=>({id:address.id,label:address.label||address.city,cityId:address.city,address:address.address,phone:address.phone||profile.data?.phone||''})),
     wishlist:(wishlist.data??[]).flatMap(row=>{const color=studioColor(row.product);return color?[color]:[]}),
   }
+}
+
+/** "Salma Bennani" → "Salma B." (first name and initial only on the public store). */
+function shortName(value:string){
+  const parts=value.trim().split(/\s+/).filter(Boolean)
+  return parts.length>1?parts[0]+' '+parts.at(-1)!.charAt(0).toUpperCase()+'.':parts[0]??''
+}
+
+function demoReviews(locale:Locale,product:ProductConfig):ReviewItem[]{
+  const rows:[ColorKey,string,string,{fr:string;ar:string;en:string}][]=[
+    ['beige','Salma B.','Agadir',{fr:'Très confortables dès le premier jour, la semelle épouse bien le pied. Livraison rapide.',ar:'مريحة جداً من أول يوم، والنعل يناسب القدم. التوصيل كان سريعاً.',en:'Comfortable from day one, the footbed fits nicely. Fast delivery.'}],
+    ['black','Youssef A.','Casablanca',{fr:'Coutures propres et cuir de belle qualité. Le noir va avec tout.',ar:'خياطة متقنة وجلد بجودة جميلة. اللون الأسود يناسب كل شيء.',en:'Clean stitching and good quality leather. Black goes with everything.'}],
+    ['olive','Imane K.','Rabat',{fr:'La couleur olive est encore plus belle en vrai. Paiement à la livraison, très pratique.',ar:'اللون الزيتوني أجمل في الواقع. الدفع عند الاستلام عملي جداً.',en:'The olive colour is even nicer in person. Cash on delivery is very convenient.'}],
+    ['brown','Hamza T.','Marrakech',{fr:'Taille conforme au guide, je porte du 42 et c’est parfait. Bonne finition.',ar:'المقاس مطابق للدليل، أرتدي 42 وكان مثالياً. تشطيب جيد.',en:'True to the size guide, I wear 42 and it fits perfectly. Good finish.'}],
+    ['grey','Nadia R.','Tanger',{fr:'Service WhatsApp réactif pour un échange de pointure, merci MIPS STORE.',ar:'خدمة واتساب سريعة لاستبدال المقاس، شكراً MIPS STORE.',en:'Quick WhatsApp service for a size exchange, thank you MIPS STORE.'}],
+    ['beige','Mehdi L.','Fès',{fr:'Commande reçue en 48 h, emballage soigné. Je recommande.',ar:'وصلني الطلب خلال 48 ساعة بتغليف أنيق. أنصح به.',en:'Order received in 48 h, carefully packed. I recommend it.'}],
+  ]
+  return rows.map(([colorKey,authorName,city,comment],index)=>({id:'demo-'+index,colorKey,authorName,city,rating:index===3?4:5,comment:comment[locale],approved:true,
+    createdAt:new Date(Date.UTC(2026,10,20+index)).toISOString(),verified:false,demo:true,
+    photoUrl:product.colors.find(color=>color.key===colorKey)?.images?.[0]?.thumb??product.colors.find(color=>color.key===colorKey)?.images?.[0]?.url}))
 }

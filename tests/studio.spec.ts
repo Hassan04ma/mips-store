@@ -515,8 +515,8 @@ test('guest favourites: old browser lists are migrated once, link to the new pro
   await expect(list.locator('.fav-card')).toHaveCount(1)
   await page.reload()
   await expect(page.getByTestId('favorites-list').locator('.fav-card')).toHaveCount(1)
-  // The guest sees the same list on the account page, in every language and direction.
-  await page.goto('/ar/account')
+  // Favourites have their own page in every language and direction; the sign-in page no longer shows them.
+  await page.goto('/ar/wishlist')
   await expect(page.locator('html')).toHaveAttribute('dir','rtl')
   await expect(page.getByTestId('favorite-noir')).toBeVisible()
   await expect(page.getByRole('button',{name:'أضف إلى السلة'})).toBeVisible()
@@ -632,4 +632,36 @@ test('old store pages redirect to the new design, keeping campaign parameters, a
   expect(href).toMatch(/^https:\/\/wa\.me\/212663368805\?text=/)
   expect(decodeURIComponent(href.split('?text=')[1])).toMatch(/\/fr\/product\/noir$/)
   expect(href).not.toMatch(/localhost|workers\.dev|vercel/)
+})
+
+test('v4 shell, trust items, customer reviews slider and more models on the product page',async({page})=>{
+  // Account and favourites pages: own header (not the old one), title never hidden behind it.
+  for(const path of ['/fr/account','/fr/wishlist','/ar/pages/returns']){
+    await page.goto(path)
+    await expect(page.locator('.v4-header')).toBeVisible()
+    await expect(page.locator('header.top')).toHaveCount(0)
+    const header=(await page.locator('.v4-header').boundingBox())!,title=(await page.locator('.v4-title').boundingBox())!
+    expect(title.y,path).toBeGreaterThanOrEqual(header.y+header.height)
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path).toBe(true)
+  }
+  await page.goto('/fr/account')
+  await expect(page.getByTestId('favorites-list')).toHaveCount(0)
+  await expect(page.getByRole('link',{name:'♡ Mes favoris'})).toHaveAttribute('href','/fr/wishlist')
+
+  await page.goto('/fr')
+  await expect(page.getByTestId('trust-grid').first().locator('li')).toHaveCount(6)
+  await expect(page.getByTestId('trust-grid').first()).toContainText('Paiement à la livraison')
+  const reviews=page.getByTestId('home-reviews')
+  await expect(reviews.getByRole('heading',{name:'Ils nous font confiance'})).toBeVisible()
+  // Sample reviews exist only on preview hosts, never here.
+  await expect(page.getByTestId('review-demo')).toHaveCount(0)
+  await page.goto('/ar')
+  await expect(page.getByTestId('home-reviews').getByRole('heading',{name:'آراء زبنائنا'})).toBeVisible()
+
+  await page.goto('/en/product/noir')
+  await expect(page.getByTestId('similar-model')).toHaveCount(4)
+  await expect(page.getByTestId('trust-grid')).toBeVisible()
+  await page.getByTestId('similar-model').first().click()
+  await expect(page).not.toHaveURL(/\/product\/noir$/)
+  await expect(page.getByTestId('recent-model').first()).toBeVisible()
 })

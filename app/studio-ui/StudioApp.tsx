@@ -20,6 +20,8 @@ import {
 import { LegalAndInfoView } from './components/LegalAndInfoView';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ReviewsSection } from './components/ReviewsSection';
+import { TrustGrid } from './components/TrustGrid';
+import { MoreModels } from './components/MoreModels';
 import {
   clampQuantity,
   getEffectiveMaxQuantity,
@@ -370,19 +372,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
                   />
                 );
               case 'trustStrip':
-                return (
-                  <HeroSlider
-                    key="trustStrip"
-                    slides={storefront.slides}
-                    locale={locale}
-                    t={t}
-                    priceMad={storefront.product.priceMad}
-                    compareAtMad={storefront.product.compareAtMad}
-                    onSelectColorAndView={openProductColor}
-                    showHero={false}
-                    showTrustStrip={true}
-                  />
-                );
+                return <TrustGrid key="trustStrip" items={storefront.trust} locale={locale} />;
               case 'quickConfigure':
                 return (
                   <QuickConfigureSection
@@ -473,7 +463,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
                 return (
                   <ReviewsSection
                     key="reviews"
-                    reviews={storefront.reviews}
+                    reviews={storefront.showcase}
                     product={storefront.product}
                     locale={locale}
                     t={t}
@@ -505,6 +495,13 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
             whatsapp={storefront.contact.whatsapp?.replace(/\D/g,'')}
             onOrderNow={orderNowDirect}
           />
+        )}
+        {route === 'product' && (
+          <>
+            <MoreModels product={storefront.product} current={selectedColor} locale={locale} onOpen={(color)=>{setSelectedColor(color);window.history.pushState(null,'',productPath(locale,color));}} />
+            <TrustGrid items={storefront.trust} locale={locale} compact />
+            <ReviewsSection id="trust-reviews" reviews={storefront.showcase} product={storefront.product} locale={locale} t={t} onOpenProduct={openProductColor} />
+          </>
         )}
 
         {route === 'checkout' && (

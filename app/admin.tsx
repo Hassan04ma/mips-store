@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import {service,staff,supaUrl} from '@/lib/db'
 import type {MessageTemplates} from '@/lib/whatsapp-messages'
-import {defaultContact,defaultHome,isVideo,resolveHome,tr,words,type Lang} from '@/lib/content'
+import {defaultContact,defaultHome,defaultTrust,isVideo,resolveHome,tr,words,type Lang} from '@/lib/content'
 import {signIn,signOut,updateRecord,moderateReviews,removeStaff,updateReview} from '@/app/actions'
 import {ReviewModeration} from './admin-moderation'
 import {defaultFaq} from '@/lib/refinement'
@@ -177,9 +177,9 @@ async function Editor({lang,section,client,query={}}:{lang:Lang;section:Tab;clie
     const result=await client.from('settings').select('value').eq('key','studio_home').maybeSingle()
     const defaults={...defaultHome,slides:studioDesign.slides.map(slide=>({
       image:slide.image,title:slide.title,text:slide.subtitle,cta:slide.ctaLabel,href:'/product/'+({black:'noir',brown:'marron',grey:'gris',olive:'olive',beige:'beige'}[slide.targetColor]??'beige'),
-    })),video:studioDesign.video.videoUrl}
+    })),video:studioDesign.video.videoUrl,trust:defaultTrust}
     if(result.error)return <p role="alert">{words.error[lang]}</p>
-    return <RecordEditor key={JSON.stringify(result.data)} lang={lang} value={result.data?.value??defaults} kind={section} action={edit}/>
+    return <RecordEditor key={JSON.stringify(result.data)} lang={lang} value={result.data?.value?{trust:defaultTrust,...result.data.value}:defaults} kind={section} action={edit}/>
   }
   if(section==='store_pages'){
     const {data,error}=await client.from('store_pages').select('*')

@@ -123,6 +123,11 @@ export interface ReviewItem {
   createdAt: string;
   photoUrl?: string;
   reply?: string;
+  /** Posted from a customer account after a delivered order. */
+  verified?: boolean;
+  city?: string;
+  /** Sample shown on preview hosts only, clearly labelled. */
+  demo?: boolean;
 }
 
 export type PolicySlug =

@@ -53,7 +53,12 @@ const T={
   logoutAll:tr('Se déconnecter de cet appareil','تسجيل الخروج من هذا الجهاز','Sign out on this device'),
   trackIntro:tr('Suivez vos commandes en un clic, ou utilisez votre numéro de suivi et votre téléphone.','تتبع طلباتك بنقرة، أو استعمل رقم التتبع ورقم هاتفك.','Track your orders in one click, or use your tracking number and phone.'),
   trackForm:tr('Suivre avec un numéro','التتبع برقم','Track with a number'),menu:tr('Menu du compte','قائمة الحساب','Account menu'),
-  saved:tr('Enregistré.','تم الحفظ.','Saved.'),deleted:tr('Supprimé.','تم الحذف.','Deleted.'),
+  saved:tr('Enregistré.','تم الحفظ.','Saved.'),
+  benefitsTitle:tr('Votre espace MIPS STORE','فضاؤك في MIPS STORE','Your MIPS STORE space'),
+  benefitOrders:tr('Suivez toutes vos commandes en un clic','تتبع جميع طلباتك بنقرة واحدة','Track all your orders in one click'),
+  benefitAddresses:tr('Enregistrez vos adresses pour commander plus vite','احفظ عناوينك لتطلب بسرعة أكبر','Save your addresses to order faster'),
+  benefitFavorites:tr('Retrouvez vos favoris sur tous vos appareils','اعثر على مفضلتك في كل أجهزتك','Find your favourites on every device'),
+  benefitReturns:tr('Demandez un échange ou un retour en ligne','اطلب استبدالاً أو إرجاعاً عبر الإنترنت','Request an exchange or a return online'),deleted:tr('Supprimé.','تم الحذف.','Deleted.'),
 }
 const errors:Record<string,Translation>={
   validation:tr('Vérifiez les champs saisis.','تحقق من المعلومات المدخلة.','Please check the fields.'),
@@ -106,8 +111,6 @@ export async function Account({lang,query,products,variants=[],whatsapp=''}:{lan
   const errorText=query.error?(errors[query.error]??words.error)[lang]:null
   const message=<>{errorText&&<p role="alert" className="acct-alert">{errorText}</p>}{query.sent&&<p role="status" className="acct-ok">{labels.checkMail[lang]}</p>}
     {(query.saved||query.deleted)&&<p role="status" className="acct-ok">✓ {(query.deleted?T.deleted:T.saved)[lang]}</p>}</>
-  const favorites=favoriteProducts(products,variants)
-
   if(!client||!user)return <div className="acct-auth">
     <form className="acct-card stack" action={accountAuth.bind(null,lang,authMode)} data-testid="account-auth">
       <img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="120" height="40"/>
@@ -117,11 +120,11 @@ export async function Account({lang,query,products,variants=[],whatsapp=''}:{lan
       <button className="acct-button" disabled={!client}>{labels[authMode][lang]}</button>
       <div className="account-links">{(['login','register','recover'] as const).filter(v=>v!==authMode).map(v=><Link key={v} href={url+'?mode='+v}>{labels[v][lang]}</Link>)}</div>
     </form>
-    <section className="acct-card stack" aria-labelledby="guest-favorites">
-      <h2 id="guest-favorites">{T.favorites[lang]}</h2>
-      <FavoritesView lang={lang} products={favorites} signedIn={false}/>
-      <Link className="acct-link" href={'/'+lang+'/tracking'}>{T.track[lang]} →</Link>
-    </section>
+    <aside className="acct-card acct-benefits" aria-labelledby="account-benefits">
+      <h2 id="account-benefits">{T.benefitsTitle[lang]}</h2>
+      <ul>{[T.benefitOrders,T.benefitAddresses,T.benefitFavorites,T.benefitReturns].map((item,index)=><li key={index}><span aria-hidden="true">✓</span>{item[lang]}</li>)}</ul>
+      <div className="acct-row"><Link className="acct-button secondary" href={'/'+lang+'/wishlist'}>♡ {T.favorites[lang]}</Link><Link className="acct-button secondary" href={'/'+lang+'/tracking'}>{T.track[lang]}</Link></div>
+    </aside>
   </div>
 
   const jar=await cookies()
@@ -206,6 +209,7 @@ export async function Account({lang,query,products,variants=[],whatsapp=''}:{lan
       <span><b><bdi>{order.tracking_code}</bdi></b> · {date(order.created_at)}</span><span className={'acct-status s-'+order.status}>{orderLabel(order.status)[lang]}</span>
       <Link className="acct-button" href={'/'+lang+'/tracking?code='+encodeURIComponent(order.tracking_code!)}>{T.trackBtn[lang]}</Link></li>)}</ul>
     <Link className="acct-link" href={'/'+lang+'/tracking'}>{T.trackForm[lang]} →</Link></div>
+  const favorites=favoriteProducts(products,variants)
   if(view==='favorites')body=<FavoritesView lang={lang} products={favorites} signedIn initial={(wishes.data??[]).map(row=>row.product as string)}/>
   if(view==='addresses'){
     const editing=addresses.find(entry=>entry.id===query.edit)

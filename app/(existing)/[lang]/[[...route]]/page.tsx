@@ -12,6 +12,7 @@ import {Benefits,Faq,Footer,ReviewSection} from '@/app/store-sections'
 import {defaultFaq,refinements} from '@/lib/refinement'
 import {Account,favoriteProducts,productThumbs} from '@/app/account'
 import {FavoritesView} from '@/app/favorites-view'
+import {V4Shell} from '@/app/v4-shell'
 import {WishButton} from '@/app/wishlist'
 import {Announcement,Icon} from '@/app/components'
 import {labels,pages,type StorePage} from '@/lib/experience'
@@ -104,6 +105,19 @@ export default async function Page({params,searchParams}:Props){
   const schema=product?{'@context':'https://schema.org','@type':'Product',name:product.title[lang],description:product.description[lang],image:product.media.filter(m=>!isVideo(m)),
     ...(variants.length?{offers:variants.map(v=>({'@type':'Offer',priceCurrency:'MAD',price:v.price,sku:v.sku,availability:'https://schema.org/'+(v.stock?'InStock':'OutOfStock')}))}:{})}:
     {'@context':'https://schema.org','@type':'Organization',name:'MIPS STORE',logo:'/assets/mips-logo-transparent.png',email:data.contact.email,sameAs:[data.contact.instagram,data.contact.tiktok]}
+  // Account, favourites and information pages use the v4 store shell (the old header and footer are gone there).
+  if(process.env.STORE_FRONTEND!=='legacy'&&['account','wishlist','pages'].includes(section)){
+    return <V4Shell lang={lang} path={route} contact={data.contact} title={title}>
+      {section==='account'&&<Account lang={lang} query={query} products={data.products} variants={data.variants} whatsapp={data.contact.whatsapp}/>}
+      {section==='wishlist'&&<FavoritesView lang={lang} products={favoriteProducts(data.products,data.variants)} signedIn={Boolean(wishUser)}/>}
+      {storedPage&&<article className="legal stack v4-legal">
+            {!storedPage.approved&&<p className="draft">{labels.draft[lang]}</p>}
+            {storedPage.slug==='faq'?<Faq lang={lang} items={data.home.faq??defaultFaq} heading={false}/>:<p>{storedPage.body[lang]}</p>}
+            {storedPage.slug==='shipping'&&estimate?.[lang]&&<p>{labels.estimate[lang]} · {estimate[lang]}</p>}
+            {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}
+          </article>}
+    </V4Shell>
+  }
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replaceAll('<','\\u003c')}}/>
     <a className="skip" href="#main">{title}</a>

@@ -20,10 +20,10 @@ function storedLines(direct:boolean){
   try{return direct?sessionStorage.getItem('mips-direct'):localStorage.getItem('mips-next-cart')??localStorage.getItem('mips-basket-v2')}
   catch{return null}
 }
-export function CartLink({lang}:{lang:Lang}){
+export function CartLink({lang,href}:{lang:Lang;href?:string}){
   const [count,set]=useState(0)
   useEffect(()=>{const update=()=>set(loadCart().reduce((sum,l)=>sum+l.qty,0));update();window.addEventListener('mips-cart',update);return()=>window.removeEventListener('mips-cart',update)},[])
-  return <Link className="icon-link cart-link" href={'/'+lang+'/cart'} aria-label={words.cart[lang]+' ('+count+')'}><Icon name="bag"/><span>{count}</span></Link>
+  return <Link className="icon-link cart-link" href={href??'/'+lang+'/cart'} aria-label={words.cart[lang]+' ('+count+')'}><Icon name="bag"/><span>{count}</span></Link>
 }
 export function Hero({lang,slides}:{lang:Lang;slides:Slide[]}){
   const [index,set]=useState(0),[paused,pause]=useState(false),[hovered,hover]=useState(false)

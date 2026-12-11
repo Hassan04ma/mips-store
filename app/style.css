@@ -371,10 +371,11 @@ body.printing-orders .print-skip{display:none!important}body.printing-orders .ad
 .v4-title{margin:0;font:500 clamp(2rem,4.5vw,3rem)/1.05 Georgia,'Times New Roman',serif;letter-spacing:-.02em;scroll-margin-top:1rem}
 .v4 .acct-side{top:1rem}.v4 .acct-mobile-nav{top:.5rem}
 .v4-legal{max-width:760px;background:#fff;border:1px solid #E6DFCE;border-radius:16px;padding:clamp(1.2rem,3vw,2rem);line-height:1.75}
-.v4-footer{background:#141413;color:#E9E4D8;padding:2.5rem clamp(1rem,4vw,3rem) 1.5rem}.v4-footer img{filter:invert(1) brightness(1.6);width:120px;height:auto}
+.v4-footer{display:block;background:#141413;color:#E9E4D8;padding:2.5rem clamp(1rem,4vw,3rem) 1.5rem;border:0}.v4-footer img{width:120px;height:auto;background:#FAF8F1;border-radius:12px;padding:6px 10px}
 .v4-footer-grid{width:min(1180px,100%);margin:0 auto;display:grid;grid-template-columns:2fr 1fr 1fr;gap:2rem}.v4-footer-grid div{display:grid;gap:.55rem;align-content:start}.v4-footer-grid p{margin:.6rem 0 0;font-size:.85rem;color:#BDB6AC}
 .v4-footer b{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:#FAF8F1}.v4-copy{width:min(1180px,100%);margin:2rem auto 0;font-size:.75rem;color:#8E877B}
 .v4-whatsapp{position:fixed;inset-inline-end:1rem;bottom:1rem;width:50px;height:50px;border-radius:50%;background:#25D366;color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px #0003;z-index:30}
+.acct-benefits h2{font:600 1.15rem/1.3 system-ui,sans-serif;letter-spacing:0;margin:0}.acct-auth form h2{font:500 1.6rem/1.2 Georgia,serif;margin:0}
 .acct-benefits ul{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}.acct-benefits li{display:flex;gap:.6rem}.acct-benefits li span{color:#2f5527;font-weight:800}
 @media(max-width:760px){.v4-header{grid-template-columns:auto 1fr;grid-template-areas:'logo actions' 'nav nav';row-gap:.5rem}.v4-logo{grid-area:logo}.v4-actions{grid-area:actions}.v4-nav{grid-area:nav;justify-content:center;gap:.9rem;border-top:1px solid #E6DFCE;padding-top:.5rem}
 .v4-langs{margin-inline-end:0}.v4-langs a{padding:.25rem .35rem}.v4-icon,.v4 .cart-link{width:36px;height:36px}.v4-footer-grid{grid-template-columns:1fr}}

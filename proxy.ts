@@ -30,11 +30,14 @@ export async function proxy(request:NextRequest){
   const urlForStudio=request.nextUrl.clone()
   urlForStudio.pathname='/studio'+request.nextUrl.pathname
   const forward=()=>studio?NextResponse.rewrite(urlForStudio,{request}):NextResponse.next({request})
+  // Preview deployments (*.mipsstore-ma.workers.dev) are never indexed, whatever STORE_INDEXING says.
+  const preview=/^[a-z0-9-]+\.mipsstore-ma\.workers\.dev$/.test(host)
+  const done=(res:NextResponse)=>{if(preview)res.headers.set('X-Robots-Tag','noindex, nofollow');return res}
   let response=forward()
-  if(section==='thank-you'){response.headers.set('Cache-Control','private, no-store');return response}
-  if(!['admin','account','checkout','product'].includes(section))return response
+  if(section==='thank-you'){response.headers.set('Cache-Control','private, no-store');return done(response)}
+  if(!['admin','account','checkout','product','wishlist'].includes(section))return done(response)
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-  if(!url||!key)return response
+  if(!url||!key)return done(response)
   const client=createServerClient(url,key,{cookieOptions:authCookieOptions(),cookies:{
     getAll:()=>request.cookies.getAll(),
     setAll(items){
@@ -45,6 +48,6 @@ export async function proxy(request:NextRequest){
   }})
   await client.auth.getClaims()
   response.headers.set('Cache-Control','private, no-store')
-  return response
+  return done(response)
 }
 export const config={matcher:['/','/fr/:path*','/ar/:path*','/en/:path*']}

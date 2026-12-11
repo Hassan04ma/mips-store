@@ -66,7 +66,7 @@ test('mobile inline checkout, persistence, staff tools and access control',async
     await checkout.getByLabel('Notes (optional)').fill('QA ONLY')
     await expect(checkout.getByText('Free delivery throughout Morocco')).toBeVisible()
     await expect(checkout.getByLabel(/coupon|delivery zone/i)).toHaveCount(0)
-    const result=page.waitForResponse(r=>r.url().endsWith('/api/commerce')&&r.request().method()==='POST')
+    const result=page.waitForResponse(r=>r.url().endsWith('/api/commerce')&&r.request().method()==='POST'&&r.request().postDataJSON()?.action==='order')
     await checkout.getByRole('button',{name:'Place order'}).click()
     const response=await result
     expect(response.status()).toBe(201)

@@ -366,7 +366,7 @@ test('Customer account: addresses with one default, 7-day return requests and st
     await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason) values ($1,$2,'return','size')",[pending,sara]),/row-level security/,'not delivered yet')
     await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason,status) values ($1,$2,'return','size','approved')",[fresh,sara]),/row-level security|duplicate key/)
     assert.equal((await db.query("update public.return_requests set status='approved' returning id")).rows.length,0,'customers cannot approve their own request')
-    await assert.rejects(db.query("update public.product_reviews set reply='Merci'"),/permission denied|row-level security/)
+    assert.equal((await db.query("update public.product_reviews set reply='Merci' returning id")).rows.length,0,'customers cannot reply as the store')
 
     await as(omar)
     assert.equal((await db.query('select * from public.return_requests')).rows.length,0)

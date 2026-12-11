@@ -28,7 +28,7 @@ export function V4Shell({lang,path,contact,title,children}:{lang:Lang;path:strin
         {link('/tracking',t.track[lang],'tracking')}
         {link('/size-guide',t.sizes[lang],'size-guide')}
       </nav>
-      <Link className="v4-logo" href={base} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width={132} height={44}/></Link>
+      <Link className="v4-logo" href={base} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.webp" alt="MIPS STORE" width={132} height={44}/></Link>
       <div className="v4-actions">
         <span className="v4-langs">{(['fr','ar','en'] as const).map(code=><a key={code} href={'/'+code+(current?'/'+current:'')} hrefLang={code} aria-current={code===lang?'page':undefined}>{code==='ar'?'ع':code.toUpperCase()}</a>)}</span>
         <Link className="v4-icon" href={base+'/wishlist'} aria-label={t.favorites[lang]} aria-current={current==='wishlist'?'page':undefined}><Icon name="heart"/></Link>
@@ -42,7 +42,7 @@ export function V4Shell({lang,path,contact,title,children}:{lang:Lang;path:strin
     </main>
     <footer className="v4-footer">
       <div className="v4-footer-grid">
-        <div><img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width={120} height={40}/><p>{t.promise[lang]}</p></div>
+        <div><img src="/assets/mips-logo-transparent.webp" alt="MIPS STORE" width={120} height={40}/><p>{t.promise[lang]}</p></div>
         <div><b>{t.help[lang]}</b>{link('/tracking',t.track[lang],'tracking')}{link('/pages/faq',t.faq[lang],'pages/faq')}{link('/pages/contact',t.contact[lang],'pages/contact')}
           <a href={'https://wa.me/'+contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp · <bdi dir="ltr">+{contact.whatsapp}</bdi></a></div>
         <div><b>{t.legal[lang]}</b>{link('/pages/shipping',t.shipping[lang],'pages/shipping')}{link('/pages/returns',t.returns[lang],'pages/returns')}{link('/pages/privacy',t.privacy[lang],'pages/privacy')}{link('/pages/terms',t.terms[lang],'pages/terms')}</div>
@@ -65,7 +65,7 @@ export function MinimalShell({lang,path,contact,title,children,wide}:{lang:Lang;
   return <div className="v4m" data-testid="minimal-shell">
     <div className="v4m-top">
       <Link className="v4m-back" href={base}>← {mini.back[lang]}</Link>
-      <Link className="v4m-logo" href={base} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width={150} height={50}/></Link>
+      <Link className="v4m-logo" href={base} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.webp" alt="MIPS STORE" width={150} height={50}/></Link>
       <span className="v4-langs v4m-langs">{(['fr','ar','en'] as const).map(code=><a key={code} href={'/'+code+(current?'/'+current:'')} hrefLang={code} aria-current={code===lang?'page':undefined}>{code==='ar'?'ع':code.toUpperCase()}</a>)}</span>
     </div>
     <main id="main" className={'v4m-main'+(wide?' wide':'')}>

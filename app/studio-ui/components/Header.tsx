@@ -178,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="flex items-center gap-1.5 sm:gap-2.5 text-[var(--theme-ink)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141413]"
             >
               <img
-                src={design?.logo.emblemUrl || '/assets/logo-emblem-transparent.png'}
+                src={design?.logo.emblemUrl || '/assets/logo-emblem-transparent.webp'}
                 alt={contact.brandName || 'MIPS STORE'}
                 style={{
                   height: `${Math.min(48, Math.max(28, design?.logo.headerHeightPx || 40))}px`,

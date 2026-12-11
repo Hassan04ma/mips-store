@@ -1775,9 +1775,9 @@
   },
   "design": {
     "logo": {
-      "emblemUrl": "/assets/logo-emblem-transparent.png",
-      "fullLightUrl": "/assets/logo-full-transparent.png",
-      "fullDarkUrl": "/assets/logo-full-dark-transparent.png",
+      "emblemUrl": "/assets/logo-emblem-transparent.webp",
+      "fullLightUrl": "/assets/logo-full-transparent.webp",
+      "fullDarkUrl": "/assets/logo-full-dark-transparent.webp",
       "headerHeightPx": 40,
       "showWordmarkInHeader": true,
       "tagline": "Step Into Your Style"

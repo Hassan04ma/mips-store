@@ -20,7 +20,7 @@ export async function Receipt({lang,contact}:{lang:Lang;contact:Contact}){
     size:line.product_snapshot.size,quantity:line.quantity,url:productOf.get(line.sku)?site+'/'+lang+'/product/'+productOf.get(line.sku):null}))},trackUrl))
 
   return <main style={{minHeight:"100dvh",display:"grid",placeItems:"center",padding:"24px 16px",background:"#FAF8F1",color:"#141413",fontFamily:"system-ui,-apple-system,Segoe UI,Arial,sans-serif"}}><section style={{display:"grid",gap:16,width:"100%",maxWidth:560,boxSizing:"border-box",background:"white",borderRadius:24,padding:"28px 20px",textAlign:"center",border:"1px solid #e7e5e4",boxShadow:"0 12px 40px #00000008"}} aria-labelledby="receipt-title">
-    <img style={{margin:"0 auto",maxWidth:"65%",height:"auto"}} className="receipt-logo" src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="220"/>
+    <img style={{margin:"0 auto",maxWidth:"65%",height:"auto"}} className="receipt-logo" src="/assets/mips-logo-transparent.webp" alt="MIPS STORE" width="220"/>
     <div aria-hidden="true" style={{position:"relative",margin:"12px auto",width:150,height:90,display:"grid",placeItems:"center"}}>{Array.from({length:18},(_,i)=><span key={i} style={{position:"absolute",left:75+Math.cos(i*2.4)*(42+i%3*12),top:45+Math.sin(i*2.4)*(28+i%3*7),width:6,height:10,borderRadius:2,background:["#22c55e","#fbbf24","#60a5fa","#f472b6"][i%4],transform:`rotate(${i*37}deg)`}}/>)}<span style={{zIndex:1,background:"#dcfce7",color:"#15803d",borderRadius:"50%",width:64,height:64,display:"grid",placeItems:"center",fontSize:38}}>✓</span></div>
     <h1 id="receipt-title" style={{margin:0,fontFamily:"Georgia,serif",fontWeight:500,fontSize:"clamp(28px,6vw,38px)"}}>{checkoutCopy.receipt[lang]}</h1>
     <p>{checkoutCopy.recorded[lang]}</p>

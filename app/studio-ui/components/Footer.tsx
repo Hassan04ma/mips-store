@@ -34,7 +34,7 @@ export const Footer: React.FC<FooterProps> = ({ contact, design, locale, t, onNa
               <img
               loading="lazy"
               decoding="async"
-                src={design?.logo.fullLightUrl || '/assets/logo-full-transparent.png'}
+                src={design?.logo.fullLightUrl || '/assets/logo-full-transparent.webp'}
                 alt={contact.brandName || 'MIPS STORE'}
                 className="h-28 w-auto object-contain shrink-0"
               />

@@ -92,7 +92,7 @@ export function productThumbs(product:Product){
   const gallery=(product.gallery??[]).filter(item=>item.kind==='image')
   const main=gallery.find(item=>item.main)??gallery[0]
   const hover=gallery.find(item=>item.hover&&item!==main)??gallery.find(item=>item!==main)
-  return {thumb:main?.thumb??main?.url??product.media.find(m=>!/\.(mp4|webm)$/i.test(m))??'/assets/mips-logo-transparent.png',hover:hover?.thumb??hover?.url}
+  return {thumb:main?.thumb??main?.url??product.media.find(m=>!/\.(mp4|webm)$/i.test(m))??'/assets/mips-logo-transparent.webp',hover:hover?.thumb??hover?.url}
 }
 
 export function favoriteProducts(products:Product[],variants:Variant[]):FavoriteProduct[]{

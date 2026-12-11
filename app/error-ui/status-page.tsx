@@ -14,7 +14,7 @@ export function StatusPage({code,lang,action}:{code:404|500;lang:Lang;action?:Re
   const text=copy[code]
   return <main dir={lang==='ar'?'rtl':'ltr'} lang={lang} data-testid={'status-'+code} style={{minHeight:'100dvh',display:'grid',placeItems:'center',padding:'32px 18px',background:'#FAF8F1',color:'#141413',fontFamily:'system-ui,-apple-system,Segoe UI,Arial,sans-serif'}}>
     <section style={{display:'grid',gap:18,justifyItems:'center',textAlign:'center',maxWidth:520}}>
-      <a href={'/'+lang} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width={160} height={54} style={{height:'auto'}}/></a>
+      <a href={'/'+lang} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.webp" alt="MIPS STORE" width={160} height={54} style={{height:'auto'}}/></a>
       <p style={{margin:0,fontFamily:'Georgia,serif',fontSize:72,lineHeight:1,color:'#B8892F'}}>{code}</p>
       <h1 style={{margin:0,fontFamily:'Georgia,serif',fontWeight:500,fontSize:'clamp(26px,5vw,36px)'}}>{text.title[lang]}</h1>
       <p style={{margin:0,color:'#5C574F',lineHeight:1.6}}>{text.text[lang]}</p>

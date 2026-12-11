@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [preview-nextjs, feature/cloudflare-launch-readiness]
   push:
-    branches: [feature/cloudflare-launch-readiness, feature/mips-production-launch, feature/aistudio-store-integration, fix/admin-save-visibility, feature/marketing-tracking, feature/order-tracking, feature/whatsapp-messages]
+    branches: [feature/cloudflare-launch-readiness, feature/mips-production-launch, feature/aistudio-store-integration, fix/admin-save-visibility, feature/marketing-tracking, feature/order-tracking, feature/whatsapp-messages, feature/store-v4]
 permissions:
   contents: read
 jobs:

@@ -1,3 +1,5 @@
+import {previewHostPattern} from './hosts'
+
 export function sameOrigin(req:Request){
   const source=req.headers.get('origin'),host=req.headers.get('host')
   if(!source)return false
@@ -9,7 +11,10 @@ export function sameOrigin(req:Request){
     if(process.env.STORE_EDGE==='cloudflare'){
       const allowed=['https://mipsstore.com',configured,process.env.ADMIN_HOST?'https://'+process.env.ADMIN_HOST:undefined]
         .filter((value):value is string=>Boolean(value))
-      return origin.protocol==='https:'&&allowed.some(value=>new URL(value).origin===source)
+      if(origin.protocol!=='https:')return false
+      if(allowed.some(value=>new URL(value).origin===source))return true
+      // Cloudflare preview versions: only the preview host that is serving this very request.
+      try{return previewHostPattern.test(origin.hostname)&&new URL(req.url).host===origin.host}catch{return false}
     }
     if(!host)return false
     if(process.env.VERCEL)return origin.protocol==='https:'&&origin.host===host

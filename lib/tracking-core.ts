@@ -1,7 +1,7 @@
 /** Pure helpers for tracking (no database, no framework imports) so they can be unit tested. */
 import type {TrackingEventName,TrackingPayload} from './tracking-shared'
 
-export type ServerContext={ip:string|null;userAgent:string|null;cookies:Map<string,string>;url:string|null}
+export type ServerContext={ip:string|null;userAgent:string|null;cookies:Map<string,string>;url:string|null;production?:boolean}
 export type CustomerData={phone?:string;city?:string}
 
 

@@ -3,6 +3,7 @@ import {cache} from 'react'
 import {service} from './db'
 import {consentCookie,trackingPatterns,type PublicTracking,type TrackingEventName,type TrackingPayload} from './tracking-shared'
 import {decryptSecret,metaEventBody,type CustomerData,type ServerContext} from './tracking-core'
+import {isProductionHost} from './hosts'
 
 export const graphVersion='v26.0'
 
@@ -73,7 +74,9 @@ export function requestContext(req:Request,url?:string|null):ServerContext{
     if(index>0)cookies.set(part.slice(0,index).trim(),decodeURIComponent(part.slice(index+1).trim()))
   }
   const ip=req.headers.get('cf-connecting-ip')??req.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim()??null
-  return {ip,userAgent:req.headers.get('user-agent'),cookies,url:url??req.headers.get('referer')}
+  let host:string|null=null
+  try{host=new URL(req.url).host}catch{host=req.headers.get('host')}
+  return {ip,userAgent:req.headers.get('user-agent'),cookies,url:url??req.headers.get('referer'),production:process.env.STORE_EDGE!=='cloudflare'||isProductionHost(host)}
 }
 
 export const hasConsent=(config:{consent_required:boolean},context:ServerContext)=>!config.consent_required||context.cookies.get(consentCookie)==='granted'
@@ -99,7 +102,7 @@ export async function sendServerEvent(name:TrackingEventName,eventId:string,payl
     if(!data?.ciphertext)return false
     const {row}=data
     const pixel=row.meta_enabled?valid(row.meta_pixel_id,trackingPatterns.meta_pixel_id):null
-    if(!pixel||!row.meta_capi_enabled||!hasConsent(row,context))return false
+    if(!pixel||!row.meta_capi_enabled||!hasConsent(row,context)||!context.production)return false
     const token=await decryptSecret(data.ciphertext)
     const body=await metaEventBody(name,eventId,payload,context,row.advanced_matching?customer:undefined)
     const result=await postToMeta(pixel,token,[body],row.meta_test_event_code)

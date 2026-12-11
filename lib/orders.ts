@@ -24,5 +24,5 @@ export type Order={
   total:number;status:OrderStatus;carrier_name:string|null;tracking_number:string|null;fulfillment_note:string|null;
   tracking_code?:string|null;carrier_tracking_url?:string|null;status_updated_at?:string|null;
   order_status_events?:{status:string;previous_status:string|null;created_at:string}[];
-  order_items:{sku:string;quantity:number;price:number}[]
+  order_items:{sku:string;quantity:number;price:number;product_snapshot?:{title?:Record<string,string>;color?:Record<string,string>;size?:number|string}|null}[]
 }

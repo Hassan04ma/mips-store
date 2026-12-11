@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [preview-nextjs, feature/cloudflare-launch-readiness]
   push:
-    branches: [feature/cloudflare-launch-readiness, feature/mips-production-launch, feature/aistudio-store-integration, fix/admin-save-visibility, feature/marketing-tracking, feature/order-tracking, feature/whatsapp-messages]
+    branches: [feature/cloudflare-launch-readiness, feature/mips-production-launch, feature/aistudio-store-integration, fix/admin-save-visibility, feature/marketing-tracking, feature/order-tracking, feature/whatsapp-messages, feature/store-v4]
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
       - run: npm run check
       - run: npm run test:db
       - run: node --test tests/origin.test.mjs
-      - run: node --test tests/tracking.test.mjs tests/order-tracking.test.mjs tests/whatsapp-messages.test.mjs
+      - run: node --test tests/tracking.test.mjs tests/order-tracking.test.mjs tests/whatsapp-messages.test.mjs tests/offer-pricing.test.mjs tests/favorites.test.mjs
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: STORE_FRONTEND=legacy npm test
@@ -61,5 +61,5 @@ jobs:
           } >> "$GITHUB_ENV"
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm test -- --workers=1 --reporter=list
-      - run: STORE_FRONTEND=legacy npm test -- --workers=1 --reporter=list
+      - run: npm test -- --workers=1 --reporter=list,github
+      - run: STORE_FRONTEND=legacy npm test -- --workers=1 --reporter=list,github

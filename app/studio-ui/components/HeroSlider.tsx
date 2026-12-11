@@ -121,6 +121,11 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
                 >
                   <img
                     src={slide.mobileImage||slide.image}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    fetchPriority={idx === 0 ? 'high' : 'low'}
+                    decoding="async"
+                    width={1376}
+                    height={768}
                     style={slide.mobilePosition?{objectPosition:slide.mobilePosition}:undefined}
                     alt={pickText(slide.title, locale)}
                     referrerPolicy="no-referrer"
@@ -226,6 +231,11 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
                     >
                       <img
                         src={slide.image}
+                        loading={idx === 0 ? 'eager' : 'lazy'}
+                        fetchPriority={idx === 0 ? 'high' : 'low'}
+                        decoding="async"
+                        width={1376}
+                        height={768}
                         alt={pickText(slide.title, locale)}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover object-center"

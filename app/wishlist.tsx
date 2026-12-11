@@ -5,16 +5,11 @@ import {writeWishlist} from './customer-actions'
 import {labels} from '@/lib/experience'
 import {isVideo,words,type Lang,type Product} from '@/lib/content'
 
-const key='mips-device-wishlist'
-function load():string[]{
-  try{const value=JSON.parse(localStorage.getItem(key)??'[]');return Array.isArray(value)?value.filter(v=>typeof v==='string'):[]}catch{return []}
-}
-function subscribe(refresh:()=>void){
-  window.addEventListener(key,refresh)
-  window.addEventListener('storage',refresh)
-  return ()=>{window.removeEventListener(key,refresh);window.removeEventListener('storage',refresh)}
-}
-function save(items:string[]){localStorage.setItem(key,JSON.stringify(items));window.dispatchEvent(new Event(key))}
+import {favoritesEvent,readFavorites,subscribeFavorites,writeFavorites} from '@/lib/favorites-client'
+const key=favoritesEvent
+const load=readFavorites
+const subscribe=subscribeFavorites
+const save=writeFavorites
 export function WishButton({product,lang,saved}:{product:string;lang:Lang;saved?:boolean}){
   const [serverSelected,set]=useState(Boolean(saved)),[busy,setBusy]=useState(false),[error,setError]=useState(false)
   const localSelected=useSyncExternalStore(subscribe,()=>load().includes(product),()=>false)

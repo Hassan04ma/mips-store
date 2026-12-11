@@ -44,7 +44,17 @@ export async function storefront(){
   const categories=(c.data??[]) as Category[]
   const products=(p.data??[]).filter(row=>categories.some(c=>c.slug===row.category)) as Product[]
   return {products,variants:(v.data??[]).filter(row=>products.some(p=>p.slug===row.product)) as Variant[],categories,
-    shipping:(s.data??[]) as Shipping[],contact:{...defaultContact,...settings.data?.find(s=>s.key==='contact')?.value} as Contact,
+    shipping:(s.data??[]) as Shipping[],contact:safeContact(settings.data?.find(s=>s.key==='contact')?.value),
     home,studioHome:settings.data?.find(s=>s.key==='studio_home')?.value as Home|undefined,configured:Boolean(process.env.ORDER_IP_SECRET),seo:(settings.data?.find(s=>s.key==='seo')?.value??defaultSeo) as typeof defaultSeo,
     seoSaved:Boolean(settings.data?.some(s=>s.key==='seo'))}
+}
+
+/** Contact settings with a WhatsApp number that always opens a valid chat (international digits, Moroccan mobile by default). */
+export function safeContact(saved:unknown):Contact{
+  const merged={...defaultContact,...(saved&&typeof saved==='object'?saved:{})} as Contact
+  let digits=String(merged.whatsapp??'').replace(/\D/g,'')
+  if(digits.startsWith('00'))digits=digits.slice(2)
+  if(/^0[5-7]\d{8}$/.test(digits))digits='212'+digits.slice(1)
+  merged.whatsapp=/^212[5-7]\d{8}$/.test(digits)?digits:defaultContact.whatsapp
+  return merged
 }

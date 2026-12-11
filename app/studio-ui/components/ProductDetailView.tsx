@@ -30,7 +30,9 @@ import {
 } from '../shared/commerce';
 import {accountChange} from '@/app/customer-actions';
 import {colorSlugs,studioPrice,studioVariant} from '../catalog';
+import {whatsappLink} from '@/lib/whatsapp-messages';
 import type { Translations } from '../shared/i18n';
+import {OfferPacks,displayTotal,type StudioOffer} from './OfferPacks';
 
 interface ProductDetailViewProps {
   product: ProductConfig;
@@ -45,6 +47,9 @@ interface ProductDetailViewProps {
   onBackHome: () => void;
   onAddToCart: (item: CartItemInput) => void;
   onOrderNow: (item: CartItemInput) => void;
+  offer?: StudioOffer;
+  /** Store WhatsApp number (digits). The product question opens WhatsApp in a new tab. */
+  whatsapp?: string;
 }
 
 /** Shown by the loader when a colour has no photo left in products.media. */
@@ -137,6 +142,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   onBackHome,
   onAddToCart,
   onOrderNow,
+  offer,
+  whatsapp,
 }) => {
   const enabledColors = useMemo(
     () => product.colors.filter((c) => c.enabled),
@@ -198,7 +205,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     ? activeColor.images
     : [
         {
-          url: '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.png',
+          url: '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.webp',
           label: { ar: 'الصابو', fr: 'Sabot', en: 'Clog' },
           cropPreset: 'full' as const,
         },
@@ -271,8 +278,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const displayQty = maxAllowed <= 0 ? 1 : quantity;
   const price=studioPrice(product,activeColor.key,selectedSize);
   const compareAt=studioVariant(product,activeColor.key,selectedSize)?.compareAt??0;
-  const totalMad = price * displayQty;
-  const compareTotalMad = compareAt * displayQty;
+  const packed = displayTotal(offer, Array(displayQty).fill(price));
+  const totalMad = packed.total;
+  const compareTotalMad = Math.max(compareAt * displayQty, packed.list);
 
   return (
     <section className="py-6 sm:py-10 px-4 sm:px-6 max-w-7xl mx-auto pb-28 md:pb-14 space-y-12">
@@ -327,8 +335,14 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             <img
               key={currentImg.url}
               src={currentImg.url}
+              srcSet={currentImg.thumb ? `${currentImg.thumb} 800w, ${currentImg.url} 1600w` : undefined}
+              sizes="(max-width: 767px) 100vw, 50vw"
+              width={1600}
+              height={1600}
+              fetchPriority="high"
+              decoding="async"
               data-testid="pdp-main-image"
-              alt={`${pickText(product.title, locale)} - ${pickText(activeColor.name, locale)} - ${pickText(currentImg.label, locale)}`}
+              alt={currentImg.alt ? pickText(currentImg.alt, locale) : `${pickText(product.title, locale)} - ${pickText(activeColor.name, locale)} - ${pickText(currentImg.label, locale)}`}
               referrerPolicy="no-referrer"
               style={
                 hoverZoom
@@ -394,7 +408,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     }`}
                   >
                     <img
-                      src={img.url}
+                      src={img.thumb || img.url}
                       alt=""
                       loading="lazy"
                       referrerPolicy="no-referrer"
@@ -452,6 +466,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               <span>{t.cloneSections.quickShippingNote}</span>
             </span>
           </div>
+
+          <OfferPacks offer={offer} unitPrice={price} locale={locale} quantity={displayQty} maxQuantity={Math.max(1,maxAllowed)}
+            onChoose={(qty) => setQuantity(Math.max(1, Math.min(maxAllowed || 1, qty)))} />
 
           {/* Description & Bullets (long descriptions are collapsed) */}
           <div className="space-y-3 text-sm text-[#3D3933] leading-relaxed" data-testid="pdp-description">
@@ -660,6 +677,22 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 <span>{t.pdp.addToCart}</span>
               )}
             </button>
+            {whatsapp && (
+              <a
+                data-testid="pdp-whatsapp"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={whatsappLink(whatsapp, [
+                  locale === 'ar' ? 'السلام عليكم MIPS STORE، أريد هذا المنتج:' : locale === 'en' ? 'Hello MIPS STORE, I would like this product:' : 'Bonjour MIPS STORE, je souhaite ce produit :',
+                  `${pickText(product.title, locale)} · ${pickText(activeColor.name, locale)} · ${locale === 'ar' ? 'المقاس' : locale === 'en' ? 'Size' : 'Pointure'} ${selectedSize} · ${locale === 'ar' ? 'الكمية' : locale === 'en' ? 'Qty' : 'Qté'} ${displayQty}`,
+                  `${totalMad} MAD`,
+                  `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://mipsstore.com').replace(/\/$/, '')}/${locale}/product/${colorSlugs[activeColor.key]}`,
+                ].join('\n'))}
+                className="w-full py-3 px-6 bg-[#25D366] text-white text-xs font-bold uppercase tracking-wider theme-cta-radius hover:bg-[#1EBE5D] inline-flex items-center justify-center gap-2"
+              >
+                {locale === 'ar' ? 'اطلب أو اسأل عبر واتساب' : locale === 'en' ? 'Order or ask on WhatsApp' : 'Commander ou poser une question sur WhatsApp'}
+              </a>
+            )}
           </div>
 
           <p className="text-xs text-[#5C574F] leading-relaxed">
@@ -723,6 +756,23 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               )}
             </p>
           )}
+          {reviewCount > 0 && (
+            <ul className="grid gap-1 max-w-sm" data-testid="pdp-review-distribution" aria-label={locale === 'ar' ? 'توزيع التقييمات' : locale === 'fr' ? 'Répartition des notes' : 'Rating breakdown'}>
+              {[5, 4, 3, 2, 1].map((stars) => {
+                const count = colorReviews.filter((r) => r.rating === stars).length;
+                const share = Math.round((count / reviewCount) * 100);
+                return (
+                  <li key={stars} className="flex items-center gap-2 text-xs text-[#5C574F]">
+                    <span className="w-8 tabular-nums">{stars}★</span>
+                    <span className="flex-1 h-2 rounded-full bg-[#F1EBDF] overflow-hidden" aria-hidden="true">
+                      <span className="block h-full bg-[#B8892F] rounded-full" style={{ width: share + '%' }} />
+                    </span>
+                    <span className="w-10 text-end tabular-nums">{count}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {reviewCount === 0 ? (
             <p className="text-sm text-[#5C574F]">{t.reviews.noReviews}</p>
           ) : (
@@ -747,6 +797,12 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     <StarRow value={rev.rating} size="w-3.5 h-3.5" />
                   </div>
                   <p className="text-sm text-[#4A453E] whitespace-pre-line break-words">{rev.comment}</p>
+                  {rev.reply && (
+                    <div className="ms-4 ps-3 border-s-2 border-[#B8892F] bg-[#FBFAF8] rounded-e-lg py-2 pe-3" data-testid="pdp-review-reply">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-[#6E655A]">{locale === 'ar' ? 'رد MIPS STORE' : locale === 'fr' ? 'Réponse de MIPS STORE' : 'MIPS STORE reply'}</p>
+                      <p className="text-sm text-[#4A453E] whitespace-pre-line break-words">{rev.reply}</p>
+                    </div>
+                  )}
                   {rev.photoUrl && (
                     <a href={rev.photoUrl} target="_blank" rel="noopener noreferrer" className="inline-block">
                       <img

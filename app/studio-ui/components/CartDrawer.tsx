@@ -11,6 +11,7 @@ import {
 } from '../shared/commerce';
 import {studioPrice} from '../catalog';
 import type { Translations } from '../shared/i18n';
+import {OfferCartSummary,displayTotal,type StudioOffer} from './OfferPacks';
 
 interface CartDrawerProps {
   open: boolean;
@@ -22,6 +23,8 @@ interface CartDrawerProps {
   onUpdateQty: (colorKey: ColorKey, size: string, nextQty: number) => void;
   onRemoveItem: (colorKey: ColorKey, size: string) => void;
   onProceedCheckout: () => void;
+  onContinueShopping?: () => void;
+  offer?: StudioOffer;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
@@ -34,10 +37,18 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onUpdateQty,
   onRemoveItem,
   onProceedCheckout,
+  onContinueShopping,
+  offer,
 }) => {
   if (!open) return null;
 
-  const subtotal = items.reduce((sum, it) => sum + it.quantity * studioPrice(product,it.colorKey,it.size), 0);
+  const unitPrices = items.flatMap((it) => Array(it.quantity).fill(studioPrice(product,it.colorKey,it.size)) as number[]);
+  const priced = displayTotal(offer, unitPrices);
+  const subtotal = priced.list;
+  const free = { fr: 'Livraison', ar: 'التوصيل', en: 'Delivery' }[locale];
+  const freeValue = { fr: 'Gratuite', ar: 'مجاني', en: 'Free' }[locale];
+  const totalLabel = { fr: 'Total à payer à la livraison', ar: 'المجموع عند الاستلام', en: 'Total due on delivery' }[locale];
+  const continueLabel = { fr: 'Continuer mes achats', ar: 'متابعة التسوق', en: 'Continue shopping' }[locale];
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]">
@@ -84,8 +95,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               if (!color) return null;
               const maxAllowed = getEffectiveMaxQuantity(product, item.colorKey, item.size);
               const img =
-                color.images[0]?.url ||
-                '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.png';
+                color.images[0]?.thumb || color.images[0]?.url ||
+                '/assets/aistudio/Sabot_beige_en_studio_avec_d_tails_en_li_ge-5_45593b2b.webp';
 
               return (
                 <div
@@ -158,9 +169,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           <div className="p-5 bg-[#F7F4EF] border-t border-[#EAE2D6] space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-[#5C574F]">{t.cart.subtotal}</span>
-              <span className="text-lg font-bold text-[#111111] tabular-nums">
+              <span className={`tabular-nums ${priced.saving>0?'text-sm text-[#8A8277] line-through':'text-lg font-bold text-[#111111]'}`}>
                 {subtotal} {t.catalog.mad}
               </span>
+            </div>
+            <OfferCartSummary offer={offer} unitPrices={unitPrices} locale={locale} />
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-[#5C574F]">{free}</span><span className="font-semibold text-[#2F6B3A]">{freeValue}</span>
+            </div>
+            <div className="flex items-center justify-between border-t border-[#EAE2D6] pt-2">
+              <span className="text-sm font-bold text-[#111111]">{totalLabel}</span>
+              <span data-testid="cart-total" className="text-lg font-extrabold text-[#111111] tabular-nums">{priced.total} {t.catalog.mad}</span>
             </div>
             <p className="text-xs text-[#6E655A]">{t.cart.shippingNote}</p>
             <button
@@ -169,6 +188,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               className="w-full py-3.5 bg-[#111111] text-white text-sm font-semibold rounded-md hover:bg-[#2A2825] transition-colors cursor-pointer"
             >
               {t.cart.proceedCheckout}
+            </button>
+            <button
+              type="button"
+              onClick={onContinueShopping ?? onClose}
+              className="w-full py-2.5 text-sm font-semibold text-[#111111] underline-offset-4 hover:underline cursor-pointer"
+            >
+              {continueLabel}
             </button>
           </div>
         )}

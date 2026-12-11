@@ -3,10 +3,10 @@
 
 @layer base {
   :root {
-    --font-sans: "Plus Jakarta Sans", "Cairo", system-ui, -apple-system, sans-serif;
-    --font-serif: "Cormorant Garamond", "Cairo", Georgia, serif;
-    --font-condensed: "Barlow Condensed", "Cairo", system-ui, sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --font-sans: var(--f-jakarta), var(--f-cairo), system-ui, -apple-system, sans-serif;
+    --font-serif: var(--f-cormorant), var(--f-cairo), Georgia, serif;
+    --font-condensed: var(--f-barlow), var(--f-cairo), system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --beige-soft: #FAF8F1;
     --beige-surface: #F3EFE2;
     --beige-sand: #E6DFCE;
@@ -29,7 +29,7 @@
   }
 
   html[dir="rtl"] body {
-    font-family: "Cairo", "Plus Jakarta Sans", system-ui, sans-serif;
+    font-family: var(--f-cairo), var(--f-jakarta), system-ui, sans-serif;
   }
 }
 
@@ -48,7 +48,7 @@
 
 html[dir="rtl"] .font-display,
 html[dir="rtl"] .font-condensed {
-  font-family: "Cairo", "Plus Jakarta Sans", sans-serif;
+  font-family: var(--f-cairo), var(--f-jakarta), sans-serif;
   letter-spacing: 0;
 }
 

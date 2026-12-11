@@ -20,6 +20,8 @@ import {
 import { LegalAndInfoView } from './components/LegalAndInfoView';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ReviewsSection } from './components/ReviewsSection';
+import { TrustGrid } from './components/TrustGrid';
+import { MoreModels } from './components/MoreModels';
 import {
   clampQuantity,
   getEffectiveMaxQuantity,
@@ -32,7 +34,8 @@ import {
 import { TRANSLATIONS } from './shared/i18n';
 
 
-import {writeWishlist} from '@/app/customer-actions';
+import {syncFavorites,writeWishlist} from '@/app/customer-actions';
+import {readFavorites,writeFavorites} from '@/lib/favorites-client';
 import {loadCart,storeCart} from '@/lib/browser-cart';
 import {colorSlugs,studioColor,studioPrice,studioVariant} from './catalog';
 import {track,type TrackingItem} from '@/lib/tracking-shared';
@@ -92,10 +95,21 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
         }
       }
       setCart([...unique.values()]);
-      const saved=readStorage('mips_wishlist_v1');
-      if(Array.isArray(saved)){
-        setWishlist(previous=>[...new Set([...previous,...saved.filter(color=>storefront.product.colors.some(item=>item.key===color))])]);
+      // Favourites: one list for the whole store (old browser lists are migrated once), merged into the account.
+      const local=readFavorites().map(slug=>studioColor(slug)).filter((color):color is ColorKey=>Boolean(color)&&storefront.product.colors.some(item=>item.key===color));
+      setWishlist(previous=>[...new Set([...previous,...local])]);
+      if(customer){
+        syncFavorites(local.map(color=>colorSlugs[color])).then(saved=>{
+          if(!active||!saved)return;
+          const fromAccount=saved.map(slug=>studioColor(slug)).filter((color):color is ColorKey=>Boolean(color));
+          setWishlist(previous=>[...new Set([...previous,...fromAccount])]);
+        }).catch(()=>{});
       }
+      // Links from the old store pages: /fr?cart=1 opens the cart, /fr?q=… pre-fills the search.
+      const params=new URLSearchParams(window.location.search);
+      if(params.get('cart')==='1')setCartOpen(true);
+      const q=params.get('q');
+      if(q)setSearchQuery(q.slice(0,60));
       setReady(true);
     });
     const loadDirect=()=>{
@@ -119,6 +133,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
     };
     window.addEventListener('popstate',onPop);
     return ()=>{active=false;window.removeEventListener('popstate',onPop);};
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per product data; customer is fixed for the page
   },[storefront.product]);
 
   useEffect(()=>{
@@ -132,7 +147,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
         storeCart([...cartOutsideStudio(storefront.product),...lines]);
         window.localStorage.removeItem('mips_cart_v1');
       }
-      window.localStorage.setItem('mips_wishlist_v1',JSON.stringify(wishlist));
+      writeFavorites(wishlist.map(color=>colorSlugs[color]));
     }catch{}
   },[cart,wishlist,ready,storefront.configured,storefront.product]);
 
@@ -357,19 +372,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
                   />
                 );
               case 'trustStrip':
-                return (
-                  <HeroSlider
-                    key="trustStrip"
-                    slides={storefront.slides}
-                    locale={locale}
-                    t={t}
-                    priceMad={storefront.product.priceMad}
-                    compareAtMad={storefront.product.compareAtMad}
-                    onSelectColorAndView={openProductColor}
-                    showHero={false}
-                    showTrustStrip={true}
-                  />
-                );
+                return <TrustGrid key="trustStrip" items={storefront.trust} locale={locale} />;
               case 'quickConfigure':
                 return (
                   <QuickConfigureSection
@@ -423,6 +426,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
                     wishlist={wishlist}
                     onToggleWishlist={toggleWishlist}
                     onOpenProduct={openProductColor}
+                    sales={storefront.sales}
                   />
                 );
               case 'video':
@@ -459,7 +463,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
                 return (
                   <ReviewsSection
                     key="reviews"
-                    reviews={storefront.reviews}
+                    reviews={storefront.showcase}
                     product={storefront.product}
                     locale={locale}
                     t={t}
@@ -487,8 +491,17 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
 
             onBackHome={() => navigateTo('home', '/')}
             onAddToCart={addToCart}
+            offer={storefront.offer}
+            whatsapp={storefront.contact.whatsapp?.replace(/\D/g,'')}
             onOrderNow={orderNowDirect}
           />
+        )}
+        {route === 'product' && (
+          <>
+            <MoreModels product={storefront.product} current={selectedColor} locale={locale} onOpen={(color)=>{setSelectedColor(color);window.history.pushState(null,'',productPath(locale,color));}} />
+            <TrustGrid items={storefront.trust} locale={locale} compact />
+            <ReviewsSection id="trust-reviews" reviews={storefront.showcase} product={storefront.product} locale={locale} t={t} onOpenProduct={openProductColor} />
+          </>
         )}
 
         {route === 'checkout' && (
@@ -549,6 +562,7 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
         t={t}
         onUpdateQty={updateCartItemQty}
         onRemoveItem={removeCartItem}
+        offer={storefront.offer}
         onProceedCheckout={() => {
           setCartOpen(false);
           setDirectItems(null);

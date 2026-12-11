@@ -1,6 +1,7 @@
 import Link from 'next/link'
-import {staff,supaUrl} from '@/lib/db'
-import {defaultContact,defaultHome,isVideo,resolveHome,tr,words,type Lang} from '@/lib/content'
+import {service,staff,supaUrl} from '@/lib/db'
+import type {MessageTemplates} from '@/lib/whatsapp-messages'
+import {defaultContact,defaultHome,defaultTrust,isVideo,resolveHome,tr,words,type Lang} from '@/lib/content'
 import {signIn,signOut,updateRecord,moderateReviews,removeStaff,updateReview} from '@/app/actions'
 import {ReviewModeration} from './admin-moderation'
 import {defaultFaq} from '@/lib/refinement'
@@ -14,6 +15,7 @@ import type {Order} from '@/lib/orders'
 import {Audit,CarrierSettings,Finance,LowStock} from './admin-operations'
 import {AdminRefresh} from './admin-refresh'
 import {TrackingSettings} from './admin-tracking'
+import {FinanceV2,GallerySection,OffersSection,ReturnsSection,WhatsappSection} from './admin-v4'
 import studioDesign from './studio-ui/design.json'
 
 const tabs={
@@ -26,14 +28,18 @@ const tabs={
  home:tr('Accueil et slider','الرئيسية والسلايدر','Homepage and slider'),contact:tr('WhatsApp et contacts','واتساب وجهات الاتصال','WhatsApp and contact'),
  marketing:tr('Marketing','التسويق','Marketing'),
  tracking:tr('Marketing & Tracking','التسويق والتتبع','Marketing & Tracking'),
+ gallery:tr('Photos & vidéos produits','صور وفيديوهات المنتجات','Product photos & videos'),
+ offers:tr('Offres packs','عروض الأزواج','Pack offers'),
+ whatsapp:tr('Messages WhatsApp','رسائل واتساب','WhatsApp messages'),
+ returns:tr('Retours & échanges','الإرجاع والاستبدال','Returns & exchanges'),
  store_pages:labels.policies,seo:labels.seo,reviews:labels.reviews,media:labels.media,
  staff:tr('Équipe','الموظفون','Staff')
 }
 type Tab=keyof typeof tabs
 const access:Record<string,Tab[]>={
  owner:Object.keys(tabs).filter(k=>k!=='coupons') as Tab[],
- catalog:['dashboard','products','categories','variants','marketing','home','studio_home','reviews','media'],
- fulfillment:['dashboard','orders','customers','shipping','carriers']
+ catalog:['dashboard','products','gallery','categories','variants','offers','marketing','home','studio_home','reviews','media'],
+ fulfillment:['dashboard','orders','returns','customers','shipping','carriers']
 }
 const blank=tr('','','')
 const templates={
@@ -44,7 +50,7 @@ const templates={
  coupons:{code:'',percent:10,active:false},
  staff:{id:'',role:'catalog'}
 }
-const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','categories','variants'],sales:['orders','customers','finance','marketing','reviews'],store:['studio_home','home','store_pages','media','shipping','carriers','contact','seo','tracking'],system:['staff','audit']}
+const navGroups:Record<string,Tab[]>={catalog:['dashboard','products','gallery','categories','variants','offers'],sales:['orders','returns','customers','finance','marketing','reviews','whatsapp'],store:['studio_home','home','store_pages','media','shipping','carriers','contact','seo','tracking'],system:['staff','audit']}
 const groupLabels={catalog:tr('Catalogue','الكتالوغ','Catalog'),sales:tr('Ventes','المبيعات','Sales'),store:tr('Paramètres du site','إعدادات المتجر','Website settings'),system:tr('Administration','الإدارة','Administration')}
 
 function deletedText(count:number,lang:Lang){
@@ -87,13 +93,18 @@ export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|u
   const page=/^[1-9][0-9]{0,5}$/.test(query.page??'')?Number(query.page):1
   const days=query.days==='7'?7:query.days==='90'?90:30
   const start=(page-1)*30
-  const [orderRows,metrics,customers,carriers]=await Promise.all([
+  const [orderRows,metrics,customers,carriers,waTemplates,lowStock,openReturns]=await Promise.all([
     section==='orders'?searchOrders(user.client,filter).range(start,start+29):
       section==='dashboard'&&allowed.includes('orders')?searchOrders(user.client,{q:'',status:''}).limit(6):null,
     section==='dashboard'&&allowed.includes('orders')?user.client.rpc('mips_order_metrics',{p_days:days}):null,
     section==='customers'?user.client.rpc('mips_customers',{}, {count:'exact'}).order('last_order',{ascending:false}).order('phone').range(start,start+29):null,
     section==='orders'?user.client.from('delivery_companies').select('code,name,active').eq('active',true).order('name').limit(100):null,
+    section==='orders'?service()?.from('settings').select('value').eq('key','whatsapp_templates').maybeSingle():null,
+    // Menu badges: sizes with 5 pairs or fewer, and return requests waiting for an answer.
+    allowed.includes('variants')?user.client.from('variants').select('sku',{count:'exact',head:true}).eq('active',true).lte('stock',5):null,
+    allowed.includes('returns')?user.client.from('return_requests').select('id',{count:'exact',head:true}).eq('status','requested'):null,
   ])
+  const badges:Partial<Record<Tab,number>>={variants:lowStock?.count??0,returns:openReturns?.error?0:openReturns?.count??0}
   const orders=(orderRows?.data??[]) as Order[]
   const loadError=orderRows?.error||metrics?.error||customers?.error
   return <div className="admin-shell">
@@ -104,7 +115,7 @@ export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|u
         {Object.entries(navGroups).map(([group,keys])=>{
           const visible=keys.filter(key=>allowed.includes(key))
           return visible.length?<section className="admin-nav-group" key={group}><p>{groupLabels[group as keyof typeof groupLabels][lang]}</p>
-            {visible.map(key=><Link key={key} href={base+'/admin?tab='+key} aria-current={section===key?'page':undefined} className="admin-side-link"><span className="admin-nav-symbol" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={({"dashboard":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","products":"M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 5 9-5 M12 12v9","orders":"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","customers":"M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-3a8 8 0 0 1 16 0v3","categories":"M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z","variants":"M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6","finance":"M3 20h18 M5 16v-5 M12 16V4 M19 16V8","marketing":"M3 10v4h4l12 5V5L7 10z M7 14l2 7","reviews":"M12 3l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z","studio_home":"M3 10l9-7 9 7v11H3z M9 21v-8h6v8","home":"M3 10l9-7 9 7v11H3z M9 21v-8h6v8","store_pages":"M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8","media":"M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5","shipping":"M2 5h13v12H2z M15 9h4l3 4v4h-7 M6 17v3 M18 17v3","carriers":"M2 5h13v12H2z M15 9h4l3 4v4h-7 M6 17v3 M18 17v3","contact":"M3 5h18v14H3z M3 5l9 8 9-8","seo":"M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0","tracking":"M3 3v18h18 M7 15l4-4 3 3 5-6","staff":"M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-3a8 8 0 0 1 16 0v3","audit":"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","coupons":"M4 4l16 16 M6 17h.01 M18 7h.01"} as Record<string,string>)[key]}/></svg></span><span>{tabs[key][lang]}</span></Link>)}
+            {visible.map(key=><Link key={key} href={base+'/admin?tab='+key} aria-current={section===key?'page':undefined} className="admin-side-link"><span className="admin-nav-symbol" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={({"dashboard":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","products":"M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 5 9-5 M12 12v9","orders":"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","customers":"M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-3a8 8 0 0 1 16 0v3","categories":"M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z","variants":"M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6","finance":"M3 20h18 M5 16v-5 M12 16V4 M19 16V8","marketing":"M3 10v4h4l12 5V5L7 10z M7 14l2 7","reviews":"M12 3l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z","studio_home":"M3 10l9-7 9 7v11H3z M9 21v-8h6v8","home":"M3 10l9-7 9 7v11H3z M9 21v-8h6v8","store_pages":"M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8","media":"M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5","shipping":"M2 5h13v12H2z M15 9h4l3 4v4h-7 M6 17v3 M18 17v3","carriers":"M2 5h13v12H2z M15 9h4l3 4v4h-7 M6 17v3 M18 17v3","contact":"M3 5h18v14H3z M3 5l9 8 9-8","seo":"M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0","tracking":"M3 3v18h18 M7 15l4-4 3 3 5-6","gallery":"M4 5h16v14H4z M4 15l4-4 4 4 3-3 5 5","offers":"M20 12l-8 8-8-8V4h8z M8 8h.01","returns":"M4 7h13l-3-3 M20 17H7l3 3","whatsapp":"M20 11.5A8.5 8.5 0 0 1 8.4 19.2L4 20l.8-4.4A8.5 8.5 0 1 1 20 11.5Z","staff":"M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-3a8 8 0 0 1 16 0v3","audit":"M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5","coupons":"M4 4l16 16 M6 17h.01 M18 7h.01"} as Record<string,string>)[key]}/></svg></span><span>{tabs[key][lang]}</span>{Boolean(badges[key])&&<b className="admin-nav-badge" data-testid={'admin-badge-'+key}>{badges[key]}</b>}</Link>)}
           </section>:null
         })}
       </nav>
@@ -133,14 +144,14 @@ export async function Admin({lang,query}:{lang:Lang;query:Record<string,string|u
           <section className="admin-quick-links"><h2>{tr('Accès rapides','وصول سريع','Quick access')[lang]}</h2><div>{allowed.filter(k=>!['dashboard','staff'].includes(k)).slice(0,8).map(k=><Link key={k} href={base+'/admin?tab='+k}><span>{tabs[k][lang]}</span><b>↗</b></Link>)}</div></section>
         </div>}
         {section==='dashboard'&&allowed.includes('variants')&&<LowStock lang={lang} client={user.client}/>}
-        {section==='orders'&&!loadError&&<Orders lang={lang} orders={orders} filter={filter} carriers={carriers?.data??[]} page={page} count={orderRows?.count??0} canDelete={user.role==='owner'}/>}
+        {section==='orders'&&!loadError&&<Orders lang={lang} orders={orders} filter={filter} carriers={carriers?.data??[]} page={page} count={orderRows?.count??0} canDelete={user.role==='owner'} templates={(waTemplates?.data?.value??null) as MessageTemplates|null}/>}
         {section==='customers'&&!loadError&&<Customers lang={lang} customers={(customers?.data??[]) as OrderCustomer[]} page={page} count={customers?.count??0}/>}
-        {!['dashboard','orders','customers'].includes(section)&&<Editor lang={lang} section={section} client={user.client}/>}
+        {!['dashboard','orders','customers'].includes(section)&&<Editor lang={lang} section={section} client={user.client} query={query}/>}
       </main>
     </div>
   </div>
 }
-async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNullable<Awaited<ReturnType<typeof staff>>>['client']}) {
+async function Editor({lang,section,client,query={}}:{lang:Lang;section:Tab;client:NonNullable<Awaited<ReturnType<typeof staff>>>['client'];query?:Record<string,string|undefined>}) {
   const edit=updateRecord.bind(null,lang,section)
   if(section==='marketing'){
     return <section className="admin-panel stack">
@@ -149,8 +160,12 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
     </section>
   }
   if(section==='tracking')return <TrackingSettings lang={lang} client={client}/>
+  if(section==='gallery')return <GallerySection lang={lang} client={client}/>
+  if(section==='offers')return <OffersSection lang={lang} client={client}/>
+  if(section==='whatsapp')return <WhatsappSection lang={lang}/>
+  if(section==='returns')return <ReturnsSection lang={lang} client={client}/>
   if(section==='carriers')return <CarrierSettings lang={lang} client={client}/>
-  if(section==='finance')return <Finance lang={lang} client={client}/>
+  if(section==='finance')return <FinanceV2 lang={lang} client={client} query={query} fallback={<Finance lang={lang} client={client}/>}/>
   if(section==='audit')return <Audit lang={lang} client={client}/>
   if(section==='shipping'){
     const result=await client.from('shipping').select('estimate,fee,free_from,active').eq('code','morocco').maybeSingle()
@@ -162,9 +177,9 @@ async function Editor({lang,section,client}:{lang:Lang;section:Tab;client:NonNul
     const result=await client.from('settings').select('value').eq('key','studio_home').maybeSingle()
     const defaults={...defaultHome,slides:studioDesign.slides.map(slide=>({
       image:slide.image,title:slide.title,text:slide.subtitle,cta:slide.ctaLabel,href:'/product/'+({black:'noir',brown:'marron',grey:'gris',olive:'olive',beige:'beige'}[slide.targetColor]??'beige'),
-    })),video:studioDesign.video.videoUrl}
+    })),video:studioDesign.video.videoUrl,trust:defaultTrust}
     if(result.error)return <p role="alert">{words.error[lang]}</p>
-    return <RecordEditor key={JSON.stringify(result.data)} lang={lang} value={result.data?.value??defaults} kind={section} action={edit}/>
+    return <RecordEditor key={JSON.stringify(result.data)} lang={lang} value={result.data?.value?{trust:defaultTrust,...result.data.value}:defaults} kind={section} action={edit}/>
   }
   if(section==='store_pages'){
     const {data,error}=await client.from('store_pages').select('*')

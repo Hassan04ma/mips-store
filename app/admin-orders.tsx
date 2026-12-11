@@ -5,8 +5,9 @@ import {OrderBulkBar,OrderDelete} from './admin-moderation'
 import {money,tr,words,type Lang,type Translation} from '@/lib/content'
 import {orderLabel,orderStatuses,orderTransitions,type Order} from '@/lib/orders'
 import type {OrderCustomer,OrderMetrics} from '@/lib/admin-orders'
-import {orderNumber,ordersSummaryMessage,whatsappLink,whatsappNumber} from '@/lib/whatsapp-messages'
+import {orderNumber,ordersSummaryMessage,whatsappLink,whatsappNumber,type MessageTemplates} from '@/lib/whatsapp-messages'
 import {OrderShare} from './admin-order-share'
+import {PrintOrders} from './account-client'
 
 const copy={
   carrier:tr('Transporteur','شركة التوصيل','Carrier'),
@@ -41,13 +42,14 @@ export function Pager({url,page,more,lang}:{url:string;page:number;more:boolean;
 const site=(process.env.NEXT_PUBLIC_SITE_URL??'https://mipsstore.com').replace(/\/$/,'')
 const when=(value:string,lang:Lang)=>new Date(value).toLocaleString(lang,{timeZone:'Africa/Casablanca'})
 
-function OrderTracking({order,lang}:{order:Order;lang:Lang}){
+function OrderTracking({order,lang,templates}:{order:Order;lang:Lang;templates?:MessageTemplates|null}){
   if(!order.tracking_code)return null
   const events=[...(order.order_status_events??[])].sort((a,b)=>a.created_at.localeCompare(b.created_at))
   return <section style={{marginBlock:8}}>
     <p style={{margin:0}}>{copy.code[lang]} : <strong dir="ltr" data-testid="admin-tracking-code">{order.tracking_code}</strong> · <bdi>{orderNumber(order.id)}</bdi></p>
-    <OrderShare lang={lang} phone={whatsappNumber(order.phone)} status={order.status} site={site}
-      order={{id:order.id,customer:order.customer,tracking_code:order.tracking_code,total:order.total,carrier_name:order.carrier_name,tracking_number:order.tracking_number}}/>
+    <OrderShare lang={lang} phone={whatsappNumber(order.phone)} status={order.status} site={site} templates={templates}
+      order={{id:order.id,customer:order.customer,tracking_code:order.tracking_code,total:order.total,carrier_name:order.carrier_name,tracking_number:order.tracking_number,
+        items:order.order_items.map(line=>({title:line.product_snapshot?.title,color:line.product_snapshot?.color,size:line.product_snapshot?.size??null,quantity:line.quantity}))}}/>
     {events.length>0&&<details><summary>{copy.history[lang]} ({events.length})</summary>
       <ol style={{margin:'8px 0',paddingInlineStart:18,display:'grid',gap:4}}>{events.map((event,index)=><li key={index}>
         <span className={'admin-status status-'+event.status}>{orderLabel(event.status)[lang]}</span> <time dateTime={event.created_at}>{when(event.created_at,lang)}</time>
@@ -65,9 +67,9 @@ function OrderContact({order,lang}:{order:Order;lang:Lang}){
   </div>
 }
 
-export function Orders({lang,orders,filter,carriers,page,count,canDelete=false}:{lang:Lang;orders:Order[];filter:{q:string;status:string};page:number;count:number;carriers:Carrier[];canDelete?:boolean}){
+export function Orders({lang,orders,filter,carriers,page,count,canDelete=false,templates}:{lang:Lang;orders:Order[];filter:{q:string;status:string;city?:string;from?:string;to?:string};page:number;count:number;carriers:Carrier[];canDelete?:boolean;templates?:MessageTemplates|null}){
   const base='/'+lang+'/admin'
-  const params=new URLSearchParams({q:filter.q,status:filter.status})
+  const params=new URLSearchParams({q:filter.q,status:filter.status,...(filter.city?{city:filter.city}:{}),...(filter.from?{from:filter.from}:{}),...(filter.to?{to:filter.to}:{})})
   const back=params.toString()+(page>1?'&page='+page:'')
   const remove=deleteOrders.bind(null,lang)
   return <>
@@ -77,7 +79,11 @@ export function Orders({lang,orders,filter,carriers,page,count,canDelete=false}:
       <label>{copy.status[lang]}<select name="status" defaultValue={filter.status}>
         <option value="">{copy.all[lang]}</option>{orderStatuses.map(s=><option key={s} value={s}>{orderLabel(s)[lang]}</option>)}
       </select></label>
+      <label>{tr('Ville','المدينة','City')[lang]}<input name="city" defaultValue={filter.city} maxLength={60} data-testid="order-filter-city"/></label>
+      <label>{tr('Du','من','From')[lang]}<input type="date" name="from" defaultValue={filter.from}/></label>
+      <label>{tr('Au','إلى','To')[lang]}<input type="date" name="to" defaultValue={filter.to}/></label>
       <button className="admin-primary-button">{words.search[lang]}</button>
+      <PrintOrders label={tr('Imprimer la liste','طباعة القائمة','Print list')[lang]}/>
       <a href={'/api/admin/orders/export?lang='+lang+'&'+params}>{copy.export[lang]}</a>
     </form>
     {(()=>{
@@ -93,12 +99,13 @@ export function Orders({lang,orders,filter,carriers,page,count,canDelete=false}:
     })()}
     {canDelete&&orders.length>0&&<OrderBulkBar lang={lang} action={remove} back={back}/>}
     {!orders.length&&<p className="admin-empty-state">{words.empty[lang]}</p>}
-    <div className="admin-orders-grid">{orders.map(o=><article className="admin-order-card" key={o.id}>
-      <div className="admin-order-heading">{canDelete&&<input type="checkbox" name="ids" value={o.id} form="orders-bulk" aria-label={'#'+o.id}/>}<small><bdi>#{o.id}</bdi></small><span className={'admin-status status-'+o.status}>{orderLabel(o.status)[lang]}</span></div>
+    <div className="admin-orders-grid">{orders.map(o=><article className="admin-order-card" key={o.id} data-order={o.id}>
+      <div className="admin-order-heading">{canDelete&&<input type="checkbox" name="ids" value={o.id} form="orders-bulk" aria-label={'#'+o.id}/>}<small><bdi>#{o.id}</bdi></small><span className={'admin-status status-'+o.status}>{orderLabel(o.status)[lang]}</span><PrintOrders id={o.id} label={tr('Imprimer','طباعة','Print')[lang]}/></div>
       <h3>{o.customer}</h3><p className="admin-order-total">{money(o.total,lang)}</p>
       <time dateTime={o.created_at}>{new Date(o.created_at).toLocaleString(lang,{timeZone:'Africa/Casablanca'})}</time>
-      <OrderContact order={o} lang={lang}/><OrderTracking order={o} lang={lang}/><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
-      <ul>{o.order_items.map(item=><li key={item.sku}>{item.sku} × {item.quantity}</li>)}</ul>
+      <OrderContact order={o} lang={lang}/><OrderTracking order={o} lang={lang} templates={templates}/><p>{o.city} · {o.address}</p>{o.notes&&<p>{o.notes}</p>}
+      <ul>{o.order_items.map(item=>{const snap=(item.product_snapshot??{}) as {title?:Record<string,string>;color?:Record<string,string>;size?:number};return <li key={item.sku}>{snap.title?.[lang]?snap.title[lang]+' · '+(snap.color?.[lang]??'')+' · '+snap.size:item.sku} × {item.quantity} · {money(item.price*item.quantity,lang)}</li>})}</ul>
+      {o.tracking_code&&<p className="print-only"><b>{o.tracking_code}</b> · {o.phone}</p>}
       <section aria-label={copy.status[lang]} style={{marginBlock:12}}>
         <strong>{copy.status[lang]}</strong>
         <div style={{display:'flex',flexWrap:'wrap',gap:6,marginBlock:8}}>

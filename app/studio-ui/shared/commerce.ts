@@ -10,6 +10,9 @@ export interface LocalizedText {
 
 export interface ProductAngleImage {
   url: string;
+  /** 800x800 WebP for cards and thumbnails; url is the large zoom image. */
+  thumb?: string;
+  alt?: LocalizedText;
   label: LocalizedText;
   cropPreset?: 'full' | 'stitching' | 'buckle' | 'cork' | 'mirror';
 }
@@ -119,6 +122,12 @@ export interface ReviewItem {
   approved: boolean;
   createdAt: string;
   photoUrl?: string;
+  reply?: string;
+  /** Posted from a customer account after a delivered order. */
+  verified?: boolean;
+  city?: string;
+  /** Sample shown on preview hosts only, clearly labelled. */
+  demo?: boolean;
 }
 
 export type PolicySlug =

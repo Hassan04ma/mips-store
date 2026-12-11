@@ -284,3 +284,102 @@ test('Order tracking codes, status history and private phone lookup',async()=>{
     await db.close()
   }
 })
+
+test('Pack offers: server pricing, coupon rule, checkout v2 and offers admin access',async()=>{
+  const db=new PGlite()
+  try{
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+    create table storage.objects(id uuid,bucket_id text); alter table storage.objects enable row level security;`)
+    const dir=new URL('../supabase/migrations/',import.meta.url)
+    for(const file of (await readdir(dir)).sort())await db.exec(await readFile(new URL(file,dir),'utf8'))
+    await db.exec("update public.variants set price=220,stock=10,active=true")
+    const quote=async(items,coupon='')=>(await db.query('select public.mips_quote_v2($1::jsonb,$2) as q',[JSON.stringify(items),coupon])).rows[0].q
+    assert.equal((await quote([{sku:'MIPS-NOIR-40',qty:1}])).total,220)
+    assert.equal((await quote([{sku:'MIPS-NOIR-40',qty:1},{sku:'MIPS-BEIGE-42',qty:1}])).total,399)
+    assert.equal((await quote([{sku:'MIPS-NOIR-40',qty:1},{sku:'MIPS-BEIGE-42',qty:1},{sku:'MIPS-OLIVE-44',qty:1}])).total,499)
+    assert.equal((await quote([{sku:'MIPS-MARRON-43',qty:6}])).total,998)
+    await assert.rejects(quote([{sku:'MIPS-NOIR-40',qty:2}],'MIPS10'),/coupon_not_combinable/)
+    assert.equal((await quote([{sku:'MIPS-NOIR-40',qty:1}],'MIPS10')).total,198)
+    // The live checkout function is unchanged until the new storefront is published.
+    assert.equal((await db.query("select public.mips_quote('[{\"sku\":\"MIPS-NOIR-40\",\"qty\":2}]','') as q")).rows[0].q.total,440)
+
+    const id=randomUUID(),items=JSON.stringify([{sku:'MIPS-NOIR-40',qty:1},{sku:'MIPS-BEIGE-42',qty:2}])
+    const placed=(await db.query("select public.checkout_mips_order_v2($1,'h','Sara Alaoui','0611112222','Agadir','Rue test 12','',$2::jsonb,499,null,'') as r",[id,items])).rows[0].r
+    assert.equal(placed.total,499)
+    assert.match(placed.tracking_code,/^MIPS-\d{4}-\d{6}$/)
+    const again=(await db.query("select public.checkout_mips_order_v2($1,'h','Sara Alaoui','0611112222','Agadir','Rue test 12','',$2::jsonb,499,null,'') as r",[id,items])).rows[0].r
+    assert.equal(again.total,499)
+    assert.deepEqual((await db.query("select sku,stock from public.variants where sku in ('MIPS-NOIR-40','MIPS-BEIGE-42') order by sku")).rows,[{sku:'MIPS-BEIGE-42',stock:8},{sku:'MIPS-NOIR-40',stock:9}])
+    const row=(await db.query('select subtotal,discount,total,offer_code from public.orders where id=$1',[id])).rows[0]
+    assert.deepEqual(row,{subtotal:660,discount:161,total:499,offer_code:'packs-2026'})
+    await assert.rejects(db.query("select public.checkout_mips_order_v2($1,'h2','Omar','0700001111','Fès','Rue 2 test','','[{\"sku\":\"MIPS-NOIR-40\",\"qty\":2}]'::jsonb,440,null,'')",[randomUUID()]),/price_changed/)
+
+    await assert.rejects(db.query(`update public.offers set tiers='[{"qty":1,"total":5}]'`),/invalid_tiers/)
+    const owner=randomUUID(),fulfil=randomUUID()
+    await db.query('insert into auth.users values ($1),($2)',[owner,fulfil])
+    await db.query("insert into public.staff values ($1,'owner'),($2,'fulfillment')",[owner,fulfil])
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[fulfil])
+    await db.exec('set role authenticated')
+    assert.equal((await db.query('select * from public.offers')).rows.length,0,'fulfillment staff cannot see offers')
+    await db.exec('reset role')
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+    await db.exec('set role authenticated')
+    assert.equal((await db.query("update public.offers set active=false where code='packs-2026' returning code")).rows.length,1)
+    await db.exec('reset role; set role anon')
+    await assert.rejects(db.query('select * from public.offers'),/permission denied/)
+  }finally{await db.close()}
+})
+
+test('Customer account: addresses with one default, 7-day return requests and store replies to reviews',async()=>{
+  const db=new PGlite()
+  try{
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+    create table storage.objects(id uuid,bucket_id text); alter table storage.objects enable row level security;
+    grant usage on schema auth to authenticated;`)
+    const dir=new URL('../supabase/migrations/',import.meta.url)
+    for(const file of (await readdir(dir)).sort())await db.exec(await readFile(new URL(file,dir),'utf8'))
+    const [sara,omar,owner]=[randomUUID(),randomUUID(),randomUUID()]
+    await db.query('insert into auth.users values ($1),($2),($3)',[sara,omar,owner])
+    await db.query("insert into public.staff values ($1,'owner')",[owner])
+    const fresh=randomUUID(),old=randomUUID(),pending=randomUUID()
+    const order=(id,status,days)=>db.query(`insert into public.orders(id,request_hash,customer,phone,city,address,notes,subtotal,shipping,discount,total,status,customer_id,status_updated_at)
+      values ($1::uuid,$5::text,'Sara','0611112222','Agadir','Rue 1','',220,0,0,220,$2,$3::uuid,now()-make_interval(days=>$4::int))`,[id,status,sara,days,'hash-'+id])
+    await order(fresh,'delivered',2);await order(old,'delivered',9);await order(pending,'shipped',1)
+    await db.query("insert into public.product_reviews(user_id,product,rating,body,approved) values ($1,'noir',5,'Très confortable',true)",[sara])
+
+    const as=async user=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);await db.exec('set role authenticated')}
+    await as(sara)
+    const a1=(await db.query("insert into public.customer_addresses(user_id,city,address,label,phone) values ($1,'Agadir','Rue 1 Talborjt','Maison','0611112222') returning id",[sara])).rows[0].id
+    const a2=(await db.query("insert into public.customer_addresses(user_id,city,address,label) values ($1,'Rabat','Avenue 2','Travail') returning id",[sara])).rows[0].id
+    assert.equal((await db.query('select public.set_default_address($1) as ok',[a1])).rows[0].ok,true)
+    assert.equal((await db.query('select public.set_default_address($1) as ok',[a2])).rows[0].ok,true)
+    assert.deepEqual((await db.query('select id from public.customer_addresses where is_default')).rows,[{id:a2}],'only one default address')
+
+    await db.query("insert into public.return_requests(order_id,user_id,kind,reason,exchange_size) values ($1,$2,'exchange','size','42')",[fresh,sara])
+    await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason) values ($1,$2,'return','other')",[fresh,sara]),/duplicate key/,'one open request per order')
+    await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason) values ($1,$2,'return','size')",[old,sara]),/row-level security/,'more than 7 days after delivery')
+    await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason) values ($1,$2,'return','size')",[pending,sara]),/row-level security/,'not delivered yet')
+    await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason,status) values ($1,$2,'return','size','approved')",[fresh,sara]),/row-level security|duplicate key/)
+    assert.equal((await db.query("update public.return_requests set status='approved' returning id")).rows.length,0,'customers cannot approve their own request')
+    assert.equal((await db.query("update public.product_reviews set reply='Merci' returning id")).rows.length,0,'customers cannot reply as the store')
+
+    await as(omar)
+    assert.equal((await db.query('select * from public.return_requests')).rows.length,0)
+    assert.equal((await db.query('select * from public.customer_addresses')).rows.length,0)
+    assert.equal((await db.query('select public.set_default_address($1) as ok',[a1])).rows[0].ok,false)
+    await assert.rejects(db.query("insert into public.return_requests(order_id,user_id,kind,reason) values ($1,$2,'return','size')",[fresh,omar]),/row-level security/)
+
+    await as(owner)
+    assert.equal((await db.query("update public.return_requests set status='approved',staff_note='Échange 42 confirmé' returning status")).rows[0].status,'approved')
+    assert.equal((await db.query("update public.product_reviews set reply='Merci Sara !',replied_at=now() returning reply")).rows[0].reply,'Merci Sara !')
+    await db.exec('reset role')
+    assert.ok((await db.query("select count(*)::int as n from public.store_audit where entity='return_requests'")).rows[0].n>=1,'return changes are audited')
+    await db.query("insert into public.settings(key,value) values ('whatsapp_templates','{}'::jsonb)")
+  }finally{await db.close()}
+})

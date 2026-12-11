@@ -60,9 +60,11 @@ export const QuickConfigureSection: React.FC<HomeShowcaseProps> = ({
             </span>
 
             <img
+              loading="lazy"
+              decoding="async"
               src={
                 activeColor.images[0]?.url ||
-                '/assets/real-studio/beige-sides.jpg'
+                '/assets/real-studio/beige-sides.webp'
               }
               alt={`${pickText(product.title, locale)} - ${pickText(activeColor.name, locale)}`}
               referrerPolicy="no-referrer"
@@ -223,11 +225,13 @@ export const MidBannerSection: React.FC<{
   const imgUrl =
     rawImg && !rawImg.startsWith('/src/assets/images/')
       ? rawImg
-      : '/assets/editorial/hero-duo-architectural.jpg';
+      : '/assets/editorial/hero-duo-architectural.webp';
 
   return (
     <section className="relative h-52 sm:h-64 overflow-hidden bg-[#2A221C] flex items-center justify-center">
       <img
+              loading="lazy"
+              decoding="async"
         src={imgUrl}
         alt={title}
         referrerPolicy="no-referrer"
@@ -250,7 +254,7 @@ export const DetailsSplitSection: React.FC<
   Pick<HomeShowcaseProps, 'product' | 'locale' | 't' | 'copy' | 'onOpenProduct'>
 > = ({ locale, t, copy, onOpenProduct }) => {
   const isRtl = locale === 'ar';
-  const craftDetailUrl = '/assets/editorial/editorial-stitch-closeup.jpg';
+  const craftDetailUrl = '/assets/editorial/editorial-stitch-closeup.webp';
   const icons = [ShieldCheck, Footprints, Truck];
   const title =
     (copy?.detailsTitle && pickText(copy.detailsTitle, locale)) ||
@@ -268,6 +272,8 @@ export const DetailsSplitSection: React.FC<
             style={{ backgroundColor: 'var(--theme-surface)', borderColor: 'var(--theme-border)' }}
           >
             <img
+              loading="lazy"
+              decoding="async"
               src={craftDetailUrl}
               alt={t.cloneSections.detailsCaption}
               referrerPolicy="no-referrer"
@@ -333,19 +339,19 @@ export const AnglesGallerySection: React.FC<
 > = ({ product, t, onOpenProduct }) => {
   const beigeUrl =
     product.colors.find((c) => c.key === 'beige')?.images[0]?.url ||
-    '/assets/real-studio/beige-sides.jpg';
+    '/assets/real-studio/beige-sides.webp';
   const blackUrl =
     product.colors.find((c) => c.key === 'black')?.images[0]?.url ||
-    '/assets/real-studio/black-sides.jpg';
+    '/assets/real-studio/black-sides.webp';
   const oliveUrl =
     product.colors.find((c) => c.key === 'olive')?.images[0]?.url ||
-    '/assets/real-studio/olive-sides.jpg';
+    '/assets/real-studio/olive-sides.webp';
   const greyUrl =
     product.colors.find((c) => c.key === 'grey')?.images[0]?.url ||
-    '/assets/real-studio/grey-sides.jpg';
+    '/assets/real-studio/grey-sides.webp';
   const brownUrl =
     product.colors.find((c) => c.key === 'brown')?.images[0]?.url ||
-    '/assets/real-studio/brown-sides.jpg';
+    '/assets/real-studio/brown-sides.webp';
   const buckleDetailUrl =
     product.colors.find((c) => c.key === 'beige')?.images[2]?.url ||
     '/assets/aistudio/detail-buckle_d6b3badc.webp';
@@ -387,6 +393,8 @@ export const AnglesGallerySection: React.FC<
               className="group relative aspect-square rounded-xl overflow-hidden bg-[#211E1B] border border-white/10 text-start cursor-pointer"
             >
               <img
+              loading="lazy"
+              decoding="async"
                 src={card.img}
                 alt={card.label}
                 referrerPolicy="no-referrer"
@@ -424,7 +432,7 @@ export const StepsGuideSection: React.FC<
 > = ({ product, t, onOpenProduct }) => {
   const heroPairImg =
     product.colors.find((c) => c.key === 'beige')?.images[0]?.url ||
-    '/assets/real-studio/beige-sides.jpg';
+    '/assets/real-studio/beige-sides.webp';
 
   return (
     <section className="py-14 sm:py-20 px-4 sm:px-6 max-w-6xl mx-auto">
@@ -445,6 +453,8 @@ export const StepsGuideSection: React.FC<
         <div className="lg:col-span-5">
           <div className="aspect-square rounded-2xl overflow-hidden bg-[#F3EFE2] border border-[#E6DFCE]">
             <img
+              loading="lazy"
+              decoding="async"
               src={heroPairImg}
               alt={t.cloneSections.stepsHeading}
               className="w-full h-full object-cover object-center"

@@ -43,7 +43,7 @@ test('search, distinct routes, preview checkout and admin fail closed',async({pa
   await page.goto('/fr/checkout')
   await expect(page.getByText('Commande momentanément indisponible.')).toBeVisible()
   await page.goto('/fr/thank-you')
-  await expect(page).toHaveURL(/\/fr\/shop$/)
+  await expect(page).toHaveURL(/\/fr$/)
   await page.goto('/fr/admin')
   await expect(page.getByRole('heading',{level:1})).toHaveText('Administration')
   const res=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'track',id:'8265b8ec-006f-4da6-9a5e-126935fe2376'}})

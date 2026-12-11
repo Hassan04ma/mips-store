@@ -10,8 +10,11 @@ import {Receipt} from '@/app/receipt'
 import {checkoutCopy} from '@/lib/checkout'
 import {Benefits,Faq,Footer,ReviewSection} from '@/app/store-sections'
 import {defaultFaq,refinements} from '@/lib/refinement'
-import {Account} from '@/app/account'
-import {WishButton,LocalWishlist} from '@/app/wishlist'
+import {Account,favoriteProducts,productThumbs} from '@/app/account'
+import {FavoritesView} from '@/app/favorites-view'
+import {MinimalShell,V4Shell} from '@/app/v4-shell'
+import {languages,ogLocale} from '@/lib/seo'
+import {WishButton} from '@/app/wishlist'
 import {Announcement,Icon} from '@/app/components'
 import {labels,pages,type StorePage} from '@/lib/experience'
 type Props={params:Promise<{lang:string;route?:string[]}>;searchParams:Promise<Record<string,string|undefined>>}
@@ -22,7 +25,8 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
   if(!isLang(lang))return {}
   const path=route.length?'/'+route.join('/'):''
   const key=sectionKeys[route[0] as keyof typeof sectionKeys]??'home'
-  if(['admin','thank-you','account','checkout','cart'].includes(route[0]))return {title:route[0]==='thank-you'?checkoutCopy.receipt[lang]:words[key][lang],robots:{index:false,follow:false}}
+  // Private pages are never indexed (account, favourites, cart, checkout, tracking, admin, confirmation).
+  if(['admin','thank-you','account','checkout','cart','wishlist','tracking'].includes(route[0]))return {title:route[0]==='thank-you'?checkoutCopy.receipt[lang]:route[0]==='wishlist'?labels.wishlist[lang]:route[0]==='tracking'?words.track[lang]:extras[route[0] as keyof typeof extras]?.[lang]??words[key][lang],robots:{index:false,follow:false}}
   const data=await storefront()
   const selected=route[0]==='product'?data.products.find(p=>p.slug===route[1]):undefined
   const title=route[0]==='product'?(selected?.seo_title?.[lang]||selected?.title[lang]||words.shop[lang]):
@@ -30,16 +34,17 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
     extras[route[0] as keyof typeof extras]?.[lang]??(route.length?words[key][lang]:data.seo.title[lang])
   const canonical='/'+lang+path
   const description=selected?.seo_description?.[lang]||selected?.description[lang]||data.seo.description[lang]
-  return {title,description,keywords:selected?.tags,alternates:{canonical,languages:Object.fromEntries(locales.map(l=>[l,'/'+l+path]))},openGraph:{title,description,images:selected?.media.filter(m=>!isVideo(m)).slice(0,4)??['/assets/hero.jpg']}}
+  const images=selected?productThumbs(selected).thumb:'/assets/hero.webp'
+  return {title,description,keywords:selected?.tags,alternates:{canonical,languages:languages(path)},
+    openGraph:{type:'website',siteName:'MIPS STORE',locale:ogLocale[lang],url:canonical,title,description,images:[images]},twitter:{card:'summary_large_image',title,description,images:[images]}}
 }
 function List({products,variants,lang}:{products:Product[];variants:Variant[];lang:Lang}){
   if(!products.length)return <p>{words.empty[lang]}</p>
   return <div className="product-grid">{products.map(p=>{
     const variantsForProduct=variants.filter(v=>v.product===p.slug).sort((a,b)=>a.price-b.price)
     const price=variantsForProduct[0]
-    const photos=p.media.filter(src=>!isVideo(src)&&!src.endsWith('-pierre.jpg'))
-    const primary=photos[0]??p.media.find(src=>!isVideo(src))??'/assets/mips-logo-transparent.png'
-    const secondary=photos[1]
+    // New product photos (gallery) first; legacy media only for products without a gallery.
+    const {thumb:primary,hover:secondary}=productThumbs(p)
     const inStock=variantsForProduct.some(v=>v.stock>0)
     return <article key={p.slug} className="product-card"><Link href={'/'+lang+'/product/'+p.slug}>
       <div className="product-picture">
@@ -63,13 +68,9 @@ export default async function Page({params,searchParams}:Props){
   if(section==='admin')return <Admin lang={lang} query={query}/>
   const data=await storefront(),base='/'+lang
   if(section==='thank-you')return <Receipt lang={lang} contact={data.contact}/>
-  if(section==='tracking')return <main style={{minHeight:'100dvh',background:'#f7f7f5',display:'grid',placeItems:'center',padding:'24px 16px'}}>
-    <section style={{width:'100%',maxWidth:640,background:'#fff',border:'1px solid #e5e7eb',borderRadius:20,padding:'24px 16px',boxSizing:'border-box'}}>
-      <a href={base} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.png" alt="MIPS STORE" width="132" height="44" style={{objectFit:'contain',display:'block',margin:'0 auto 24px'}}/></a>
-      <h1 style={{textAlign:'center',fontSize:24}}>{words.track[lang]}</h1>
-      <OrderTracker lang={lang} support={data.contact.whatsapp} initialCode={typeof query.code==='string'&&/^MIPS-\d{4}-\d{6,9}$/i.test(query.code)?query.code.toUpperCase():''}/>
-    </section>
-  </main>
+  if(section==='tracking')return <MinimalShell lang={lang} path={route} contact={data.contact} title={words.track[lang]}>
+    <section className="v4m-tracking"><OrderTracker lang={lang} support={data.contact.whatsapp} initialCode={typeof query.code==='string'&&/^MIPS-\d{4}-\d{6,9}$/i.test(query.code)?query.code.toUpperCase():''}/></section>
+  </MinimalShell>
   const product=section==='product'?data.products.find(p=>p.slug===slug):undefined
   const category=section==='categories'&&slug?data.categories.find(c=>c.slug===slug):undefined
   if(section==='product'&&!product||section==='categories'&&slug&&!category)notFound()
@@ -80,11 +81,13 @@ export default async function Page({params,searchParams}:Props){
   const [editable,reviewRows,logged]=await Promise.all([
     draft&&db?db.from('store_pages').select('*').eq('slug',draft.slug).maybeSingle():null,
     db&&(product||!section)?(product?db.from('product_reviews').select('id,rating,body,created_at,photo_path').eq('product',product.slug):db.from('product_reviews').select('id,rating,body,created_at,photo_path').in('product',data.products.map(p=>p.slug))).eq('approved',true).order('created_at',{ascending:false}).limit(product?20:6):null,
-    product||section==='checkout'?session():null
+    product||section==='checkout'||section==='wishlist'?session():null
   ])
   const identity=logged?await logged.auth.getUser():null
+  const wishUser=section==='wishlist'?identity?.data.user:null
   const wish=product&&identity?.data.user?await logged!.from('customer_wishlist').select('product').eq('product',product.slug).eq('user_id',identity.data.user.id).maybeSingle():null
-  const savedAddresses=(product||section==='checkout')&&identity?.data.user?await logged!.from('customer_addresses').select('id,city,address').eq('user_id',identity.data.user.id).limit(50):null
+  const savedAddresses=(product||section==='checkout')&&identity?.data.user?await logged!.from('customer_addresses').select('id,city,address').eq('user_id',identity.data.user.id).order('id').limit(50)
+    .then(async result=>{const ranked=await logged!.from('customer_addresses').select('id,is_default').eq('user_id',identity.data.user!.id).eq('is_default',true).maybeSingle();const top=ranked.data?.id;return top&&result.data?{...result,data:[...result.data].sort((a,b)=>Number(b.id===top)-Number(a.id===top))}:result}):null
   const customPage=editable?.data as StorePage|null
   const storedPage=customPage?.approved?customPage:draft
   const title=storedPage?.title[lang]??extras[section as keyof typeof extras]?.[lang]??product?.title[lang]??category?.title[lang]??words[sectionKeys[section as keyof typeof sectionKeys]??'home'][lang]
@@ -102,6 +105,24 @@ export default async function Page({params,searchParams}:Props){
   const schema=product?{'@context':'https://schema.org','@type':'Product',name:product.title[lang],description:product.description[lang],image:product.media.filter(m=>!isVideo(m)),
     ...(variants.length?{offers:variants.map(v=>({'@type':'Offer',priceCurrency:'MAD',price:v.price,sku:v.sku,availability:'https://schema.org/'+(v.stock?'InStock':'OutOfStock')}))}:{})}:
     {'@context':'https://schema.org','@type':'Organization',name:'MIPS STORE',logo:'/assets/mips-logo-transparent.png',email:data.contact.email,sameAs:[data.contact.instagram,data.contact.tiktok]}
+  // Account, favourites and information pages use the v4 store shell (the old header and footer are gone there).
+  if(process.env.STORE_FRONTEND!=='legacy'&&section==='account')return <MinimalShell lang={lang} path={route} contact={data.contact} title={title} wide>
+    <Account lang={lang} query={query} products={data.products} variants={data.variants} whatsapp={data.contact.whatsapp}/>
+  </MinimalShell>
+  if(process.env.STORE_FRONTEND!=='legacy'&&section==='wishlist')return <MinimalShell lang={lang} path={route} contact={data.contact} title={title} wide>
+    <FavoritesView lang={lang} products={favoriteProducts(data.products,data.variants)} signedIn={Boolean(wishUser)}/>
+    <p className="acct-auth-foot"><Link href={base+'#catalog-section'}>← {words.shop[lang]}</Link> · <Link href={base+'/account?view=favorites'}>{labels.account[lang]}</Link></p>
+  </MinimalShell>
+  if(process.env.STORE_FRONTEND!=='legacy'&&section==='pages'){
+    return <V4Shell lang={lang} path={route} contact={data.contact} title={title}>
+      {storedPage&&<article className="legal stack v4-legal">
+            {!storedPage.approved&&<p className="draft">{labels.draft[lang]}</p>}
+            {storedPage.slug==='faq'?<Faq lang={lang} items={data.home.faq??defaultFaq} heading={false}/>:<p>{storedPage.body[lang]}</p>}
+            {storedPage.slug==='shipping'&&estimate?.[lang]&&<p>{labels.estimate[lang]} · {estimate[lang]}</p>}
+            {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}
+          </article>}
+    </V4Shell>
+  }
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(schema).replaceAll('<','\\u003c')}}/>
     <a className="skip" href="#main">{title}</a>
@@ -137,13 +158,13 @@ export default async function Page({params,searchParams}:Props){
           <label>{labels.sort[lang]}<select name="sort" defaultValue={query.sort??''}><option value="">{labels.recommended[lang]}</option><option value="asc">{labels.ascending[lang]}</option><option value="desc">{labels.descending[lang]}</option></select></label>
           <label className="stock-filter"><input type="checkbox" name="stock" value="1" defaultChecked={query.stock==='1'}/>{labels.inStock[lang]}</label>
           <button className="button">{words.search[lang]}</button><Link href={base+'/shop'}>{labels.clear[lang]}</Link></form>}
-          {section==='account'&&<Account lang={lang} query={query} products={data.products}/>}
-          {section==='wishlist'&&<><LocalWishlist products={data.products} lang={lang}/><Link href={base+'/account'}>{labels.account[lang]}</Link></>}
+          {section==='account'&&<Account lang={lang} query={query} products={data.products} variants={data.variants} whatsapp={data.contact.whatsapp}/>}
+          {section==='wishlist'&&<><FavoritesView lang={lang} products={favoriteProducts(data.products,data.variants)} signedIn={Boolean(wishUser)}/><Link href={base+'/account?view=favorites'}>{labels.account[lang]}</Link></>}
           {storedPage&&<article className="legal stack">
             {!storedPage.approved&&<p className="draft">{labels.draft[lang]}</p>}
             {storedPage.slug==='faq'?<Faq lang={lang} items={data.home.faq??defaultFaq} heading={false}/>:<p>{storedPage.body[lang]}</p>}
             {storedPage.slug==='shipping'&&estimate?.[lang]&&<p>{labels.estimate[lang]} · {estimate[lang]}</p>}
-            {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp}>WhatsApp</a></>}
+            {storedPage.slug==='contact'&&<><a href={'mailto:'+data.contact.email}>{data.contact.email}</a><a href={'https://wa.me/'+data.contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}
           </article>}
           {section==='categories'&&!slug?<div className="category-links">{data.categories.map(c=><Link className="button secondary category-link" key={c.slug} href={base+'/categories/'+c.slug}>{c.image&&<img src={c.image} alt="" width="56" height="56" loading="lazy"/>}{c.title[lang]}</Link>)}</div>:['shop','categories','offers'].includes(section)&&<List products={filtered} variants={data.variants} lang={lang}/>}
           {['cart','checkout'].includes(section)&&<Basket lang={lang} variants={data.variants} configured={data.configured} checkout={section==='checkout'} direct={section==='checkout'&&query.direct==='1'} savedAddresses={savedAddresses?.data??[]} estimate={estimate}/>}
@@ -152,6 +173,6 @@ export default async function Page({params,searchParams}:Props){
       </div>}
     </main>
     <Footer lang={lang} contact={data.contact}/>
-    <a className="floating-whatsapp" href={'https://wa.me/'+data.contact.whatsapp} aria-label="WhatsApp"><Icon name="chat"/></a>
+    <a className="floating-whatsapp" href={'https://wa.me/'+data.contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><Icon name="chat"/></a>
   </>
 }

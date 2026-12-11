@@ -3,19 +3,25 @@ import {cookies,headers} from 'next/headers'
 import {redirect} from 'next/navigation'
 import {revalidatePath} from 'next/cache'
 import {z} from 'zod'
-import {session,service} from '@/lib/db'
+import {session,service,storefront} from '@/lib/db'
 import {isLang} from '@/lib/content'
 
 const base=(lang:string)=>'/'+(isLang(lang)?lang:'fr')
 const field=(form:FormData,name:string)=>String(form.get(name)??'').trim()
 const password=z.string().min(12).max(128)
 const address=z.object({city:z.string().min(2).max(80),address:z.string().min(5).max(240)})
-async function callback(lang:string,recovery=false){
+/** Where a customer goes after signing in: back to checkout, to the account, or to the store (default). */
+function nextPath(lang:string,value:FormDataEntryValue|string|null){
+  const next=String(value??'')
+  return base(lang)+(next==='checkout'?'/checkout':next==='account'?'/account':'')
+}
+
+async function callback(lang:string,recovery=false,next=''){
   const request=await headers(), host=request.get('host')??''
   const configured=process.env.NEXT_PUBLIC_SITE_URL
   const origin=configured?new URL(configured).origin:process.env.VERCEL&&/^[a-z0-9-]+\.vercel\.app$/.test(host)?'https://'+host:!process.env.VERCEL&&/^(localhost|127\.0\.0\.1):\d+$/.test(host)?'http://'+host:null
   if(!origin)return undefined
-  return origin+'/auth/callback?lang='+base(lang).slice(1)+(recovery?'&recovery=1':'')
+  return origin+'/auth/callback?lang='+base(lang).slice(1)+(recovery?'&recovery=1':'')+(['checkout','account'].includes(next)?'&next='+next:'')
 }
 
 export async function accountAuth(lang:string,mode:string,form:FormData){
@@ -23,7 +29,7 @@ export async function accountAuth(lang:string,mode:string,form:FormData){
   const pass=password.safeParse(form.get('password'))
   if(!client||!email.success||mode!=='recover'&&!pass.success)redirect(url+'?mode='+mode+'&error=1')
   if(mode==='register'){
-    const target=await callback(lang)
+    const target=await callback(lang,false,field(form,'next'))
     if(!target)redirect(url+'?mode=register&error=1')
     const result=await client.auth.signUp({email:email.data,password:pass.data!,options:{emailRedirectTo:target}})
     if(result.error)redirect(url+'?mode=register&error=1')
@@ -36,8 +42,10 @@ export async function accountAuth(lang:string,mode:string,form:FormData){
     redirect(url+'?sent=1')
   }
   const result=await client.auth.signInWithPassword({email:email.data,password:pass.data!})
-  if(result.error)redirect(url+'?error=1')
-  redirect(url)
+  const next=field(form,'next')
+  if(result.error)redirect(url+'?error=1'+(['checkout','account'].includes(next)?'&next='+next:''))
+  // Cart, favourites and language live in the browser and in the URL, so they are kept as they are.
+  redirect(nextPath(lang,next))
 }
 
 async function reviewPhoto(file:FormDataEntryValue|null,user:string){
@@ -125,7 +133,8 @@ export async function accountChange(lang:string,form:FormData){
   }
   revalidatePath(url)
   if(back){revalidatePath(back);redirect(back+'?review='+reviewStatus+'#reviews')}
-  redirect(url+(failed?'?error=1':'?saved=1'))
+  const view=['dashboard','profile','orders','addresses','reviews','security'].includes(field(form,'view'))?'view='+field(form,'view')+'&':''
+  redirect(url+'?'+view+(failed?'error=1':'saved=1'))
 }
 
 export async function writeWishlist(product:string,desired:boolean){
@@ -136,4 +145,20 @@ export async function writeWishlist(product:string,desired:boolean){
   const saved=desired?await client.from('customer_wishlist').upsert({user_id,product}):
     await client.from('customer_wishlist').delete().eq('user_id',user_id).eq('product',product)
   return !saved.error
+}
+
+/** Merges the browser favourites into the signed-in account (no duplicates) and returns the account list. */
+export async function syncFavorites(slugs:string[]){
+  const wanted=[...new Set((Array.isArray(slugs)?slugs:[]).filter(slug=>typeof slug==='string'&&/^[a-z0-9-]{1,80}$/.test(slug)))].slice(0,100)
+  const client=await session(), result=client?await client.auth.getUser():null
+  if(!client||!result?.data.user)return null
+  const user_id=result.data.user.id
+  if(wanted.length){
+    // Customers cannot read the products table: check against the public catalogue (the foreign key still guards the insert).
+    const known=new Set((await storefront()).products.filter(product=>product.active).map(product=>product.slug))
+    const valid=wanted.filter(slug=>known.has(slug))
+    if(valid.length)await client.from('customer_wishlist').upsert(valid.map(product=>({user_id,product})),{onConflict:'user_id,product',ignoreDuplicates:true})
+  }
+  const saved=await client.from('customer_wishlist').select('product').eq('user_id',user_id).limit(100)
+  return saved.error?null:(saved.data??[]).map(row=>row.product as string)
 }

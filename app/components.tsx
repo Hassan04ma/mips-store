@@ -20,10 +20,10 @@ function storedLines(direct:boolean){
   try{return direct?sessionStorage.getItem('mips-direct'):localStorage.getItem('mips-next-cart')??localStorage.getItem('mips-basket-v2')}
   catch{return null}
 }
-export function CartLink({lang}:{lang:Lang}){
+export function CartLink({lang,href}:{lang:Lang;href?:string}){
   const [count,set]=useState(0)
   useEffect(()=>{const update=()=>set(loadCart().reduce((sum,l)=>sum+l.qty,0));update();window.addEventListener('mips-cart',update);return()=>window.removeEventListener('mips-cart',update)},[])
-  return <Link className="icon-link cart-link" href={'/'+lang+'/cart'} aria-label={words.cart[lang]+' ('+count+')'}><Icon name="bag"/><span>{count}</span></Link>
+  return <Link className="icon-link cart-link" href={href??'/'+lang+'/cart'} aria-label={words.cart[lang]+' ('+count+')'}><Icon name="bag"/><span>{count}</span></Link>
 }
 export function Hero({lang,slides}:{lang:Lang;slides:Slide[]}){
   const [index,set]=useState(0),[paused,pause]=useState(false),[hovered,hover]=useState(false)
@@ -104,7 +104,22 @@ export function AddProduct({lang,variants,configured,savedAddresses,estimate}:{l
   </div>
 }
 
-function CheckoutForm({lang,items,total,savedAddresses,estimate,afterOrder}:{lang:Lang;items:Line[];total:number;savedAddresses:SavedAddress[];estimate?:Translation|null;afterOrder?:()=>void}){
+function CheckoutForm({lang,items,total:listTotal,savedAddresses,estimate,afterOrder}:{lang:Lang;items:Line[];total:number;savedAddresses:SavedAddress[];estimate?:Translation|null;afterOrder?:()=>void}){
+  // The server prices the basket (pack offers, coupons); the list total is only shown until the quote arrives.
+  const itemsKey=JSON.stringify([...items].sort((a,b)=>a.sku.localeCompare(b.sku)))
+  const [quoted,setQuoted]=useState<{key:string;total:number}|null>(null)
+  const requestQuote=async(key:string)=>{
+    const data=await commerce({action:'quote',items:JSON.parse(key)})
+    if(typeof data.total!=='number')throw new Error('unavailable')
+    return {key,total:data.total as number}
+  }
+  useEffect(()=>{
+    // Debounced: size and quantity changes in a row trigger a single quote.
+    let active=true
+    const timer=window.setTimeout(()=>{requestQuote(itemsKey).then(value=>{if(active)setQuoted(value)}).catch(()=>{})},400)
+    return ()=>{active=false;window.clearTimeout(timer)}
+  },[itemsKey])
+  const total=quoted?.key===itemsKey?quoted.total:listTotal
   const [city,setCity]=useState(''),[otherCity,setOtherCity]=useState(''),[address,setAddress]=useState('')
   const [message,setMessage]=useState(''),[busy,setBusy]=useState(false)
   const submitting=useRef(false),router=useRouter(),started=useRef(false)
@@ -125,9 +140,12 @@ function CheckoutForm({lang,items,total,savedAddresses,estimate,afterOrder}:{lan
   }
   async function submit(form:HTMLFormElement){
     if(submitting.current)return
-    const fields=Object.fromEntries(new FormData(form))
-    const order={...fields,action:'order',items:[...items].sort((a,b)=>a.sku.localeCompare(b.sku)),city:city==='other'?otherCity.trim():city,expected:total}
     submitting.current=true
+    const fields=Object.fromEntries(new FormData(form))
+    // Always submit the server price: refresh the quote if the displayed one is not for this basket.
+    let expected=total
+    if(quoted?.key!==itemsKey){try{const fresh=await requestQuote(itemsKey);setQuoted(fresh);expected=fresh.total}catch{/* the server re-checks the price */}}
+    const order={...fields,action:'order',items:[...items].sort((a,b)=>a.sku.localeCompare(b.sku)),city:city==='other'?otherCity.trim():city,expected}
     setMessage('')
     setBusy(true)
     try{
@@ -139,6 +157,7 @@ function CheckoutForm({lang,items,total,savedAddresses,estimate,afterOrder}:{lan
       const code=error instanceof Error?error.message:''
       const messages:Record<string,string>={stock_unavailable:checkoutCopy.stock_unavailable[lang],price_changed:checkoutCopy.price_changed[lang],rate_limited:checkoutCopy.rate_limited[lang]}
       setMessage(messages[code]??words.error[lang])
+      if(code==='price_changed')requestQuote(itemsKey).then(setQuoted).catch(()=>{})
       submitting.current=false
       setBusy(false)
     }
@@ -155,6 +174,7 @@ function CheckoutForm({lang,items,total,savedAddresses,estimate,afterOrder}:{lan
       <label>{words.address[lang]}<input name="address" value={address} onChange={e=>setAddress(e.target.value)} autoComplete="street-address" minLength={5} maxLength={240} required/></label>
       <label>{words.notes[lang]}<textarea name="notes" maxLength={400}/></label>
     </fieldset>
+    {total<listTotal&&<p data-testid="legacy-offer-discount" style={{color:'#2F6B3A',fontWeight:700,margin:0}}>{({fr:'Remise offre packs',ar:'تخفيض عرض الأزواج',en:'Pack offer discount'})[lang]} · −{money(listTotal-total,lang)}</p>}
     <strong aria-live="polite">{words.total[lang]} · {money(total,lang)}</strong>
     <button className="button" disabled={busy}>{checkoutCopy.place[lang]}</button>
     {message&&<p role="alert">{message}</p>}

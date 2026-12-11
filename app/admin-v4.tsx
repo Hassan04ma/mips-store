@@ -157,12 +157,15 @@ const categories={ads:tr('Publicité (Meta, TikTok…)','إعلانات (ميت�
 type Fin={from:string;to:string;revenue:number;delivered:number;returned:number;cogs:number;missing_costs:number;gross_profit:number;expenses:number;by_category:Record<string,number>;
   delivery_estimate:number;returns_estimate:number;net_profit:number;margin:number;average_order:number;settled:number;outstanding:number;pipeline:number;top:{product:string;pairs:number;revenue:number}[]}
 
+const todayIso=()=>new Date().toISOString().slice(0,10)
+const daysBefore=(day:string,days:number)=>new Date(Date.parse(day)-(days-1)*864e5).toISOString().slice(0,10)
+
 export async function FinanceV2({lang,client,query,fallback}:{lang:Lang;client:Client;query:Record<string,string|undefined>;fallback:ReactNode}){
   const iso=(value?:string)=>value&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:undefined
-  const today=new Date().toISOString().slice(0,10)
+  const today=todayIso()
   const preset=['7','30','90','365'].includes(query.period??'')?Number(query.period):30
   const to=iso(query.to)??today
-  const from=iso(query.from)??new Date(Date.parse(to)-(preset-1)*864e5).toISOString().slice(0,10)
+  const from=iso(query.from)??daysBefore(to,preset)
   const [stats,costs,variants,settings,expenses]=await Promise.all([
     client.rpc('mips_finance_v2',{p_from:from,p_to:to}),
     client.from('product_costs').select('sku,unit_cost_mad'),

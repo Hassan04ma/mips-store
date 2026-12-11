@@ -70,6 +70,8 @@ const colourKey:Record<string,string>={noir:'black',marron:'brown',gris:'grey',o
 const colourHex:Record<string,string>={noir:'#161616',marron:'#7A4928',gris:'#8C8B87',olive:'#596139',beige:'#CBB89D'}
 const openStatuses=['new','pending','confirmed','no_answer','preparing','packed','shipped','out_for_delivery']
 const returnDays=7
+/** Delivered less than 7 days ago (the database checks the same rule). Kept outside render: reads the clock. */
+function withinReturnWindow(updatedAt:string|null|undefined){return Boolean(updatedAt)&&Date.now()-Date.parse(updatedAt!)<returnDays*864e5}
 
 type Snapshot={title?:Translation|string;color?:Translation|string;size?:number|string;image?:string}
 type OrderRow={id:string;status:string;total:number;subtotal?:number|null;shipping?:number|null;discount?:number|null;created_at:string;tracking_code?:string|null;status_updated_at?:string|null;city?:string|null;address?:string|null;
@@ -142,7 +144,7 @@ export async function Account({lang,query,products,variants=[],whatsapp=''}:{lan
   const addresses=(addressRows.data??[]) as Address[]
   const name=profile.data?.name?.trim()||user.email?.split('@')[0]||''
   const inProgress=orders.filter(order=>openStatuses.includes(order.status)).length
-  const eligible=orders.filter(order=>order.status==='delivered'&&order.status_updated_at&&Date.now()-Date.parse(order.status_updated_at)<returnDays*864e5)
+  const eligible=orders.filter(order=>order.status==='delivered'&&withinReturnWindow(order.status_updated_at))
   const variantBySku=new Map(variants.map(variant=>[variant.sku,variant]))
   const date=(value:string)=>new Date(value).toLocaleDateString(lang==='ar'?'ar-MA':lang==='en'?'en-GB':'fr-FR',{day:'numeric',month:'long',year:'numeric'})
   const nav=<>{accountViews.map(item=><Link key={item} href={url+'?view='+item} aria-current={item===view?'page':undefined} data-testid={'account-nav-'+item}>
@@ -182,7 +184,7 @@ export async function Account({lang,query,products,variants=[],whatsapp=''}:{lan
 
   let body:ReactNode=null
   if(view==='dashboard')body=<>
-    <div className="acct-hero"><h1>{T.hello[lang]} {name} 👋</h1><p>{T.welcome[lang]}</p></div>
+    <div className="acct-hero"><h2 className="acct-title" data-testid="account-welcome">{T.hello[lang]} {name} 👋</h2><p>{T.welcome[lang]}</p></div>
     <div className="acct-stats">
       <Link href={url+'?view=orders'}><strong>{orders.length}</strong><span>{T.totalOrders[lang]}</span></Link>
       <Link href={url+'?view=orders'}><strong>{inProgress}</strong><span>{T.inProgress[lang]}</span></Link>
@@ -272,7 +274,7 @@ export async function Account({lang,query,products,variants=[],whatsapp=''}:{lan
     <details className="acct-mobile-nav"><summary>{icons[view]} {T[view][lang]} <span aria-hidden="true">▾</span></summary><nav aria-label={T.menu[lang]}>{nav}</nav></details>
     <aside className="acct-side"><div className="acct-avatar" aria-hidden="true">{name.slice(0,1).toUpperCase()}</div><p><b>{name}</b><br/><small><bdi>{user.email}</bdi></small></p><nav aria-label={T.menu[lang]}>{nav}</nav></aside>
     <section className="acct-main" aria-labelledby="account-title">
-      {view!=='dashboard'&&<h1 id="account-title">{T[view][lang]}</h1>}{view==='dashboard'&&<span id="account-title" hidden>{T.dashboard[lang]}</span>}
+      {view!=='dashboard'&&<h2 id="account-title" className="acct-title">{T[view][lang]}</h2>}{view==='dashboard'&&<span id="account-title" hidden>{T.dashboard[lang]}</span>}
       {message}{[profile,addressRows,orderRows,wishes].some(result=>result.error)&&<p role="alert" className="acct-alert">{words.error[lang]}</p>}
       {body}
     </section>

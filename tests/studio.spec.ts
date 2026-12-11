@@ -533,7 +533,7 @@ test('customer account: old account and new account, favourites sync, orders, ad
     await page.getByLabel('Mot de passe').fill(password)
     await page.locator('form').filter({has:page.getByLabel('Mot de passe')}).getByRole('button',{name:'Se connecter'}).click()
     await expect(page.getByTestId('account-shell')).toBeVisible()
-    await expect(page.getByRole('heading',{level:1})).toContainText('Sara QA')
+    await expect(page.getByTestId('account-welcome')).toContainText('Sara QA')
     await expect(page.getByTestId('account-order')).toContainText('Sabot MIPS')
 
     await page.getByTestId('account-nav-favorites').click()

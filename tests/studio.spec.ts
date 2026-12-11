@@ -49,8 +49,8 @@ test('Studio COD verifies live price, signed receipt and private tracking',async
     // Two pairs: the pack price (399) is computed by the server and shown as a discount line.
     await expect(page.getByTestId('checkout-total')).toContainText('399')
     await expect(page.getByTestId('checkout-offer-discount')).toContainText('63')
-    // Promo code entry was removed from the Studio checkout (3ce9c65): the live price is charged as quoted.
-    await expect(page.getByLabel('Promo Code')).toHaveCount(0)
+    // The optional promo code field is back (store v4); left empty, the quoted pack price is charged.
+    await expect(page.getByLabel('Promo Code')).toHaveValue('')
     await page.getByLabel(/full name/i).fill('MIPS Studio QA')
     await page.getByLabel(/phone number/i).fill(phone)
     await page.getByLabel('City',{exact:false}).first().selectOption('other')
@@ -437,6 +437,12 @@ test('admin shows product and category thumbnails, saves category images and hid
 
 test('Pack offers are priced on the server: 1 pair 220, 2 pairs 399, 3 pairs 499, mixed colours and sizes',async({request,page},info)=>{
   test.skip(!connected||info.project.name!=='desktop','Uses synthetic inventory in isolated local Postgres')
+  const db=testDatabase()
+  const skus=['MIPS-NOIR-40','MIPS-OLIVE-44','MIPS-GRIS-41']
+  const baseline=await db.from('variants').select('sku,price,stock').in('sku',skus)
+  expect(baseline.error).toBeNull()
+  for(const sku of skus)expect((await db.from('variants').update({price:220,stock:5}).eq('sku',sku)).error).toBeNull()
+  try{
   const quote=async(items:{sku:string;qty:number}[],coupon='')=>{
     const response=await request.post('/api/commerce',{headers:{origin:'http://127.0.0.1:3210'},data:{action:'quote',items,...(coupon?{coupon}:{})}})
     return {status:response.status(),body:await response.json()}
@@ -456,4 +462,7 @@ test('Pack offers are priced on the server: 1 pair 220, 2 pairs 399, 3 pairs 499
   await expect(packs).toContainText('499 MAD')
   await packs.getByRole('radio',{name:/3 paires/}).click()
   await expect(page.getByTestId('pdp-quantity')).toHaveText('3')
+  }finally{
+    for(const row of baseline.data??[])await db.from('variants').update({price:row.price,stock:row.stock}).eq('sku',row.sku)
+  }
 })

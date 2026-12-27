@@ -9,6 +9,7 @@ import {
 import type { Translations } from '../shared/i18n';
 import type { AppRoute } from './Header';
 import { SocialBrandButtons } from './SocialBrandButtons';
+import { blogLabel } from './Header';
 
 interface FooterProps {
   contact: ContactInfo;
@@ -83,6 +84,11 @@ export const Footer: React.FC<FooterProps> = ({ contact, design, locale, t, onNa
                 >
                   {t.nav.sizeGuide}
                 </button>
+              </li>
+              <li>
+                <a href={`/${locale}/blog`} className="hover:text-white transition-colors">
+                  {pickText(blogLabel, locale)}
+                </a>
               </li>
               <li>
                 <button

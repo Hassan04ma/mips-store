@@ -21,7 +21,7 @@ const t={
   preview:{fr:'Aperçu de la page produit',ar:'معاينة صفحة المنتج',en:'Product page preview'},
 }
 
-async function signedUpload(file:Blob,mime:string){
+export async function signedUpload(file:Blob,mime:string){
   const sign=await fetch('/api/media',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mime})})
   if(!sign.ok)throw new Error('sign')
   const {url,publicUrl}=await sign.json() as {url:string;publicUrl:string}
@@ -31,7 +31,7 @@ async function signedUpload(file:Blob,mime:string){
 }
 
 /** Browser-side WebP compression: one large image for zoom and one 800×800 square (never cropped). */
-async function compress(file:File){
+export async function compress(file:File){
   const bitmap=await createImageBitmap(file)
   const draw=(width:number,height:number,square:boolean)=>{
     const canvas=document.createElement('canvas')

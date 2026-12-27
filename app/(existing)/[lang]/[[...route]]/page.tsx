@@ -13,6 +13,7 @@ import {defaultFaq,refinements} from '@/lib/refinement'
 import {Account,favoriteProducts,productThumbs} from '@/app/account'
 import {FavoritesView} from '@/app/favorites-view'
 import {MinimalShell,V4Shell} from '@/app/v4-shell'
+import {Blog,blogMetadata} from '@/app/blog'
 import {languages,ogLocale} from '@/lib/seo'
 import {WishButton} from '@/app/wishlist'
 import {Announcement,Icon} from '@/app/components'
@@ -27,6 +28,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
   const key=sectionKeys[route[0] as keyof typeof sectionKeys]??'home'
   // Private pages are never indexed (account, favourites, cart, checkout, tracking, admin, confirmation).
   if(['admin','thank-you','account','checkout','cart','wishlist','tracking'].includes(route[0]))return {title:route[0]==='thank-you'?checkoutCopy.receipt[lang]:route[0]==='wishlist'?labels.wishlist[lang]:route[0]==='tracking'?words.track[lang]:extras[route[0] as keyof typeof extras]?.[lang]??words[key][lang],robots:{index:false,follow:false}}
+  if(route[0]==='blog')return blogMetadata(lang,route[1])
   const data=await storefront()
   const selected=route[0]==='product'?data.products.find(p=>p.slug===route[1]):undefined
   const title=route[0]==='product'?(selected?.seo_title?.[lang]||selected?.title[lang]||words.shop[lang]):
@@ -62,11 +64,12 @@ export default async function Page({params,searchParams}:Props){
   const {lang,route=[]}=await params
   if(!isLang(lang))notFound()
   const [section,slug]=route
-  if(route.length>2||section&&!['shop','categories','offers','cart','checkout','tracking','admin','product','account','wishlist','pages','thank-you'].includes(section))notFound()
-  if(slug&&!['categories','product','pages'].includes(section))notFound()
+  if(route.length>2||section&&!['shop','categories','offers','cart','checkout','tracking','admin','product','account','wishlist','pages','thank-you','blog'].includes(section))notFound()
+  if(slug&&!['categories','product','pages','blog'].includes(section))notFound()
   const query=await searchParams
   if(section==='admin')return <Admin lang={lang} query={query}/>
   const data=await storefront(),base='/'+lang
+  if(section==='blog')return <Blog lang={lang} slug={slug} contact={data.contact}/>
   if(section==='thank-you')return <Receipt lang={lang} contact={data.contact}/>
   if(section==='tracking')return <MinimalShell lang={lang} path={route} contact={data.contact} title={words.track[lang]}>
     <section className="v4m-tracking"><OrderTracker lang={lang} support={data.contact.whatsapp} initialCode={typeof query.code==='string'&&/^MIPS-\d{4}-\d{6,9}$/i.test(query.code)?query.code.toUpperCase():''}/></section>

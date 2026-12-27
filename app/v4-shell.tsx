@@ -10,6 +10,7 @@ const t={
   faq:tr('FAQ','الأسئلة الشائعة','FAQ'),contact:tr('Contact','اتصل بنا','Contact'),shipping:tr('Livraison','التوصيل','Delivery'),
   returns:tr('Retours et échanges','الإرجاع والاستبدال','Returns & exchanges'),privacy:tr('Confidentialité','الخصوصية','Privacy'),terms:tr('Conditions générales','الشروط العامة','Terms'),
   promise:tr('Livraison gratuite partout au Maroc · Paiement à la livraison','توصيل مجاني لكل المغرب · الدفع عند الاستلام','Free delivery across Morocco · Cash on delivery'),
+  blog:tr('Actualités','أخبار ونصائح','News'),
   rights:tr('Tous droits réservés.','جميع الحقوق محفوظة.','All rights reserved.'),
 }
 
@@ -27,6 +28,7 @@ export function V4Shell({lang,path,contact,title,children}:{lang:Lang;path:strin
         <Link href={base+'#catalog-section'}>{t.shop[lang]}</Link>
         {link('/tracking',t.track[lang],'tracking')}
         {link('/size-guide',t.sizes[lang],'size-guide')}
+        {link('/blog',t.blog[lang],'blog')}
       </nav>
       <Link className="v4-logo" href={base} aria-label="MIPS STORE"><img src="/assets/mips-logo-transparent.webp" alt="MIPS STORE" width={132} height={44}/></Link>
       <div className="v4-actions">
@@ -43,7 +45,7 @@ export function V4Shell({lang,path,contact,title,children}:{lang:Lang;path:strin
     <footer className="v4-footer">
       <div className="v4-footer-grid">
         <div><img src="/assets/mips-logo-transparent.webp" alt="MIPS STORE" width={120} height={40}/><p>{t.promise[lang]}</p></div>
-        <div><b>{t.help[lang]}</b>{link('/tracking',t.track[lang],'tracking')}{link('/pages/faq',t.faq[lang],'pages/faq')}{link('/pages/contact',t.contact[lang],'pages/contact')}
+        <div><b>{t.help[lang]}</b>{link('/blog',t.blog[lang],'blog')}{link('/tracking',t.track[lang],'tracking')}{link('/pages/faq',t.faq[lang],'pages/faq')}{link('/pages/contact',t.contact[lang],'pages/contact')}
           <a href={'https://wa.me/'+contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp · <bdi dir="ltr">+{contact.whatsapp}</bdi></a></div>
         <div><b>{t.legal[lang]}</b>{link('/pages/shipping',t.shipping[lang],'pages/shipping')}{link('/pages/returns',t.returns[lang],'pages/returns')}{link('/pages/privacy',t.privacy[lang],'pages/privacy')}{link('/pages/terms',t.terms[lang],'pages/terms')}</div>
       </div>

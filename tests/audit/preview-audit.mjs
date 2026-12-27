@@ -12,6 +12,8 @@ const report=[]
 for(const width of widths){
   const height=width<768?844:width<1280?1024:900
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:width<768,hasTouch:width<1024})
+  // Never send audit visits to the real ad accounts (production audit): trackers are blocked.
+  await context.route(/facebook\.(net|com)|connect\.facebook|tiktok|analytics\.google|google-analytics|googletagmanager|\/api\/track/,route=>route.abort())
   const page=await context.newPage()
   await page.addInitScript(()=>{try{localStorage.setItem('mips_favorites_v2','["olive","beige","noir"]');if(!localStorage.getItem('mips-next-cart'))localStorage.setItem('mips-next-cart','[{"sku":"MIPS-OLIVE-42","qty":2}]')}catch{}})
   for(const [name,path] of pages){
@@ -24,7 +26,7 @@ for(const width of widths){
       const wa=[...document.querySelectorAll('a[href*="wa.me"]')]
       return {overflow:doc.scrollWidth>innerWidth+1,scrollWidth:doc.scrollWidth,wide,
         whatsapp:wa.length,whatsappOk:wa.every(a=>/^https:\/\/wa\.me\/212663368805(\?|$)/.test(a.href)&&a.target==='_blank'),
-        oldHeader:Boolean(document.querySelector('header.top')),pixel:typeof window.fbq,h1:document.querySelector('h1')?.textContent?.trim().slice(0,60)??null,
+        oldHeader:Boolean(document.querySelector('header.top')),pixel:typeof window.fbq,badge:/pixels désactivés/.test(document.body.innerText),h1:document.querySelector('h1')?.textContent?.trim().slice(0,60)??null,
         brokenImages:[...document.images].filter(img=>img.complete&&img.naturalWidth===0&&img.loading!=='lazy').map(img=>img.src.slice(-60)).slice(0,3)}
     })
     report.push({page:name,width,status:typeof response?.status==='function'?response.status():null,...check})
@@ -34,6 +36,8 @@ for(const width of widths){
 }
 await browser.close()
 await writeFile(out+'/layout.json',JSON.stringify(report,null,1))
-const problems=report.filter(row=>row.overflow||row.oldHeader||!row.whatsappOk||row.brokenImages.length||row.pixel!=='undefined'||!(row.status===200))
+const production=!/workers\.dev/.test(base)
+// On mipsstore.com the pixel script must exist (blocked network, so fbq is defined but sends nothing) and the preview badge must not.
+const problems=report.filter(row=>row.overflow||row.oldHeader||!row.whatsappOk||row.brokenImages.length||(production?row.badge:row.pixel!=='undefined')||!(row.status===200))
 console.log(`checked ${report.length} page×width, problems: ${problems.length}`)
 for(const row of problems)console.log(JSON.stringify(row))

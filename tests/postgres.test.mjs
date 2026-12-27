@@ -383,3 +383,42 @@ test('Customer account: addresses with one default, 7-day return requests and st
     await db.query("insert into public.settings(key,value) values ('whatsapp_templates','{}'::jsonb)")
   }finally{await db.close()}
 })
+
+test('Blog articles: staff only, one address per article, audited',async()=>{
+  const db=new PGlite()
+  try{
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+    create table storage.objects(id uuid,bucket_id text); alter table storage.objects enable row level security;`)
+    const dir=new URL('../supabase/migrations/',import.meta.url)
+    for(const file of (await readdir(dir)).sort())await db.exec(await readFile(new URL(file,dir),'utf8'))
+    // Applying the file a second time changes nothing.
+    await db.exec(await readFile(new URL('20261227120000_blog_posts.sql',dir),'utf8'))
+    const [owner,catalog,fulfillment,shopper]=Array.from({length:4},()=>randomUUID())
+    await db.query('insert into auth.users values ($1),($2),($3),($4)',[owner,catalog,fulfillment,shopper])
+    await db.query("insert into public.staff values ($1,'owner'),($2,'catalog'),($3,'fulfillment')",[owner,catalog,fulfillment])
+    const as=async user=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);await db.exec('set role authenticated')}
+    const text=fr=>JSON.stringify({fr,ar:'',en:''})
+    const add=(slug,title='Titre')=>db.query('insert into public.blog_posts(slug,title,body,active) values ($1,$2,$3,true)',[slug,text(title),text('Texte')])
+    await as(owner);await add('premier-article')
+    await assert.rejects(add('premier-article'),/duplicate key/)
+    await assert.rejects(add('Mauvaise adresse'),/check constraint/)
+    await assert.rejects(add('sans-titre',''),/check constraint/)
+    await as(catalog)
+    assert.equal((await db.query("update public.blog_posts set active=false where slug='premier-article' returning slug")).rows.length,1)
+    for(const user of [fulfillment,shopper]){
+      await as(user)
+      assert.equal((await db.query('select * from public.blog_posts')).rows.length,0)
+      await assert.rejects(add('intrus'),/row-level security/)
+    }
+    await db.exec('reset role; set role anon')
+    await assert.rejects(db.query('select * from public.blog_posts'),/permission denied/)
+    await db.exec('reset role; set role service_role')
+    assert.equal((await db.query('select * from public.blog_posts')).rows.length,1)
+    await assert.rejects(db.query('delete from public.blog_posts'),/permission denied/)
+    await db.exec('reset role')
+    assert.equal((await db.query("select count(*)::int as n from public.store_audit where entity='blog_posts'")).rows[0].n,2)
+  }finally{await db.close()}
+})

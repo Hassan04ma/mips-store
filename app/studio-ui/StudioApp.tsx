@@ -21,6 +21,7 @@ import { LegalAndInfoView } from './components/LegalAndInfoView';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ReviewsSection } from './components/ReviewsSection';
 import { TrustGrid } from './components/TrustGrid';
+import { displayTotal } from './components/OfferPacks';
 import { MoreModels } from './components/MoreModels';
 import {
   clampQuantity,
@@ -174,7 +175,9 @@ export default function StudioApp({locale,initialPage,initialColor,storefront,cu
     const items=trackingItems(directItems??cart);
     if(!items.length)return;
     checkoutTracked.current=true;
-    track('InitiateCheckout',{items,value:items.reduce((sum,item)=>sum+item.price*item.quantity,0)});
+    // Same total as the cart (pack offers applied); Purchase still uses the server's final amount.
+    const units=items.flatMap(item=>Array.from({length:item.quantity},()=>item.price));
+    track('InitiateCheckout',{items,value:storefront.offer?displayTotal(storefront.offer,units).total:units.reduce((sum,price)=>sum+price,0)});
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once per checkout visit
   },[route,ready,directItems,cart]);
   useEffect(()=>{

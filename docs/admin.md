@@ -29,3 +29,10 @@ The audit log records authenticated staff changes to core commerce records. It s
 - **Categories** have an optional image (upload, change or remove, then **Save category**). Product and category lists show a thumbnail next to each row.
 - **Reviews** can be approved, hidden, edited (display name, rating, text) or deleted. Customers whose order was delivered can post a review with an optional first name and photo from the product page; it is published after approval.
 - These features need the additive migration `supabase/migrations/20261210120000_category_images_review_editing.sql` on the target Supabase project. Until it is applied, saving a category image or editing a review shows a "database needs the migration" message; everything else keeps working.
+
+## Blog and news (December 27, 2026)
+
+- **Website settings → Blog and news** lists the articles shown at `/fr/blog`, `/ar/blog` and `/en/blog`. Owners and catalog staff can write, edit, schedule (publication date, Morocco time) and hide them.
+- French is required. Arabic and English pages exist only when both the title and the text are filled in; the sitemap follows the same rule.
+- The first six articles live in `lib/blog.ts`. Saving one stores a copy in the database that replaces it. They can be hidden but not deleted.
+- Editing needs `supabase/migrations/20261227120000_blog_posts.sql` on the target Supabase project. Until it is applied the built-in articles stay visible and the admin shows a notice.

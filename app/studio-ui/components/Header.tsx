@@ -15,6 +15,9 @@ export type AppRoute =
   | 'contact'
   | 'admin';
 
+/** Plain link: the articles live outside the storefront app and must be found by search engines. */
+export const blogLabel = { fr: 'Actualités', ar: 'أخبار ونصائح', en: 'News' };
+
 interface HeaderProps {
   locale: Locale;
   onChangeLocale: (loc: Locale) => void;
@@ -138,7 +141,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => handleNavClick('home', '/', 'details-section')}
-                className="whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent text-[#5C574F] hover:text-[#141413] transition-colors cursor-pointer"
+                className="normal-case tracking-normal whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent text-[#5C574F] hover:text-[#141413] transition-colors cursor-pointer"
               >
                 {t.cloneSections.navDetails}
               </button>
@@ -164,6 +167,12 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 {t.nav.sizeGuide}
               </button>
+              <a
+                href={`/${locale}/blog`}
+                className="normal-case tracking-normal whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent text-[#5C574F] hover:text-[#141413] transition-colors"
+              >
+                {pickText(blogLabel, locale)}
+              </a>
             </nav>
           </div>
 
@@ -208,7 +217,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => handleNavClick('contact', '/contact')}
-              className="hidden xl:inline-flex text-xs font-semibold uppercase tracking-wide text-[#5C574F] hover:text-[#141413] px-2 py-1 whitespace-nowrap cursor-pointer"
+              className="hidden xl:inline-flex text-xs font-semibold text-[#5C574F] hover:text-[#141413] px-2 py-1 whitespace-nowrap cursor-pointer"
             >
               {t.cloneSections.navAdvice}
             </button>
@@ -343,6 +352,12 @@ export const Header: React.FC<HeaderProps> = ({
             >
               {t.nav.sizeGuide}
             </button>
+            <a
+              href={`/${locale}/blog`}
+              className="block w-full text-start px-3 py-2.5 text-sm font-semibold text-[#141413] hover:bg-[#F3EFE2] rounded-md"
+            >
+              {pickText(blogLabel, locale)}
+            </a>
             <button
               type="button"
               onClick={() => handleNavClick('policy', '/policies/shipping')}
